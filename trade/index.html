@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ChartDesk · Stock Charts</title>
+  <link rel="icon" href="logo.png" type="image/png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ChartDesk">
+  <meta name="theme-color" content="#0b0f17">
+  <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><img class="brand-logo" src="logo.png" alt="" width="28" height="28">ChartDesk</div>
+      <form id="symbolForm" class="symbol-form" autocomplete="off">
+        <input id="symbolInput" type="text" placeholder="Ticker, e.g. AAPL" maxlength="20" spellcheck="false" title="Stocks: AAPL. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
+        <button type="submit">Open</button>      </form>
+      <div class="symbol-info">
+        <span id="symbolName" class="symbol-name">AAPL</span>
+        <span id="lastPrice" class="last-price">—</span>
+        <span id="priceChange" class="price-change"></span>
+      </div>
+      <div class="spacer"></div>
+      <span id="sourceBadge" class="badge">Sample data</span>
+      <button id="themeBtn" title="Switch between light and dark mode">Light</button>
+      <button id="settingsBtn" title="Data settings">Data settings</button>
+    </header>
+
+    <div class="toolbar">
+      <div class="group" id="timeframes">
+        <button data-tf="1h">1h</button>
+        <button data-tf="1D">1D</button>
+        <button data-tf="2D" title="One bar = two trading days">2D</button>
+        <button data-tf="1W">1W</button>
+        <button data-tf="1M">1M</button>
+      </div>
+      <div class="sep"></div>
+      <div class="ind-dropdown">
+        <button type="button" id="indBtn" class="ind-toggle" aria-haspopup="true" aria-expanded="false" title="Choose indicators">Indicators<span id="indCount"></span> ▾</button>
+        <div class="ind-menu hidden" id="indicators" role="menu">
+          <button class="ind-btn" data-ind="volume">Volume</button>
+          <button class="ind-btn" data-ind="sma50">SMA 50</button>
+          <button class="ind-btn" data-ind="sma100">SMA 100</button>
+          <button class="ind-btn" data-ind="sma150">SMA 150</button>
+          <button class="ind-btn" data-ind="sma200">SMA 200</button>
+          <button class="ind-btn" data-ind="ema20">EMA 20</button>
+          <button class="ind-btn" data-ind="ema40">EMA 40</button>
+          <button class="ind-btn" data-ind="rsi">RSI</button>
+          <button class="ind-btn" data-ind="stoch">Stochastic Full</button>
+        </div>
+      </div>
+      <button type="button" id="wlToggle" class="active" aria-pressed="true" title="Show or hide the watchlist">Watchlist</button>
+    </div>
+
+    <div class="main">
+      <nav class="drawbar">
+        <button data-tool="cursor" class="active" title="Cursor (Esc)">↖</button>
+        <button data-tool="trend" title="Trend line">╱</button>
+        <button data-tool="hline" title="Horizontal line">―</button>
+        <button data-tool="rect" title="Rectangle (drag)">▭</button>
+        <div class="sep-h"></div>
+        <button id="undoBtn" title="Undo last drawing (Ctrl/Cmd+Z)">↶</button>
+        <button id="clearBtn" title="Remove all drawings on this symbol">Clr</button>
+      </nav>
+
+      <section class="chart-area" id="chartArea">
+        <div class="chart-wrap" id="chartWrap">
+          <div id="mainChart" class="abs-fill"></div>
+          <canvas id="drawCanvas"></canvas>
+          <div id="ohlc" class="ohlc"></div>
+          <div id="status" class="status hidden"></div>
+          <div id="drawProps" class="draw-props hidden" role="group" aria-label="Drawing properties">
+            <div class="dp-head" title="Drag to move this panel">
+              <strong id="dpTitle">Drawing</strong>
+              <button type="button" id="dpDelete" class="dp-delete" title="Delete drawing (Delete key)">Delete</button>
+            </div>
+            <div class="dp-row">
+              <span>Colour</span>
+              <div class="dp-colors" id="dpColors"></div>
+            </div>
+            <div class="dp-row">
+              <span>Style</span>
+              <div class="dp-styles">
+                <button type="button" data-style="solid" title="Solid line">Solid</button>
+                <button type="button" data-style="dotted" title="Dotted line">Dotted</button>
+                <button type="button" data-style="dashed" title="Dashed line">Dashed</button>
+              </div>
+            </div>
+            <label class="dp-row">
+              <span id="dpPriceLabel">Price</span>
+              <input id="dpPriceA" type="number" step="0.01">
+            </label>
+            <label class="dp-row" id="dpPriceBRow">
+              <span>Price (end)</span>
+              <input id="dpPriceB" type="number" step="0.01">
+            </label>
+            <div class="dp-row" id="dpLengthRow">
+              <span>Length</span>
+              <div class="dp-styles" id="dpLenMode">
+                <button type="button" data-mode="bars" title="Set the length in bars">Bars</button>
+                <button type="button" data-mode="date" title="Set the end point by date">Date</button>
+              </div>
+            </div>
+            <label class="dp-row" id="dpLengthBarsRow">
+              <span>Length (bars)</span>
+              <input id="dpLength" type="number" step="1">
+            </label>
+            <label class="dp-row hidden" id="dpEndDateRow">
+              <span>End date</span>
+              <input id="dpEndDate" type="date">
+            </label>
+          </div>
+        </div>
+        <div class="sub-pane hidden" id="rsiPane">
+          <span class="pane-label">RSI (14)</span>
+          <div id="rsiChart" class="abs-fill"></div>
+        </div>
+        <div class="sub-pane hidden" id="stochPane">
+          <span class="pane-label">Stochastic Full (14, 3, 3)</span>
+          <div id="stochChart" class="abs-fill"></div>
+        </div>
+      </section>
+
+      <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" title="Swipe right to hide the watchlist, left to show it"></div>
+
+      <aside class="watchlist">
+        <div class="wl-head">
+          <div class="wl-row">
+            <select id="wlSelect" title="Switch watchlist"></select>
+            <button type="button" id="wlNew" title="Create a new watchlist">New</button>
+            <button type="button" id="wlImport" title="Import a TradingView or pasted symbol list">Import</button>
+            <button type="button" id="wlRename" title="Rename this watchlist">Rename</button>
+            <button type="button" id="wlDelete" title="Delete this watchlist">Delete</button>
+          </div>
+          <form id="wlForm" autocomplete="off">
+            <input id="wlInput" type="text" placeholder="Add ticker" maxlength="20" spellcheck="false" title="Stocks: AAPL. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
+            <button type="submit">Add</button>
+            <button type="button" id="wlAddCurrent" title="Add the ticker on the chart">+ Chart</button>
+          </form>
+          <div class="wl-filters" id="wlFilters" title="Filter by colour tag"></div>
+        </div>
+        <ul id="watchlist"></ul>
+      </aside>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <h3 id="settingsTitle">Data settings</h3>
+      <p>
+        ChartDesk shows generated sample prices by default, so it works offline.
+        Add a Polygon.io key, an Alpaca key, or both. Each request uses whichever answers first.
+        Forex needs Polygon.io. Alpaca covers stocks and crypto. Keys are stored only in this browser.
+      </p>
+      <input id="apiKeyInput" type="password" placeholder="Polygon.io API key" autocomplete="off">
+      <input id="alpacaKeyIdInput" type="password" placeholder="Alpaca API key ID" autocomplete="off">
+      <input id="alpacaSecretInput" type="password" placeholder="Alpaca API secret" autocomplete="off">
+      <label class="label-row">
+        <input id="freeTierInput" type="checkbox" checked>
+        Free plan rate limit (Polygon 5 per minute, Alpaca 200 per minute)
+      </label>
+      <div class="row">
+        <button id="useSampleBtn">Use sample data</button>
+        <button id="cancelSettingsBtn">Cancel</button>
+        <button id="saveSettingsBtn" class="primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="importModal" class="modal hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <h3 id="importTitle">Import watchlist</h3>
+      <p>
+        Paste symbols separated by commas, spaces or new lines. Exchange prefixes such as
+        NASDAQ:AAPL are removed. You can also load a .txt or .csv file exported from TradingView.
+      </p>
+      <input id="importName" type="text" placeholder="Watchlist name" maxlength="40">
+      <textarea id="importText" rows="6" placeholder="NASDAQ:AAPL, NASDAQ:MSFT, NYSE:JPM" spellcheck="false"></textarea>
+      <input id="importFile" type="file" accept=".txt,.csv,text/plain,text/csv">
+      <div class="row">
+        <button id="importCancel" type="button">Cancel</button>
+        <button id="importGo" type="button" class="primary">Import</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteListModal" class="modal hidden">
+    <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="deleteListTitle" aria-describedby="deleteListText">
+      <h3 id="deleteListTitle">Delete watchlist?</h3>
+      <p id="deleteListText"></p>
+      <div class="row">
+        <button id="deleteListCancel" type="button">Cancel</button>
+        <button id="deleteListGo" type="button" class="danger">Delete watchlist</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="clearDrawingsModal" class="modal hidden">
+    <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="clearDrawingsTitle" aria-describedby="clearDrawingsText">
+      <h3 id="clearDrawingsTitle">Remove all drawings?</h3>
+      <p id="clearDrawingsText"></p>
+      <div class="row">
+        <button id="clearDrawingsCancel" type="button">Cancel</button>
+        <button id="clearDrawingsGo" type="button" class="danger">Remove drawings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="data.js?v=1"></script>
+  <script src="indicators.js?v=1"></script>
+  <script src="drawings.js?v=1"></script>
+  <script src="watchlists.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>

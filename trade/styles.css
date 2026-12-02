@@ -1,0 +1,527 @@
+:root {
+  --bg: #0b0f17;
+  --panel: #111827;
+  --panel-2: #141c2b;
+  --hover: #18223a;
+  --border: #223049;
+  --text: #d1d9e6;
+  --muted: #7b879b;
+  --accent: #2962ff;
+  --up: #26a69a;
+  --down: #ef5350;
+  --strong: #ffffff;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #f4f6fa;
+  --panel: #ffffff;
+  --panel-2: #f0f3f8;
+  --hover: #e6ebf3;
+  --border: #d5dbe5;
+  --text: #1d2433;
+  --muted: #5d6a80;
+  --strong: #0b1220;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+
+button, input { font: inherit; color: inherit; }
+
+button {
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+button:hover { background: var(--hover); }
+button.active { background: var(--accent); color: #fff; }
+
+input[type="text"], input[type="password"] {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  outline: none;
+  min-width: 0;
+}
+input:focus { border-color: var(--accent); }
+
+.up { color: var(--up); }
+.down { color: var(--down); }
+
+/* Keep controls clear of the notch, status bar and home indicator (the page uses viewport-fit=cover). */
+.app {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* top bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.brand { font-weight: 700; color: var(--strong); letter-spacing: 0.3px; }
+.brand-logo { width: 28px; height: 28px; border-radius: 6px; vertical-align: middle; margin-right: 8px; }
+.symbol-form { display: flex; gap: 6px; }
+.symbol-form input { width: 170px; text-transform: uppercase; }
+.symbol-info { display: flex; align-items: baseline; gap: 10px; }
+.symbol-name { font-weight: 700; font-size: 16px; color: var(--strong); }
+.last-price { font-size: 16px; font-variant-numeric: tabular-nums; }
+.price-change { font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+.badge {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.badge.live { color: var(--up); border-color: var(--up); }
+
+/* toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.group { display: flex; gap: 2px; flex-wrap: wrap; }
+.sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+.ind-btn { font-size: 12px; color: var(--muted); }
+.ind-btn.active { color: var(--strong); }
+
+/* Indicators dropdown: one toolbar button; the list opens only when it is clicked. */
+.ind-dropdown { position: relative; flex-shrink: 0; }
+.ind-toggle { font-size: 12px; }
+.ind-menu {
+  position: fixed; /* fixed, so the toolbar's sideways scroll does not clip it */
+  z-index: 40;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.ind-menu.hidden { display: none; }
+.ind-menu button { text-align: left; font-size: 12px; color: var(--text); padding: 6px 8px; }
+.ind-menu button.active { background: transparent; color: var(--accent); font-weight: 600; }
+.ind-menu button::before { content: '✓'; display: inline-block; width: 1.2em; visibility: hidden; }
+.ind-menu button.active::before { visibility: visible; }
+
+/* layout */
+.main { flex: 1; display: flex; min-height: 0; }
+
+.drawbar {
+  width: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+.drawbar button { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; font-size: 15px; }
+.drawbar .sep-h { width: 28px; height: 1px; background: var(--border); margin: 4px 0; }
+
+.chart-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.chart-wrap { position: relative; flex: 1; min-height: 200px; }
+.abs-fill { position: absolute; inset: 0; }
+#drawCanvas { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+
+.ohlc {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 3;
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ohlc b { color: var(--text); font-weight: 500; }
+.ohlc b.up { color: var(--up); }
+.ohlc b.down { color: var(--down); }
+/* The symbol at the top left of each chart: bold, so it is clear which chart is open. */
+.ohlc .ohlc-sym { font-weight: 700; font-size: 1.2em; color: var(--strong); }
+
+.status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: 8px;
+  z-index: 5;
+  max-width: calc(100% - 32px);
+}
+.status.error { color: var(--down); }
+.status.hidden { display: none; }
+
+/* drawing properties panel */
+.draw-props {
+  position: absolute;
+  top: 8px;
+  right: 84px;
+  z-index: 7;
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+.draw-props.hidden { display: none; }
+/* The header is the drag handle for the panel (see bindPropsDrag in app.js). */
+.dp-head { display: flex; justify-content: space-between; align-items: center; cursor: move; touch-action: none; user-select: none; }
+.dp-delete { color: var(--down); padding: 3px 8px; font-size: 12px; border: 1px solid var(--border); }
+.dp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); }
+.dp-row.hidden { display: none; }
+.dp-colors { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.dp-colors button { width: 20px; height: 20px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+.dp-colors button.active { border-color: #fff; }
+.dp-colors button:hover { border-color: #fff; }
+.dp-styles { display: flex; gap: 4px; }
+.dp-styles button { padding: 3px 7px; font-size: 11px; border: 1px solid var(--border); }
+.dp-styles button.active { background: var(--accent); color: #fff; border-color: transparent; }
+.dp-row input {
+  width: 100px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.dp-row input:focus { border-color: var(--accent); }
+
+.sub-pane { position: relative; height: 140px; border-top: 1px solid var(--border); }
+.sub-pane.hidden { display: none; }
+.pane-label {
+  position: absolute;
+  top: 4px;
+  left: 10px;
+  z-index: 2;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* watchlist */
+.watchlist {
+  width: 290px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wl-head {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wl-head strong {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+.wl-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.wl-row select {
+  flex: 1 1 120px;
+  min-width: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  color: inherit;
+}
+.wl-row button, #wlForm button { padding: 5px 8px; font-size: 12px; border: 1px solid var(--border); }
+#wlForm { display: flex; gap: 6px; }
+#wlForm input { flex: 1; text-transform: uppercase; }
+.wl-filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  padding: 0;
+  border: 2px solid transparent;
+}
+.chip[data-filter=""] {
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.chip.active { border-color: #fff; }
+.chip[data-filter=""].active { background: var(--accent); color: #fff; border-color: transparent; }
+
+#watchlist {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  flex: 1;
+}
+#watchlist li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto auto 18px;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+#watchlist li:hover { background: var(--hover); }
+#watchlist li.active { background: #1d2a48; }
+#watchlist li.wl-empty { display: block; cursor: default; color: var(--muted); font-size: 12px; padding: 12px 8px; }
+#watchlist li.wl-empty:hover { background: transparent; }
+.wl-tag {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  padding: 0;
+  border: 1px solid var(--border);
+}
+.wl-tag.empty { background: transparent; }
+.wl-tag.empty:hover { background: var(--hover); }
+.wl-sym { font-weight: 600; }
+.wl-chg { font-size: 12px; }
+.wl-remove { padding: 0 4px; color: var(--muted); line-height: 1; }
+
+/* colour tag popover */
+.tag-menu {
+  position: fixed;
+  z-index: 30;
+  width: 136px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.tag-menu.hidden { display: none; }
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  padding: 0;
+  border: 2px solid transparent;
+}
+.swatch:hover { border-color: #fff; }
+.swatch.none {
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* settings modal */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: grid;
+  place-items: center;
+  z-index: 20;
+}
+.modal.hidden { display: none; }
+.modal-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  width: min(440px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modal-card h3 { margin: 0; }
+.modal-card textarea {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+  outline: none;
+}
+.modal-card textarea:focus,
+.modal-card input[type="text"]:focus { border-color: var(--accent); }
+.modal-card input[type="file"] { font-size: 12px; color: var(--muted); }
+.modal-card p { margin: 0; color: var(--muted); font-size: 12px; }
+.label-row { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.primary { background: var(--accent); color: #fff; }
+.danger { background: var(--down); color: #fff; }
+
+@media (max-width: 1000px) {
+  .watchlist { width: 240px; }
+  .symbol-form input { width: 120px; }
+}
+/* iPhone and other narrow screens: chart on top, drawing tools in a row, watchlist below. */
+@media (max-width: 720px) {
+  input[type="text"], input[type="password"] { font-size: 16px; } /* stops iOS zooming on focus */
+  .topbar { gap: 8px; padding: 6px 10px; }
+  .brand, .badge { display: none; }
+  .symbol-form input { width: 120px; }
+  .symbol-info { gap: 6px; }
+  .toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    padding: 6px 8px;
+    scrollbar-width: none;
+  }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .group, .sep { flex-shrink: 0; }
+  .group { flex-wrap: nowrap; }
+  .main { flex-direction: column; }
+  .drawbar {
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 6px;
+    gap: 4px;
+    flex-shrink: 0;
+    scrollbar-width: none;
+  }
+  .drawbar button { width: 40px; height: 36px; flex-shrink: 0; }
+  .drawbar .sep-h { width: 1px; height: 26px; margin: 0 4px; flex-shrink: 0; }
+  .chart-area { flex: 0 0 56%; min-height: 0; }
+  .chart-wrap { min-height: 180px; }
+  .sub-pane { height: 110px; }
+  .ohlc { font-size: 10px; right: 8px; overflow: hidden; text-overflow: ellipsis; }
+  .watchlist {
+    display: flex;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+  #watchlist { -webkit-overflow-scrolling: touch; }
+  .draw-props { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; }
+  .dp-row input { font-size: 16px; }
+}
+
+/* iPhone Duo, outer (cover) screen: about 466 pt wide. Tightest stacked layout. */
+@media (max-width: 500px) {
+  .topbar { gap: 6px; padding: 5px 8px; }
+  .symbol-form input { width: 96px; }
+  .symbol-name, .last-price { font-size: 14px; }
+  .symbol-info .price-change { display: none; }
+  #settingsBtn { padding: 4px 6px; font-size: 12px; }
+  .toolbar { padding: 4px 6px; }
+  .toolbar button { padding: 4px 6px; }
+  .chart-area { flex: 0 0 52%; }
+  .wl-head { gap: 6px; padding: 6px; }
+  .draw-props { font-size: 11px; padding: 8px; gap: 6px; }
+}
+
+/* iPhone Duo, inner (unfolded) screen in portrait: about 626 pt wide. Roomier stacked layout;
+   the toolbar wraps onto more rows instead of scrolling sideways. */
+@media (min-width: 501px) and (max-width: 720px) {
+  .topbar { flex-wrap: wrap; }
+  .brand, .badge { display: inline-block; }
+  .symbol-form input { width: 170px; }
+  .toolbar { flex-wrap: wrap; overflow-x: visible; }
+  .group { flex-wrap: wrap; }
+  .chart-area { flex: 0 0 62%; }
+  .sub-pane { height: 130px; }
+  #watchlist li { padding: 9px 10px; }
+}
+
+/* Watchlist splitter: drag or swipe to hide and show the list (wide layouts only). */
+.splitter {
+  flex: 0 0 8px;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.splitter::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: var(--border);
+}
+.splitter:hover::after { background: var(--accent); }
+
+/* Collapsed watchlist: the list is hidden and the chart takes the full width. */
+.main.wl-collapsed .watchlist { display: none; }
+.main.wl-collapsed .chart-area { flex: 1 1 auto; }
+@media (max-width: 720px) {
+  .splitter { display: none; } /* the list sits below the chart here; the toolbar button toggles it */
+}
+
+/* Timeframes, chart type, indicators and the watchlist button share one row.
+   If the window is too narrow for all of them, the row scrolls sideways instead of wrapping. */
+.toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  padding: 6px 10px;
+  scrollbar-width: none;
+}
+.toolbar::-webkit-scrollbar { display: none; }
+.toolbar .group { flex-wrap: nowrap; flex-shrink: 0; }
+.toolbar .sep { flex-shrink: 0; }
+/* Watchlist show/hide sits at the right end of the toolbar. */
+#wlToggle { margin-left: auto; }
+.toolbar button { padding: 5px 8px; font-size: 12px; white-space: nowrap; flex-shrink: 0; }
