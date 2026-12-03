@@ -574,7 +574,9 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
   .profile-head .avatar { grid-row: span 2; width: 48px; height: 48px; font-size: 20px; margin: 0; }
   .profile-head h2 { font-size: 20px; }
   .profile-head .handle { margin: 0; }
-  .profile-head .bio, .profile-head .counts, .profile-head > .btn, .profile-head .chip-row { grid-column: 1 / -1; }
+  .profile-head .bio, .profile-head .counts, .profile-head > .btn, .profile-head .chip-row, .profile-head .row2 { grid-column: 1 / -1; }
+  .profile-head .row2 { margin: 0 !important; max-width: none !important; }
+  .profile-head #rejectBtn { margin: 8px 0 0 !important; }
   .profile-head .counts { margin: 10px 0 8px; gap: 22px; justify-content: flex-start; }
   .profile-head .counts b { font-size: 17px; }
   .profile-head > .btn { justify-self: stretch; padding: 10px; }
