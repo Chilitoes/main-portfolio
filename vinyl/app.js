@@ -1345,7 +1345,7 @@
   function personRow(u) {
     const f = FRIEND[u.relation] || FRIEND.none;
     return `<li class="person" data-user="${esc(u.username)}" data-rel="${esc(u.relation || 'none')}"><div class="avatar">${initial(u.displayName)}</div>
-      <div style="min-width:0;cursor:pointer" data-open><div class="n">${esc(u.displayName)}</div><div class="s">@${esc(u.username)} · ${u.records} records · ${money(u.value)}</div></div>
+      <div style="min-width:0;cursor:pointer" data-open><div class="n">${esc(u.displayName)}</div><div class="s">@${esc(u.username)}${u.locked ? '' : ` · ${u.records} records · ${money(u.value)}`}</div></div>
       ${u.isMe || u.relation === 'self' ? '' : `<button class="btn ${f.cls}" data-friend>${f.label}</button>`}</li>`;
   }
   function bindPeople(root) {
@@ -1392,6 +1392,7 @@
   async function renderUser(username) {
     const profile = await api('GET', '/users/' + encodeURIComponent(username));
     if (profile.isMe) { location.hash = '#/me'; return; }
+    if (profile.locked) return renderLocked(profile);
     const list = location.search.includes('wishlist') ? 'wishlist' : 'collection';
     const res = await api('GET', `/users/${encodeURIComponent(username)}/records?list=${list}`);
     res.records.forEach(fixUrls);
@@ -1425,6 +1426,34 @@
     }));
   }
 
+  // Someone who isn't your friend yet: their name and the friend button, but not their crate.
+  function renderLocked(profile) {
+    const f = FRIEND[profile.relation] || FRIEND.none;
+    const msg = {
+      none: `Add ${esc(profile.displayName)} as a friend. Once they accept, you'll see their crate and wishlist.`,
+      requested: `Friend request sent. You'll see ${esc(profile.displayName)}'s crate once they accept.`,
+      incoming: `${esc(profile.displayName)} wants to be friends. Accept to see each other's crates.`,
+    }[profile.relation] || '';
+    view.innerHTML = `
+      <section class="profile-head">
+        <div class="avatar">${initial(profile.displayName)}</div>
+        <h2>${esc(profile.displayName)}</h2><div class="handle">@${esc(profile.username)}</div>
+        ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
+        <div class="counts"><div><b>${profile.friends}</b><span>Friends</span></div></div>
+        <button class="btn ${f.cls}" id="friendBtn">${state.session ? f.label : 'Sign in to add friend'}</button>
+        ${profile.relation === 'incoming' ? '<button class="btn" id="rejectBtn" style="margin-left:8px">Reject</button>' : ''}
+      </section>
+      <div class="empty locked"><div class="lock" aria-hidden="true">🔒</div><h3>This crate is private</h3>
+        <p>${state.session ? msg : `Sign in and add ${esc(profile.displayName)} as a friend. Once they accept, you'll see their crate.`}</p></div>`;
+    $('#friendBtn').onclick = async () => {
+      if (!state.session) return openSignIn();
+      try { if (await friendAction(profile.username, profile.relation)) route(); } catch (err) { toast(err.message); }
+    };
+    if ($('#rejectBtn')) $('#rejectBtn').onclick = async () => {
+      try { await api('DELETE', `/users/${encodeURIComponent(profile.username)}/friend`); toast('Request rejected'); refreshBadge(); route(); } catch (err) { toast(err.message); }
+    };
+  }
+
   async function renderMe() {
     if (!state.session) {
       landing('me');
@@ -1439,7 +1468,7 @@
         <h2>${esc(profile.displayName)}</h2><div class="handle">@${esc(profile.username)}</div>
         ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
         <div class="counts"><div><b>${profile.records}</b><span>Records</span></div><div data-k="friends" style="cursor:pointer"><b>${profile.friends}</b><span>Friends</span></div></div>
-        <div class="row2" style="max-width:420px;margin:0 auto"><button class="btn primary" id="shareBtn">Share my crate</button><button class="btn" id="editBtn">Edit profile</button></div>
+        <div class="row2" style="max-width:420px;margin:0 auto"><button class="btn primary" id="shareBtn">Share my profile</button><button class="btn" id="editBtn">Edit profile</button></div>
       </section>
       <div class="cards">
         <div class="card"><h4>Import from Discogs</h4>

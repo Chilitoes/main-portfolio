@@ -614,3 +614,8 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 @media (max-width: 760px) { .view.fit:has(.crate-layout[data-view="crate"]) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); } }
 
 .more-apps { display: inline-block; margin-top: 10px; font-size: 14px; color: var(--accent); }
+
+/* A crate you can't see yet (not friends). */
+.empty.locked { max-width: 420px; margin: 8px auto 0; }
+.empty.locked .lock { font-size: 34px; margin-bottom: 8px; }
+.empty.locked h3 { margin: 0 0 6px; color: var(--text); }
