@@ -221,7 +221,7 @@
     const paidValue = paidOnes.reduce((s, r) => s + r.value, 0);
     const colored = records.filter((r) => r.colored).length;
     const isWish = list === 'wishlist';
-    const tab = isWish ? 'records' : state.prefs.tab;
+    const tab = isWish ? 'records' : 'dig'; // the crate is always Dig, with stats further down
 
     view.innerHTML = `
       <header class="page-head ${tab === 'dig' ? 'compact' : ''}">
@@ -232,10 +232,7 @@
         ${owner && !isWish ? `<div class="chip-row"><span class="chip solid">${paidOnes.length
           ? `Paid ${money(paidTotal)} · ${pctHtml(pct(paidValue, paidTotal))}`
           : 'Add what you paid to see your returns'}</span></div>` : ''}
-        ${!isWish ? `<div class="chip-row"><div class="seg" role="tablist">
-          <button data-tab="records" class="${tab === 'records' ? 'on' : ''}">List</button>
-          <button data-tab="dig" class="${tab === 'dig' ? 'on' : ''}">Dig</button>
-          <button data-tab="stats" class="${tab === 'stats' ? 'on' : ''}">Stats</button></div></div>` : ''}
+
       </header>
       <div id="tabBody"></div>`;
 
@@ -247,12 +244,36 @@
     }));
 
     const body = $('#tabBody');
-    if (tab === 'stats') return statsView(body, records, { owner, username });
     if (tab === 'dig') {
-      return Dig.mount(body, filtered(records), {
-        art, esc, money, pctHtml, pct,
-        onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }),
-      });
+      if (!records.length) {
+        body.innerHTML = owner
+          ? `<div class="empty"><h3>Your crate is empty</h3><p>Search for a record or scan its barcode to add it.</p><a class="btn primary" href="#/add">Add a record</a>
+              <p style="margin-top:14px">Already on Discogs? <a href="#/me" style="color:var(--accent)">Import your collection</a>.</p></div>`
+          : '<div class="empty"><h3>Nothing here yet</h3></div>';
+        return;
+      }
+      body.innerHTML = `
+        <div class="chip-row dig-filters">
+          <button class="chip ${state.prefs.colored ? 'on' : ''}" id="fColored"><span class="dot colored"></span>Coloured <span class="n">${colored}</span></button>
+          ${genres.length > 1 ? `<select class="chip" id="fGenre"><option value="">All genres</option>${genres.map((g) => `<option ${g === state.prefs.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}
+          <select class="chip" id="fSort">${[['value', 'Value'], ['added', 'Recently added'], ['change', '30-day change'], ['artist', 'Artist A–Z'], ['year', 'Newest']]
+            .map(([v, l]) => `<option value="${v}" ${state.prefs.sort === v ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select>
+        </div>
+        <div id="digBox"></div>
+        <section class="crate-stats"><div class="section-title reveal">Your crate in numbers</div><div id="statsBox"></div></section>`;
+      const mountDig = () => {
+        const rows = filtered(records);
+        if (!rows.length) { $('#digBox').innerHTML = '<div class="empty">No records match.</div>'; return; }
+        Dig.mount($('#digBox'), rows, { art, esc, money, pctHtml, pct, onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }) });
+      };
+      const savePrefs = () => save(PREFS_KEY, state.prefs);
+      $('#fColored').onclick = (e) => { state.prefs.colored = !state.prefs.colored; e.currentTarget.classList.toggle('on', state.prefs.colored); savePrefs(); mountDig(); };
+      if ($('#fGenre')) $('#fGenre').onchange = (e) => { state.prefs.genre = e.target.value; savePrefs(); mountDig(); };
+      $('#fSort').onchange = (e) => { state.prefs.sort = e.target.value; savePrefs(); mountDig(); };
+      mountDig();
+      await statsView($('#statsBox'), records, { owner, username });
+      revealOnScroll(body);
+      return;
     }
 
     if (!records.length) {
@@ -291,6 +312,16 @@
       if (li) openRecord(records.find((r) => r.id === Number(li.dataset.id)), { owner, onChange: () => route() });
     };
     draw();
+  }
+
+  // Cards fade up as they scroll into view.
+  function revealOnScroll(root) {
+    const items = root.querySelectorAll('.reveal, .card');
+    if (!('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('shown'); io.unobserve(e.target); }
+    }), { threshold: 0.15 });
+    items.forEach((el, i) => { el.classList.add('reveal'); el.style.setProperty('--d', `${(i % 3) * 70}ms`); io.observe(el); });
   }
 
   // ---------- stats ----------
@@ -666,8 +697,10 @@
           <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
           <div class="m">${esc([r.year, r.list === 'wishlist' ? 'On your wishlist' : r.genres[0]].filter(Boolean).join(' · '))}</div></div>
           <span class="own-price">${r.value != null ? money(r.value) : ''}</span></li>`).join('') : '') +
+      (res.artist ? `<li class="section-title artist-head">${res.artist.thumb ? `<img src="${esc(res.artist.thumb)}" alt="" referrerpolicy="no-referrer">` : ''}<span>${esc(res.artist.name)} <small>Artist · ${res.artistAlbums.length} releases</small></span></li>` +
+        res.artistAlbums.map((r, i) => (r.single ? resultRow(r, i, 'artist-release') : albumRow(r, i, 'artist-album'))).join('') : '') +
       (params.barcode && res.results.length ? '<li class="section-title">Pressings with this barcode</li>' : '') +
-      (res.albums.length ? `<li class="section-title">Albums · ${res.albums.length}</li>` + res.albums.map((r, i) => albumRow(r, i)).join('') : '') +
+      (res.albums.length ? `<li class="section-title">${res.artist ? 'Other albums' : 'Albums'} · ${res.albums.length}</li>` + res.albums.map((r, i) => albumRow(r, i)).join('') : '') +
       (res.results.length && !params.barcode ? '<li class="section-title">Other releases</li>' : '') +
       res.results.map((r, i) => resultRow(r, i, 'release')).join('');
     list.onclick = (e) => {
@@ -675,15 +708,17 @@
       if (!li) return;
       const i = Number(li.dataset.i);
       if (li.dataset.kind === 'album') openPicker(res.albums[i]);
+      else if (li.dataset.kind === 'artist-album') openPicker(res.artistAlbums[i]);
+      else if (li.dataset.kind === 'artist-release') openAdd(res.artistAlbums[i]);
       else if (li.dataset.kind === 'owned') openRecord(owned[i], { owner: true, onChange: () => { state.mine = null; runSearch(params); } });
       else openAdd(res.results[i]);
     };
   }
 
-  function albumRow(r, i) {
-    return `<li class="result" data-i="${i}" data-kind="album">${art(r.thumb, r.title)}
+  function albumRow(r, i, kind = 'album') {
+    return `<li class="result" data-i="${i}" data-kind="${kind}">${art(r.thumb, r.title)}
       <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
-      <div class="m view-p">View pressings ›</div></div><span class="go">›</span></li>`;
+      <div class="m view-p">${r.vinyl === false ? 'No vinyl yet · ' : ''}View pressings ›</div></div><span class="go">›</span></li>`;
   }
 
   // Pick your pressing: every version of an album in one format, newest first. The most-owned

@@ -483,3 +483,50 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
   .nav { overflow: visible; -webkit-transform: translateZ(0); transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 }
 .nav { will-change: transform; }
+
+/* ---------- Dig: colour disc, filters, stats below ---------- */
+.dig-scroller { overscroll-behavior-y: auto; } /* after the last record, keep scrolling down to the stats */
+.dig-filters { margin: 0 0 12px; }
+.dig-info { align-items: center; }
+.mini-disc { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border); position: relative; box-shadow: var(--shadow-sm); }
+.mini-disc::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 4px rgba(0,0,0,.25); }
+.mini-disc.pop { animation: disc-pop 0.45s cubic-bezier(.22,1.28,.36,1); }
+@keyframes disc-pop { from { transform: scale(.6) rotate(-90deg); } to { transform: scale(1) rotate(0deg); } }
+.crate-stats { margin-top: 34px; }
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.6s ease var(--d, 0ms), transform 0.7s cubic-bezier(.22,1.28,.36,1) var(--d, 0ms); }
+.reveal.shown { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+
+/* ---------- pull-out: real vinyl colours, sheen, gloss ---------- */
+.pull { backdrop-filter: blur(0px); -webkit-backdrop-filter: blur(0px); }
+.pull-disc { filter: drop-shadow(0 14px 26px rgba(0,0,0,.5)); }
+.pull-disc.see-through { filter: drop-shadow(0 10px 22px rgba(0,0,0,.28)); }
+.pull-disc .vinyl { background-color: transparent; }
+.pull-disc .vinyl.spin { animation: spin-from 2.4s linear infinite; }
+@keyframes spin-from { from { transform: rotate(var(--from, 0deg)); } to { transform: rotate(calc(var(--from, 0deg) + 360deg)); } }
+/* Light catching the grooves: it stays still while the record turns underneath. */
+.pull-disc .sheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 20deg, transparent 0 8%, rgba(255,255,255,.22) 12%, transparent 18% 50%, rgba(255,255,255,.14) 56%, transparent 62% 100%);
+  -webkit-mask: radial-gradient(circle, transparent 0 33%, #000 34%); mask: radial-gradient(circle, transparent 0 33%, #000 34%); }
+.pull-disc .label { box-shadow: 0 0 0 3px rgba(0,0,0,.35); }
+.pull-cover { position: fixed; }
+.pull-cover .gloss { position: absolute; inset: -20% -60%; background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.28) 50%, transparent 60%); transform: translateX(-130%); pointer-events: none; }
+.pull-color { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 3px 10px 3px 4px; border-radius: 999px; background: var(--panel-2); border: 1.5px solid var(--border); font-weight: 800; font-size: 13px; }
+.swatch-disc { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border); position: relative; }
+.swatch-disc::after { content: ''; position: absolute; inset: 38%; border-radius: 50%; background: var(--bg); }
+.pull-price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pull-price b { font: 900 24px var(--font); font-stretch: 110%; }
+.pull-price span { font-size: 14px; font-weight: 700; }
+
+/* ---------- search: artist section ---------- */
+.artist-head { display: flex; align-items: center; gap: 12px; }
+.artist-head img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); }
+.artist-head small { display: block; font-size: 12px; color: var(--muted); text-transform: none; font-stretch: 100%; font-weight: 700; }
+@media (max-width: 760px) {
+  .dig-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 4px 6px 2px; margin-bottom: 6px; }
+  .dig-filters::-webkit-scrollbar { display: none; }
+  .dig-filters .chip { flex-shrink: 0; }
+  .dig-scroller, .dig-stage { height: max(360px, calc(100dvh - 400px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+  .dig-stage { margin-bottom: calc(-1 * max(360px, calc(100dvh - 400px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); }
+  .page-head.compact .big-value { font-size: 38px; margin: 8px 0 2px; }
+}

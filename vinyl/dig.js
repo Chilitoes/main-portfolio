@@ -1,28 +1,88 @@
 /*
  * Dig: flip through records standing in a wooden crate. Scrolling tips the front record toward you
- * and brings the next one up; tapping the front record pulls it out of the crate, slides the vinyl
- * out of its sleeve and shows its details.
+ * and brings the next one up; tapping the front record lifts it out of the crate, slides the vinyl
+ * out of its sleeve in its real colour (from the Discogs pressing notes) and shows its details.
  *
  * The scroller holds one invisible snap point per record (STEP px each). A sticky 3D stage sits on
  * top and positions every sleeve from the scroll position, so iPhone momentum and snapping are native.
+ * After the last record, scrolling carries on down the page.
  */
 const Dig = (() => {
   const STEP = 110; // matches .dig-snap height
   const VISIBLE_BEHIND = 9;
   const VISIBLE_FRONT = 3;
 
+  // ---------- vinyl colours ----------
+  // Base colours for words Discogs uses in pressing descriptions.
   const COLORS = {
-    red: '#d8342a', ruby: '#a3122a', blue: '#2f5bff', sky: '#7cc4ff', green: '#2fa86a', mint: '#8fe3c0', olive: '#7d8a3a',
-    yellow: '#f2c230', gold: '#c99a2e', orange: '#ff7a1f', pink: '#ff7eb6', purple: '#8a4bd6', violet: '#8a4bd6',
-    magenta: '#d63ca6', white: '#ece8e0', cream: '#efe2c4', bone: '#e6dcc6', clear: '#cfd8dc', transparent: '#cfd8dc',
-    silver: '#b9bec4', grey: '#8d9196', gray: '#8d9196', brown: '#7a4a2a', tan: '#c49a6c', teal: '#1f9e9a', aqua: '#4fd1d9',
+    red: '#d8342a', ruby: '#a3122a', blood: '#8e1020', oxblood: '#5c1220', maroon: '#6a1a24', burgundy: '#6a1a2c',
+    pink: '#ff7eb6', rose: '#f29bb8', magenta: '#d63ca6', purple: '#7d45c9', violet: '#8a4bd6', lavender: '#b9a0e8', grape: '#6e3fa3',
+    blue: '#2f6bff', navy: '#1f2f6b', cobalt: '#1f4fd1', sky: '#7cc4ff', 'light blue': '#8ccaff', 'baby blue': '#a9d6ff', turquoise: '#2ec4c4',
+    teal: '#1f9e9a', aqua: '#4fd1d9', cyan: '#3fd0e8', green: '#2fa86a', 'forest green': '#1f6b3a', mint: '#8fe3c0', olive: '#7d8a3a',
+    lime: '#9bdc3c', emerald: '#169a5a', 'coke bottle': '#9fcfb6', 'sea glass': '#a8d8c8', yellow: '#f6cd2b', mustard: '#d3a52a',
+    gold: '#c99a2e', orange: '#ff7a1f', tangerine: '#ff8c2a', peach: '#ffb48a', coral: '#ff7a6a', brown: '#7a4a2a', tan: '#c49a6c',
+    beige: '#d9c7a4', cream: '#efe2c4', bone: '#e6dcc6', white: '#f1eee8', silver: '#bfc4ca', grey: '#8d9196', gray: '#8d9196',
+    smoke: '#6c6f74', black: '#141414', clear: '#dfe8ec', crystal: '#d8eef7', glow: '#c8ff9e',
   };
-  // Swatch colour for a Discogs colour description ("Light Blue Translucent" -> blue), or null.
-  const colorFor = (text) => {
-    const m = (text || '').toLowerCase().match(new RegExp(`\\b(${Object.keys(COLORS).join('|')})\\b`));
-    return m ? COLORS[m[1]] : null;
-  };
-  const discColor = (r) => (r.colored ? colorFor(r.format) || '#ff5a1f' : null);
+  const NAMES = Object.keys(COLORS).sort((a, b) => b.length - a.length); // "light blue" before "blue"
+  const SEE_THROUGH = /\b(clear|crystal|transparent|translucent|see[- ]through|glass|ice|smoke|coke bottle|sea glass)\b/i;
+
+  const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const rgba = (h, a) => `rgba(${hexToRgb(h).join(',')},${a})`;
+  const shade = (h, f) => `rgb(${hexToRgb(h).map((v) => Math.round(v * f)).join(',')})`;
+
+  // Colours named in a description, in the order they appear ("Red & Black Splatter" -> red, black).
+  function colorsIn(text) {
+    const t = ` ${(text || '').toLowerCase()} `;
+    const found = [];
+    let rest = t;
+    for (const n of NAMES) {
+      const re = new RegExp(`[^a-z]${n}[^a-z]`);
+      if (re.test(rest)) {
+        found.push({ name: n, at: t.search(re) });
+        rest = rest.replace(re, ' ');
+      }
+    }
+    // A colour word that only qualifies another ("crystal blue", "clear red") is a finish, not a colour.
+    const real = found.filter((f) => !(['clear', 'crystal'].includes(f.name) && found.length > 1));
+    return real.sort((a, b) => a.at - b.at).map((f) => COLORS[f.name]);
+  }
+
+  // Swatch colour for a Discogs colour description ("Light Blue Translucent" -> light blue), or null.
+  const colorFor = (text) => colorsIn(text)[0] || null;
+
+  /* CSS background for a disc: grooves over the pressing's colour. Handles translucent ("Crystal Blue"),
+     splatter, marble/swirl, half-and-half and picture discs. `text` is the Discogs colour description. */
+  function vinylLook(text, coverUrl) {
+    const t = (text || '').toLowerCase();
+    const grooves = 'repeating-radial-gradient(circle at 50% 50%, rgba(0,0,0,.22) 0 .35%, rgba(255,255,255,.03) .45% .9%, transparent 1% 1.6%)';
+    if (/picture disc/.test(t) && coverUrl) {
+      return { background: `${grooves}, url("${coverUrl}") center / cover`, translucent: false };
+    }
+    const cols = colorsIn(t);
+    if (!cols.length || (cols.length === 1 && cols[0] === COLORS.black)) {
+      return { background: `${grooves}, radial-gradient(circle, #1c1c1c 0 60%, #0f0f0f 100%)`, translucent: false, black: true };
+    }
+    const a = cols[0];
+    const b = cols[1] || (a === COLORS.white || a === COLORS.cream ? COLORS.black : COLORS.white);
+    const clear = SEE_THROUGH.test(t);
+    const onlyClear = clear && (a === COLORS.clear || a === COLORS.crystal);
+    const fill = clear ? rgba(a, onlyClear ? 0.3 : 0.6) : a;
+    const edge = clear ? rgba(a, onlyClear ? 0.45 : 0.78) : shade(a, 0.78);
+    let base = `radial-gradient(circle, ${fill} 0 56%, ${edge} 100%)`;
+    if (/splatter|splatt|speckle/.test(t)) {
+      const dots = [[22, 30, 6], [68, 24, 4], [74, 62, 7], [35, 72, 5], [52, 44, 3], [18, 58, 4], [60, 82, 3], [84, 42, 3], [40, 18, 3], [28, 46, 2], [64, 50, 2]]
+        .map(([x, y, r]) => `radial-gradient(circle at ${x}% ${y}%, ${b} 0 ${r}%, transparent ${r + 0.7}%)`).join(', ');
+      base = `${dots}, ${base}`;
+    } else if (/marble|swirl|galaxy|tie[- ]dye|haze|smoke/.test(t)) {
+      const c = cols.length > 1 ? cols : [a, shade(a, 0.55)];
+      const ring = [...c, ...c, c[0]];
+      base = `conic-gradient(from 30deg, ${ring.map((x, i) => `${x.startsWith('#') && clear ? rgba(x, 0.65) : x} ${(i / (ring.length - 1)) * 100}%`).join(', ')})`;
+    } else if (/half|split|a\/b/.test(t) && cols.length > 1) {
+      base = `linear-gradient(90deg, ${fill} 0 50%, ${clear ? rgba(b, 0.6) : b} 50% 100%)`;
+    }
+    return { background: `${grooves}, ${base}`, translucent: clear };
+  }
 
   // ---------- the crate ----------
   function mount(root, records, { art, esc, money, pctHtml, pct, onDetails }) {
@@ -32,7 +92,7 @@ const Dig = (() => {
     }
     root.innerHTML = `
       <div class="dig">
-        <div class="dig-info" aria-live="polite"><div><div class="t"></div><div class="a"></div></div><div class="v"></div></div>
+        <div class="dig-info" aria-live="polite"><span class="mini-disc"></span><div style="min-width:0;flex:1"><div class="t"></div><div class="a"></div></div><div class="v"></div></div>
         <div class="dig-scroller" tabindex="0" aria-label="Crate: scroll to flip through records, press Enter to pull one out">
           <span class="dig-hint">Scroll to flip · tap to pull out</span><span class="dig-count"></span>
           <div class="dig-stage">
@@ -45,7 +105,10 @@ const Dig = (() => {
       </div>`;
     const scroller = root.querySelector('.dig-scroller');
     const sleeves = [...root.querySelectorAll('.dig-sleeve')];
-    const info = { t: root.querySelector('.dig-info .t'), a: root.querySelector('.dig-info .a'), v: root.querySelector('.dig-info .v'), n: root.querySelector('.dig-count') };
+    const info = {
+      t: root.querySelector('.dig-info .t'), a: root.querySelector('.dig-info .a'), v: root.querySelector('.dig-info .v'),
+      n: root.querySelector('.dig-count'), disc: root.querySelector('.mini-disc'),
+    };
     let current = -1;
     let frame = null;
 
@@ -59,13 +122,13 @@ const Dig = (() => {
           return;
         }
         el.style.display = '';
-        let rot, z, y, shade, opacity = 1;
+        let rot, z, y, shadeA, opacity = 1;
         if (d >= 0) {
           // Standing in the crate, leaning back a little, further ones deeper and darker.
           rot = 6;
           z = -d * 46;
           y = -d * 9;
-          shade = Math.min(0.55, d * 0.07);
+          shadeA = Math.min(0.55, d * 0.07);
         } else {
           // Flipped forward toward you.
           const t = Math.min(1, -d);
@@ -73,22 +136,26 @@ const Dig = (() => {
           rot = 6 - t * 84 - extra * 3;
           z = t * 26 + extra * 10;
           y = t * 6;
-          shade = 0.1 + t * 0.15;
+          shadeA = 0.1 + t * 0.15;
           opacity = d < -2 ? Math.max(0, 1 - (-d - 2)) : 1;
         }
         el.style.transform = `translate3d(0, ${y}px, ${z}px) rotateX(${rot}deg)`;
         el.style.zIndex = String(d >= 0 ? 1000 - Math.round(d * 10) : 1000 + Math.round(-d * 10));
         el.style.opacity = opacity;
-        el.querySelector('.shade').style.opacity = shade;
+        el.querySelector('.shade').style.opacity = shadeA;
       });
       const idx = Math.max(0, Math.min(records.length - 1, Math.round(f)));
       if (idx !== current) {
         current = idx;
         const r = records[idx];
         info.t.textContent = r.title;
-        info.a.textContent = [r.artist, r.year].filter(Boolean).join(' · ');
+        info.a.textContent = [r.artist, r.year, r.colored ? r.color || 'Coloured' : ''].filter(Boolean).join(' · ');
         info.v.innerHTML = r.value != null ? money(r.value) : 'No listings';
         info.n.textContent = `${idx + 1} / ${records.length}`;
+        info.disc.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
+        info.disc.classList.remove('pop');
+        void info.disc.offsetWidth; // restart the little pop animation
+        info.disc.classList.add('pop');
       }
     }
     // Room after the last snap point so the last record can reach the front, whatever the crate's height.
@@ -101,85 +168,105 @@ const Dig = (() => {
     window.addEventListener('resize', schedule);
     layout();
 
+    const open = (i) => pullOut(records[i], sleeves[i], { art, esc, money, pctHtml, pct, onDetails });
     sleeves.forEach((el) => el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
-      if (i === current) pullOut(records[i], el, { art, esc, money, pctHtml, pct, onDetails });
+      if (i === current) open(i);
       else scroller.scrollTo({ top: i * STEP, behavior: 'smooth' });
     }));
     scroller.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); scroller.scrollTo({ top: (current + 1) * STEP, behavior: 'smooth' }); }
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); scroller.scrollTo({ top: (current - 1) * STEP, behavior: 'smooth' }); }
-      if (e.key === 'Enter') pullOut(records[current], sleeves[current], { art, esc, money, pctHtml, pct, onDetails });
+      if (e.key === 'Enter') open(current);
     });
   }
 
   // ---------- pull it out ----------
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SPRING = 'cubic-bezier(.22,1.28,.36,1)'; // a little overshoot, like something light settling
+  const EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
 
   function pullOut(r, fromEl, { art, esc, money, pctHtml, pct, onDetails }) {
     const start = fromEl.getBoundingClientRect();
     const vw = window.innerWidth, vh = window.innerHeight;
-    const S = Math.round(Math.min(vw * 0.6, 330, vh * 0.42));
-    const cx = vw / 2, cy = Math.min(vh * 0.36, vh - 300);
-    const box = { left: cx - S * 0.71, top: cy - S / 2 };
-    const color = discColor(r);
+    const S = Math.round(Math.min(vw * 0.58, 340, vh * 0.42));
+    const cx = vw / 2, cy = Math.min(vh * 0.36, vh - 320);
+    const box = { left: cx - S * 0.72, top: cy - S / 2 };
+    const look = vinylLook(r.colored ? r.color || r.format : '', r.cover);
+    const OUT = S * 0.46;
+    const fast = reduced();
 
     const overlay = document.createElement('div');
     overlay.className = 'pull';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-label', r.title);
+    const change = pctHtml(pct(r.value, r.value30));
     overlay.innerHTML = `
-      <div class="pull-disc" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">
-        <div class="vinyl" style="${color ? `background:radial-gradient(circle, var(--bg) 0 3%, transparent 3.2%), repeating-radial-gradient(circle, ${color} 0 1.2%, color-mix(in srgb, ${color} 75%, #000) 1.3% 1.6%);` : ''}">
-          <div class="label">${art(r.thumb || r.cover, '')}</div></div></div>
-      <div class="pull-cover" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">${art(r.cover || r.thumb, r.title)}</div>
+      <div class="pull-disc ${look.translucent ? 'see-through' : ''}" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">
+        <div class="vinyl" style="background:${look.background}"><div class="label">${art(r.thumb || r.cover, '')}</div></div>
+        <div class="sheen"></div>
+      </div>
+      <div class="pull-cover" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">${art(r.cover || r.thumb, r.title)}<div class="gloss"></div></div>
       <div class="pull-panel">
         <div class="t">${esc(r.title)}</div>
-        <div class="a">${esc([r.artist, r.year, r.colored ? 'Coloured vinyl' : ''].filter(Boolean).join(' · '))}</div>
-        <div><b style="font-size:20px">${money(r.value)}</b> ${pctHtml(pct(r.value, r.value30)) ? '<span style="margin-left:6px">' + pctHtml(pct(r.value, r.value30)) + ' in 30 days</span>' : ''}</div>
+        <div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div>
+        ${r.colored ? `<div class="pull-color"><span class="swatch-disc" style="background:${look.background}"></span>${esc(r.color || 'Coloured vinyl')}</div>` : ''}
+        <div class="pull-price"><b>${money(r.value)}</b>${change ? `<span>${change} in 30 days</span>` : ''}</div>
         <div class="row2"><button class="btn primary" data-act="details">Full details</button><button class="btn" data-act="back">Put it back</button></div>
       </div>`;
     document.body.appendChild(overlay);
     const cover = overlay.querySelector('.pull-cover');
     const disc = overlay.querySelector('.pull-disc');
+    const vinyl = disc.querySelector('.vinyl');
     const panel = overlay.querySelector('.pull-panel');
     fromEl.style.visibility = 'hidden';
 
-    const fromT = `translate(${start.left - box.left}px, ${start.top - box.top}px) scale(${start.width / S})`;
-    const liftT = `translate(${start.left - box.left}px, ${start.top - box.top - start.height * 0.55}px) scale(${start.width / S})`;
-    const fast = reduced();
+    // The sleeve starts exactly where it stands in the crate (tipped back), rises straight up out of it,
+    // then glides to the middle and settles with a little spring.
+    const dx = start.left - box.left, dy = start.top - box.top, k = start.width / S;
+    const inCrate = `translate(${dx}px, ${dy}px) scale(${k}) perspective(900px) rotateX(10deg) rotateZ(0deg)`;
+    const lifted = `translate(${dx}px, ${dy - start.height * 0.75}px) scale(${k * 1.05}) perspective(900px) rotateX(0deg) rotateZ(-2deg)`;
+    const settled = 'translate(0px, 0px) scale(1) perspective(900px) rotateX(0deg) rotateZ(0deg)';
+    const nudged = `translate(${-S * 0.04}px, 0px) scale(1) perspective(900px) rotateX(0deg) rotateZ(0deg)`;
 
+    overlay.animate([{ backgroundColor: 'rgba(21,18,15,0)', backdropFilter: 'blur(0px)' }, { backgroundColor: 'rgba(21,18,15,0.6)', backdropFilter: 'blur(6px)' }],
+      { duration: fast ? 1 : 420, fill: 'forwards', easing: 'ease-out' });
     disc.style.opacity = '0';
-    overlay.animate([{ background: 'rgba(21,18,15,0)' }, { background: 'rgba(21,18,15,0.62)' }], { duration: 320, fill: 'forwards' });
-    const lift = cover.animate(
-      fast ? [{ transform: 'none' }, { transform: 'none' }]
-        : [{ transform: fromT }, { transform: liftT, offset: 0.4 }, { transform: 'none' }],
-      { duration: 640, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
-    lift.finished.then(() => {
-      disc.style.opacity = '1';
-      const slide = disc.animate(
-        [{ transform: 'translateX(0) rotate(0deg)' }, { transform: `translateX(${S * 0.42}px) rotate(200deg)` }],
-        { duration: fast ? 1 : 620, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
-      slide.finished.then(() => {
-        disc.style.transform = `translateX(${S * 0.42}px)`;
-        slide.cancel();
-        if (!fast) disc.querySelector('.vinyl').classList.add('spin'); // the inner record spins; the outer one holds its position
+    cover.animate([{ transform: inCrate }, { transform: lifted }], { duration: fast ? 1 : 360, easing: EASE_OUT, fill: 'forwards' }).finished
+      .then(() => {
+        cover.querySelector('.gloss').animate([{ transform: 'translateX(-130%)' }, { transform: 'translateX(130%)' }], { duration: fast ? 1 : 900, delay: 150, easing: 'ease-in-out' });
+        return cover.animate([{ transform: lifted }, { transform: settled }], { duration: fast ? 1 : 560, easing: SPRING, fill: 'forwards' }).finished;
+      })
+      .then(() => {
+        // The record slides out of the sleeve, rolling as it goes and overshooting a touch, then spins.
+        disc.style.opacity = '1';
+        vinyl.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(240deg)' }], { duration: fast ? 1 : 760, easing: EASE_OUT, fill: 'forwards' });
+        cover.animate([{ transform: settled }, { transform: nudged }], { duration: fast ? 1 : 720, easing: SPRING, fill: 'forwards' });
+        panel.animate([{ opacity: 0, transform: 'translate(-50%, 28px) scale(.96)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }],
+          { duration: fast ? 1 : 520, delay: fast ? 0 : 160, easing: SPRING, fill: 'forwards' });
+        return disc.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${OUT}px)` }], { duration: fast ? 1 : 720, easing: SPRING, fill: 'forwards' }).finished;
+      })
+      .then(() => {
+        if (fast || closing) return;
+        vinyl.getAnimations().forEach((a) => a.cancel());
+        vinyl.style.setProperty('--from', '240deg');
+        vinyl.classList.add('spin');
       });
-      panel.animate([{ opacity: 0, transform: 'translate(-50%, 16px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 300, delay: fast ? 0 : 200, fill: 'forwards', easing: 'ease-out' });
-    });
 
     let closing = false;
     function close(then) {
       if (closing) return;
       closing = true;
-      disc.querySelector('.vinyl').classList.remove('spin');
-      panel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
-      disc.animate([{ transform: `translateX(${S * 0.42}px)` }, { transform: 'translateX(0)' }], { duration: fast ? 1 : 320, fill: 'forwards', easing: 'ease-in' })
+      vinyl.classList.remove('spin');
+      panel.animate([{ opacity: 1, transform: 'translate(-50%, 0)' }, { opacity: 0, transform: 'translate(-50%, 20px)' }], { duration: 180, fill: 'forwards', easing: 'ease-in' });
+      vinyl.animate([{ transform: 'rotate(240deg)' }, { transform: 'rotate(40deg)' }], { duration: fast ? 1 : 380, easing: 'ease-in', fill: 'forwards' });
+      disc.animate([{ transform: `translateX(${OUT}px)` }, { transform: 'translateX(0px)' }], { duration: fast ? 1 : 380, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' })
         .finished.then(() => {
           disc.style.opacity = '0';
-          const back = then ? cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' })
-            : cover.animate([{ transform: 'none' }, { transform: liftT, offset: 0.6 }, { transform: fromT }], { duration: fast ? 1 : 460, easing: 'ease-in-out', fill: 'forwards' });
-          overlay.animate([{ background: 'rgba(21,18,15,0.62)' }, { background: 'rgba(21,18,15,0)' }], { duration: 300, fill: 'forwards' });
+          const back = then
+            ? cover.animate([{ opacity: 1, transform: nudged }, { opacity: 0, transform: 'translate(0px, 0px) scale(1.06) perspective(900px) rotateX(0deg) rotateZ(0deg)' }], { duration: 200, fill: 'forwards' })
+            : cover.animate([{ transform: nudged }, { transform: lifted, offset: 0.55 }, { transform: inCrate }], { duration: fast ? 1 : 620, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' });
+          overlay.animate([{ backgroundColor: 'rgba(21,18,15,0.6)', backdropFilter: 'blur(6px)' }, { backgroundColor: 'rgba(21,18,15,0)', backdropFilter: 'blur(0px)' }], { duration: 420, fill: 'forwards' });
           back.finished.then(() => {
             fromEl.style.visibility = '';
             overlay.remove();
@@ -198,5 +285,5 @@ const Dig = (() => {
     panel.querySelector('[data-act="details"]').focus({ preventScroll: true });
   }
 
-  return { mount, pullOut, colorFor };
+  return { mount, pullOut, colorFor, vinylLook };
 })();
