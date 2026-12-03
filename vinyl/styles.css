@@ -471,3 +471,15 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
     justify-content: center;
   }
 }
+
+/* iPhone zooms the page when a field under 16px gets focus; keep every field at 16px on touch screens. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
+/* iPhone Safari sometimes stops painting the lower items of a fixed, scrollable panel while the page
+   scrolls ("Wishlist" and "You" vanish). The full-height rail never needs to scroll, so no overflow,
+   and it gets its own compositing layer. */
+@media (min-width: 761px) {
+  .nav { overflow: visible; -webkit-transform: translateZ(0); transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+}
+.nav { will-change: transform; }
