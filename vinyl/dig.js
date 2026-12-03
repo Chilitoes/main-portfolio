@@ -96,7 +96,7 @@ const Dig = (() => {
         <div class="dig-scroller" tabindex="0" aria-label="Crate: scroll to flip through records, press Enter to pull one out">
           <span class="dig-hint">Scroll to flip · tap to pull out</span><span class="dig-count"></span>
           <div class="dig-stage">
-            ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="face">${art(r.cover || r.thumb, r.title)}</div><div class="shade"></div></div>`).join('')}
+            ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(r.cover || r.thumb, r.title)}</div><div class="shade"></div></div>`).join('')}
             <div class="dig-crate"><span class="hole"></span></div>
           </div>
           ${records.map(() => '<div class="dig-snap"></div>').join('')}
@@ -105,6 +105,15 @@ const Dig = (() => {
       </div>`;
     const scroller = root.querySelector('.dig-scroller');
     const sleeves = [...root.querySelectorAll('.dig-sleeve')];
+    // Each sleeve's record, in its real colour, with the cover art on its label.
+    const peeks = sleeves.map((el, i) => {
+      const r = records[i];
+      const peek = el.querySelector('.peek');
+      peek.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
+      const url = r.thumb || r.cover;
+      if (url) peek.querySelector('.peek-label').style.backgroundImage = `url("${String(url).replace(/"/g, '%22')}")`;
+      return peek;
+    });
     const info = {
       t: root.querySelector('.dig-info .t'), a: root.querySelector('.dig-info .a'), v: root.querySelector('.dig-info .v'),
       n: root.querySelector('.dig-count'), disc: root.querySelector('.mini-disc'),
@@ -139,7 +148,12 @@ const Dig = (() => {
           shadeA = 0.1 + t * 0.15;
           opacity = d < -2 ? Math.max(0, 1 - (-d - 2)) : 1;
         }
-        el.style.transform = `translate3d(0, ${y}px, ${z}px) rotateX(${rot}deg)`;
+        // The front record rises out of its sleeve (eased), turning with the scroll; it tucks back in as it passes.
+        const near = Math.max(0, 1 - Math.abs(d) * 1.5);
+        const rise = near * near * (3 - 2 * near);
+        peeks[i].style.transform = `translateY(${-rise * 44}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
+        const lift = d >= 0 ? rise * 0.025 : 0;
+        el.style.transform = `translate3d(0, ${y}px, ${z}px) rotateX(${rot}deg) scale(${1 + lift})`;
         el.style.zIndex = String(d >= 0 ? 1000 - Math.round(d * 10) : 1000 + Math.round(-d * 10));
         el.style.opacity = opacity;
         el.querySelector('.shade').style.opacity = shadeA;
