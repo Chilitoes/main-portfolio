@@ -191,18 +191,18 @@
   }
 
   function recordRow(r) {
-    const meta = [r.year, r.genres[0], r.colored ? 'Coloured' : ''].filter(Boolean).join(' · ');
+    const tags = [r.year, r.genres[0]].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('') + (r.colored ? '<span class="c">Coloured</span>' : '');
     const change = pct(r.value, r.value30);
     return `
       <li class="rec" data-id="${r.id}">
-        <div class="sleeve ${r.colored ? 'colored' : ''}">${art(r.thumb || r.cover, r.title)}</div>
-        <div>
+        <div class="sleeve">${art(r.thumb || r.cover, r.title)}</div>
+        <div style="min-width:0;padding-right:64px">
           <p class="rec-title">${esc(r.title)}</p>
           <p class="rec-artist">${esc(r.artist)}</p>
-          <div class="rec-meta">${esc(meta)}</div>
+          <div class="rec-meta">${tags}</div>
         </div>
-        <div class="rec-value">
-          ${r.value != null ? `<div class="v">${money(r.value)}</div><div class="c">${pctHtml(change)}</div>`
+        <div class="rec-value ${r.value == null ? 'none' : ''}">
+          ${r.value != null ? `<div class="v">${money(r.value)}</div>${change != null ? `<div class="c">${pctHtml(change)}</div>` : ''}`
             : `<div class="na">${r.priceAt ? 'No listings' : 'Pricing…'}</div>`}
         </div>
       </li>`;
@@ -223,7 +223,7 @@
     const tab = isWish ? 'records' : state.prefs.tab;
 
     view.innerHTML = `
-      <header class="page-head">
+      <header class="page-head ${tab === 'dig' ? 'compact' : ''}">
         <div class="eyebrow">${esc(title)}</div>
         <hr class="rule">
         <div class="big-value"><span class="cur">S$</span>${money(total, false)}</div>
@@ -232,7 +232,8 @@
           ? `Paid ${money(paidTotal)} · ${pctHtml(pct(paidValue, paidTotal))}`
           : 'Add what you paid to see your returns'}</span></div>` : ''}
         ${!isWish ? `<div class="chip-row"><div class="seg" role="tablist">
-          <button data-tab="records" class="${tab === 'records' ? 'on' : ''}">Records</button>
+          <button data-tab="records" class="${tab === 'records' ? 'on' : ''}">List</button>
+          <button data-tab="dig" class="${tab === 'dig' ? 'on' : ''}">Dig</button>
           <button data-tab="stats" class="${tab === 'stats' ? 'on' : ''}">Stats</button></div></div>` : ''}
       </header>
       <div id="tabBody"></div>`;
@@ -246,6 +247,12 @@
 
     const body = $('#tabBody');
     if (tab === 'stats') return statsView(body, records, { owner, username });
+    if (tab === 'dig') {
+      return Dig.mount(body, filtered(records), {
+        art, esc, money, pctHtml, pct,
+        onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }),
+      });
+    }
 
     if (!records.length) {
       body.innerHTML = owner
