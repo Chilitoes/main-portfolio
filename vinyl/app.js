@@ -258,8 +258,32 @@
         <p>${l.text}</p>
         <ul class="feature-list">${l.points.map(([b, t]) => `<li><b>${b}</b> ${t}</li>`).join('')}</ul>
         <button class="btn primary" id="startBtn">Sign in or create an account</button>
-      </section>`;
+      </section>
+      ${kind === 'crate' ? '<section class="demo"><div class="demo-head"><b>Try it</b><span>Flip through a sample crate. Tap the front record to pull it out.</span></div><div id="demoBox"></div></section>' : ''}`;
     $('#startBtn').onclick = () => openSignIn();
+    if (kind === 'crate') showDemo();
+  }
+
+  // A sample crate of well-known albums, so visitors can try the 3D crate before signing in.
+  async function showDemo() {
+    const box = $('#demoBox');
+    if (!box) return;
+    box.innerHTML = '<div class="spinner"></div>';
+    try {
+      const { records } = await api('GET', '/demo');
+      if (!$('#demoBox') || !records.length) { box.closest('.demo')?.remove(); return; }
+      records.forEach(fixUrls);
+      box.innerHTML = '';
+      Dig.mount(box, records, {
+        art, esc, money, pctHtml, pct,
+        maxHeight: 520,
+        onDetails: () => { toast('Sign in to start your own crate'); openSignIn(); },
+        tracks: async (r) => {
+          const [rel, pv] = await Promise.all([api('GET', '/releases/' + r.releaseId), api('GET', `/releases/${r.releaseId}/previews`).catch(() => ({ tracks: [] }))]);
+          return { tracklist: rel.tracklist || [], previews: pv.tracks || [] };
+        },
+      });
+    } catch (e) { box.closest('.demo')?.remove(); }
   }
 
   // ---------- collection views ----------

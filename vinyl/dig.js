@@ -121,7 +121,7 @@ const Dig = (() => {
   }
 
   // ---------- the crate ----------
-  function mount(root, records, { art, esc, money, pctHtml, pct, onDetails, tracks }) {
+  function mount(root, records, { art, esc, money, pctHtml, pct, onDetails, tracks, maxHeight }) {
     if (!records.length) {
       root.innerHTML = '<div class="empty"><h3>Nothing to dig through</h3><p>Add some records first.</p></div>';
       return;
@@ -269,7 +269,8 @@ const Dig = (() => {
       // (Under the slim bar that slides in at the top once the header has scrolled away.)
       const bar = document.querySelector('.crate-bar');
       const barH = bar && getComputedStyle(bar).display !== 'none' ? bar.offsetHeight : 0;
-      const h = rest >= 380 ? rest : Math.max(300, Math.round(window.innerHeight - bottomGap - barH - 16));
+      let h = rest >= 380 ? rest : Math.max(300, Math.round(window.innerHeight - bottomGap - barH - 16));
+      if (maxHeight) h = Math.min(h, maxHeight); // a crate embedded in a page (the signed-out sample)
       scroller.style.height = h + 'px';
       stage.style.height = h + 'px';
       stage.style.marginBottom = sideways ? '0' : -h + 'px';
