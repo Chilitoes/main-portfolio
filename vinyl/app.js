@@ -965,7 +965,7 @@
         <div id="pBody"><div class="spinner"></div></div>
       </section>
       <div class="picker-bar">${replace ? '<button class="btn primary" id="pUse" disabled>Use this pressing</button><span id="pAdd" hidden></span><span id="pWish" hidden></span>'
-        : '<button class="btn primary" id="pAdd" disabled>＋ Add to crate</button><button class="btn" id="pWish" disabled>♡ Wishlist</button>'}</div>`;
+        : '<button class="btn" id="pListen" disabled aria-label="Listen">▶ Listen</button><button class="btn primary" id="pAdd" disabled>＋ Add to crate</button><button class="btn" id="pWish" disabled>♡ Wishlist</button>'}</div>`;
     $('#pBack').onclick = () => route(); // redraws the page you came from (search results, or your crate)
     const body = $('#pBody');
     const colorLabel = (v) => (v.colored ? v.color || 'Coloured' : format === 'Vinyl' ? 'Standard black' : '');
@@ -1020,7 +1020,7 @@
         $('#pUse').textContent = same ? 'This is your current pressing' : 'Use this pressing';
         return;
       }
-      $('#pAdd').disabled = $('#pWish').disabled = !sel;
+      $('#pAdd').disabled = $('#pWish').disabled = $('#pListen').disabled = !sel;
       const inCrate = sel && ownsRelease(sel.id, 'collection');
       $('#pAdd').textContent = inCrate ? 'Already in your crate' : '＋ Add to crate';
       if (inCrate) $('#pAdd').disabled = true;
@@ -1043,6 +1043,7 @@
       };
     }
     $('#pAdd').onclick = () => openAdd(pressing(), { collectionOnly: true });
+    if ($('#pListen')) $('#pListen').onclick = () => openListen(pressing());
     $('#pWish').onclick = () => addToWishlist($('#pWish'), pressing().id, '♡ Wishlist').catch((e) => toast(e.message));
 
     async function load(p) {
@@ -1108,6 +1109,20 @@
     } catch (e) {
       box.innerHTML = '<p class="muted" style="margin:0">Tracklist unavailable right now.</p>';
     }
+  }
+
+  // Just the tracklist and previews: for checking a record out (e.g. in a shop) without adding it anywhere.
+  function openListen(r) {
+    openSheet(`
+      <div class="detail-top">${art(r.thumb, r.title)}
+        <div><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
+        <div class="facts">${esc([r.year, r.country, r.color].filter(Boolean).join(' · '))}</div>
+        <div class="add-price" id="lsPrice"></div></div></div>
+      <div class="card"><h4>Tracklist</h4><div id="lsTracks"><div class="spinner" style="margin:10px auto"></div></div></div>
+      <button class="btn primary wide" id="lsAdd" style="margin-top:12px">＋ Add to crate or wishlist</button>`, (root) => {
+      loadTracks($('#lsTracks', root), r.id, $('#lsPrice', root));
+      $('#lsAdd', root).onclick = () => { stopPreview(); closeSheet(); setTimeout(() => openAdd(r), 250); };
+    });
   }
 
   function openAdd(r, { collectionOnly = false } = {}) {

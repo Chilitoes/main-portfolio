@@ -263,7 +263,10 @@ const Dig = (() => {
       const nav = document.querySelector('.nav').getBoundingClientRect();
       const bottomGap = nav.top > window.innerHeight / 2 ? window.innerHeight - nav.top + 10 : 16;
       const top = scroller.getBoundingClientRect().top + window.scrollY;
-      const h = Math.max(320, Math.round(window.innerHeight - top - bottomGap));
+      // Fill the rest of the screen when there's room; on pages with more above the crate (a friend's
+      // profile on a phone), make it a screen-high crate instead, so it's never cut off by the nav.
+      const rest = Math.round(window.innerHeight - top - bottomGap);
+      const h = rest >= 380 ? rest : Math.max(300, Math.round(window.innerHeight - bottomGap - 24));
       scroller.style.height = h + 'px';
       stage.style.height = h + 'px';
       stage.style.marginBottom = sideways ? '0' : -h + 'px';
