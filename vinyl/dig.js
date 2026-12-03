@@ -149,7 +149,7 @@ const Dig = (() => {
         z = t * 26 + extra * 10;
         y = t * 6;
         shadeA = 0.1 + t * 0.15;
-        opacity = d < -2 ? Math.max(0, 1 - (-d - 2)) : 1;
+        opacity = Math.max(0, 1 - t * 1.15); // fades as it tips toward you (nothing in front hides it now)
       }
       const near = Math.max(0, 1 - Math.abs(d) * 1.5);
       const rise = near * near * (3 - 2 * near);
@@ -160,21 +160,26 @@ const Dig = (() => {
     }
 
     function placeSideways(el, i, d, w) {
-      // The middle record faces you; the others narrow into their spines (a band coloured from the cover,
-      // title running down it), packed side by side like records standing in a row. Plain 2D, so it looks
-      // the same in every browser.
+      // 3D row: the middle record faces you; the ones beside it turn towards the middle and recede, so you
+      // see part of the previous and next covers, then a stack of further ones behind them.
       const ad = Math.abs(d), sgn = Math.sign(d) || 1;
-      const sp = Math.max(18, Math.round(w * 0.085)), gap = 4;
-      const e = ad >= 1 ? 1 : ad * ad * (3 - 2 * ad);
-      const k = sp / w + (1 - sp / w) * (1 - e);
-      const x = ad >= 1 ? sgn * (w / 2 + sp / 2 + gap + (ad - 1) * (sp + gap)) : sgn * e * (w / 2 + sp / 2 + gap);
-      el.style.transform = `translate3d(${x}px, 0, 0) scaleX(${k})`;
+      let x, rot, z;
+      if (ad < 1) {
+        const e = ad * ad * (3 - 2 * ad);
+        x = sgn * e * w * 0.66;
+        rot = -sgn * e * 52;
+        z = -e * 140;
+      } else {
+        x = sgn * (w * 0.66 + (ad - 1) * w * 0.2);
+        rot = -sgn * 52;
+        z = -140 - (ad - 1) * 30;
+      }
+      // perspective() on the element itself: Safari ignores the stage's shared perspective here.
+      el.style.transform = `translateX(${x}px) perspective(900px) translateZ(${z}px) rotateY(${rot}deg)`;
       el.style.zIndex = String(1000 - Math.round(ad * 10));
-      const spine = el.querySelector('.spine-flat');
-      spine.style.opacity = e;
-      spine.firstElementChild.style.transform = `scaleX(${1 / k})`;
+      el.querySelector('.spine-flat').style.opacity = 0;
       const near = Math.max(0, 1 - ad * 1.6);
-      return { shadeA: e * 0.15, opacity: ad > 14 ? 0 : 1, rise: near * near * (3 - 2 * near) };
+      return { shadeA: Math.min(0.55, ad * 0.16), opacity: ad > 6 ? Math.max(0, 7 - ad) : 1, rise: near * near * (3 - 2 * near) };
     }
 
     function layout() {
@@ -238,7 +243,7 @@ const Dig = (() => {
       // of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the top edge. Sideways, leave
       // room for the neighbours fanned out on each side.
       const h = stage.clientHeight, w = stage.clientWidth;
-      const size = Math.max(150, Math.min(sideways ? w * 0.36 : w * 0.62, (h * 0.85 - 44) / (sideways ? 1.36 : 1.5), 520));
+      const size = Math.max(150, Math.min(sideways ? w * 0.4 : w * 0.62, (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
       stage.style.setProperty('--sw', Math.round(size) + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
       if (wasSideways !== sideways) goTo(keep, false);
