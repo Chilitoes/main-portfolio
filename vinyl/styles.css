@@ -586,3 +586,10 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 
 /* Portrait: records stand in the middle of the crate rather than at the bottom. */
 @media (orientation: portrait) { .dig-scroller.sideways .dig-sleeve { bottom: 30% !important; } }
+
+/* iPhones zoom the page when a field under 16px is tapped, and then the fixed nav floats mid-screen.
+   Every field is 16px on touch screens, and pinch-zoom is off (the app scales itself). */
+@media (pointer: coarse) {
+  input, select, textarea, .input, .chip select, .dig-filters select { font-size: 16px !important; }
+}
+html, body { touch-action: pan-x pan-y; overflow-x: clip; }

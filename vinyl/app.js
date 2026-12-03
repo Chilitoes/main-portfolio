@@ -1569,6 +1569,15 @@
   // Home Screen apps keep old copies: whenever the app comes back, check whether index.html points at a newer
   // app.js than the one running, and reload if so.
   const runningVersion = (document.querySelector('script[src^="app.js"]') || {}).getAttribute?.('src');
+  // If the page ever ends up zoomed (an old copy, an accessibility gesture), put it back when a field loses focus.
+  document.addEventListener('focusout', () => {
+    if (window.visualViewport && window.visualViewport.scale > 1.01) {
+      const m = document.querySelector('meta[name=viewport]');
+      const c = m.content;
+      m.content = c + ', maximum-scale=1.0';
+      setTimeout(() => (m.content = c), 300);
+    }
+  });
   async function checkForUpdate() {
     try {
       const html = await (await fetch('index.html?check=' + Date.now(), { cache: 'no-store' })).text();
