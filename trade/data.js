@@ -698,7 +698,7 @@ const MarketData = (() => {
     if (!ownPoly() && !ownAlpaca() && (hasPoly() || hasAlpaca())) return 'Live data';
     if (hasPoly()) names.push('Polygon.io');
     if (hasAlpaca()) names.push('Alpaca (IEX)');
-    return names.length ? names.join(' + ') : 'Sample data';
+    return names.length ? names.join(' + ') : 'Demo prices (offline)';
   };
 
   // Each service that can serve this symbol, as a function that starts its request.

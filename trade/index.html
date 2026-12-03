@@ -12,15 +12,15 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">ChartDesk</div>
       <form id="symbolForm" class="symbol-form" autocomplete="off">
-        <input id="symbolInput" type="text" placeholder="Ticker, e.g. AAPL" maxlength="20" spellcheck="false" title="Stocks: AAPL. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
-        <button type="submit">Open</button>      </form>
+        <input id="symbolInput" list="symbolSuggest" type="text" placeholder="Ticker, e.g. AAPL" maxlength="20" spellcheck="false" title="Stocks: AAPL. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
+        <button type="submit">Open</button>      <datalist id="symbolSuggest"></datalist></form>
       <div class="symbol-info">
         <span id="symbolName" class="symbol-name">AAPL</span>
         <span id="lastPrice" class="last-price">—</span>
@@ -28,7 +28,7 @@
         <span id="sessionTag" class="session-tag"></span>
       </div>
       <div class="spacer"></div>
-      <span id="sourceBadge" class="badge">Sample data</span>
+      <span id="sourceBadge" class="badge">Connecting…</span>
       <button id="updatesBtn" class="updates-btn" title="What's new" aria-label="What's new">🔔<span id="updatesDot" class="dot hidden"></span></button>
       <button id="themeBtn" title="Switch between light and dark mode">Light</button>
       <button id="settingsBtn" title="Data settings">Data settings</button>
@@ -175,7 +175,7 @@
         Free plan rate limit (Polygon 5 per minute, Alpaca 200 per minute)
       </label>
       <div class="row">
-        <button id="useSampleBtn">Use sample data</button>
+        <button id="useSampleBtn">Use demo prices</button>
         <button id="cancelSettingsBtn">Cancel</button>
         <button id="saveSettingsBtn" class="primary">Save</button>
       </div>
@@ -365,14 +365,14 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="data.js?v=4"></script>
+  <script src="data.js?v=5"></script>
   <script src="indicators.js?v=1"></script>
   <script src="drawings.js?v=4"></script>
   <script src="watchlists.js?v=6"></script>
-  <script src="extras.js?v=9"></script>
+  <script src="extras.js?v=10"></script>
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=7"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

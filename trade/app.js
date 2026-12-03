@@ -78,6 +78,7 @@
     type: 'candles',
     indicators: new Set(),
     bars: [],
+    barsSymbol: null, // which symbol state.bars belongs to
     byTime: new Map(),
     mainSeries: null,
     quotes: {},
@@ -369,11 +370,13 @@
   }
 
   function syncSubCharts() {
-    const wantRsi = state.indicators.has('rsi');
+    // No data (a ticker that failed to load): no empty indicator panes either.
+    const hasData = state.bars.length > 0;
+    const wantRsi = hasData && state.indicators.has('rsi');
     if (wantRsi && !rsiChart) createRsi();
     else if (!wantRsi && rsiChart) destroyRsi();
 
-    const wantStoch = state.indicators.has('stoch');
+    const wantStoch = hasData && state.indicators.has('stoch');
     if (wantStoch && !stochChart) createStoch();
     else if (!wantStoch && stochChart) destroyStoch();
 
@@ -458,10 +461,12 @@
     const sym = state.symbol;
     const tf = state.tf;
     showStatus(`Loading ${sym} · ${tf}…`);
+    updateHeader(); // the old symbol's price goes straight away, not when the new data lands
     try {
       const bars = await MarketData.getBars(sym, tf);
       if (token !== loadToken) return;
       state.bars = bars;
+      state.barsSymbol = sym;
       state.byTime = new Map(bars.map((b, i) => [b.time, i]));
       showStatus('');
       applyData(fit);
@@ -471,6 +476,7 @@
     } catch (err) {
       if (token !== loadToken) return;
       state.bars = [];
+      state.barsSymbol = sym;
       state.byTime = new Map();
       drawings.setKey(null);
       applyData(false);
@@ -551,11 +557,28 @@
     refreshWatchlist();
   }
 
+  // ---------- ticker suggestions in the search box: your watchlist first, then popular names ----------
+  const POPULAR = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AVGO', 'BRK.B', 'JPM', 'V', 'MA', 'LLY', 'UNH', 'XOM', 'COST', 'NFLX', 'AMD',
+    'ORCL', 'CRM', 'ADBE', 'INTC', 'QCOM', 'PLTR', 'UBER', 'SHOP', 'PYPL', 'DIS', 'KO', 'PEP', 'WMT', 'BAC', 'NKE', 'SBUX', 'BA', 'SPY', 'QQQ', 'DIA', 'IWM',
+    'VOO', 'VTI', 'TLT', 'GLD', 'COIN', 'MSTR', 'ARM', 'SMCI', 'TSM', 'ASML', 'BABA', 'CRYPTO:BTCUSD', 'CRYPTO:ETHUSD', 'FX:EURUSD', 'FX:USDJPY', 'FX:GBPUSD'];
+  function fillSuggestions() {
+    const list = document.getElementById('symbolSuggest');
+    if (!list) return;
+    const mine = Watchlists.symbols();
+    list.innerHTML = [...new Set([...mine, ...POPULAR])].map((s) => `<option value="${s}">`).join('');
+  }
+
   // ---------- header, OHLC readout, watchlist ----------
   function updateHeader() {
     el.symbolName.textContent = state.symbol;
-    const last = state.bars[state.bars.length - 1];
-    el.lastPrice.textContent = last ? fmtPrice(last.close) : '—';
+    // Bars still on screen from the previous symbol are never shown under the new one's name.
+    const loading = state.barsSymbol !== state.symbol;
+    const last = loading ? undefined : state.bars[state.bars.length - 1];
+    el.lastPrice.textContent = last ? fmtPrice(last.close) : loading ? '…' : '—';
+    el.lastPrice.classList.toggle('loading', loading);
+    // One price everywhere: the watchlist row for the open symbol follows the chart's latest close.
+    const q0 = state.quotes[state.symbol];
+    if (last && q0 && q0.last !== last.close) { q0.last = last.close; Watchlists.render(); }
     el.sessionTag.textContent = MarketData.sessionNote(state.symbol);
     const q = state.quotes[state.symbol];
     if (last && q && q.prev) {
@@ -1094,6 +1117,7 @@
     el.wlToggle.addEventListener('click', () => setWatchlistOpen(el.main.classList.contains('wl-collapsed')));
     setWatchlistOpen(loadJSON(PREF.watchlistOpen, true) !== false);
     Updates.init();
+    el.symbolInput && el.symbolInput.addEventListener('focus', fillSuggestions);
     InstallGuide.init();
     Account.init({
       onServerReady: () => {

@@ -102,7 +102,9 @@ const Updates = (() => {
       list: $('#updatesList'),
       installRow: $('#updatesInstall'),
     });
-    const unseen = seen() !== RELEASES[0].id;
+    // A first visit has nothing "new" to show: note the latest release and only open for later ones.
+    if (seen() === null) { try { localStorage.setItem(SEEN_KEY, RELEASES[0].id); } catch (e) { /* storage disabled */ } }
+    const unseen = seen() !== null && seen() !== RELEASES[0].id;
     els.dot.classList.toggle('hidden', !unseen);
     // Opens by itself for anything new, unless the visit came from a shared-watchlist link.
     if (unseen && !new URLSearchParams(location.search).has('list')) {
