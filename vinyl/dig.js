@@ -16,24 +16,51 @@ const Dig = (() => {
   // ---------- vinyl colours ----------
   // Base colours for words Discogs uses in pressing descriptions.
   const COLORS = {
-    red: '#d8342a', ruby: '#a3122a', blood: '#8e1020', oxblood: '#5c1220', maroon: '#6a1a24', burgundy: '#6a1a2c',
-    pink: '#ff7eb6', rose: '#f29bb8', magenta: '#d63ca6', purple: '#7d45c9', violet: '#8a4bd6', lavender: '#b9a0e8', grape: '#6e3fa3',
-    blue: '#2f6bff', navy: '#1f2f6b', cobalt: '#1f4fd1', sky: '#7cc4ff', 'light blue': '#8ccaff', 'baby blue': '#a9d6ff', turquoise: '#2ec4c4',
-    teal: '#1f9e9a', aqua: '#4fd1d9', cyan: '#3fd0e8', green: '#2fa86a', 'forest green': '#1f6b3a', mint: '#8fe3c0', olive: '#7d8a3a',
-    lime: '#9bdc3c', emerald: '#169a5a', 'coke bottle': '#9fcfb6', 'sea glass': '#a8d8c8', yellow: '#f6cd2b', mustard: '#d3a52a',
-    gold: '#c99a2e', orange: '#ff7a1f', tangerine: '#ff8c2a', peach: '#ffb48a', coral: '#ff7a6a', brown: '#7a4a2a', tan: '#c49a6c',
-    beige: '#d9c7a4', cream: '#efe2c4', bone: '#e6dcc6', white: '#f1eee8', silver: '#bfc4ca', grey: '#8d9196', gray: '#8d9196',
-    smoke: '#6c6f74', black: '#141414', clear: '#dfe8ec', crystal: '#d8eef7', glow: '#c8ff9e',
+    // reds
+    red: '#d8342a', scarlet: '#e8341c', crimson: '#b5122e', cherry: '#c2102e', ruby: '#a3122a', blood: '#8e1020', wine: '#6b1430',
+    oxblood: '#5c1220', maroon: '#6a1a24', burgundy: '#6a1a2c', brick: '#a0412d', rust: '#b04a1e',
+    // pinks & purples
+    pink: '#ff7eb6', 'hot pink': '#ff2e93', 'baby pink': '#ffc2da', rose: '#f29bb8', blush: '#f6c3c9', salmon: '#fa8f78', fuchsia: '#e0259f',
+    magenta: '#d63ca6', raspberry: '#c2185b', purple: '#7d45c9', violet: '#8a4bd6', lavender: '#b9a0e8', lilac: '#c8a2e0', mauve: '#b07aa1',
+    plum: '#7a3b69', grape: '#6e3fa3', indigo: '#3f3fa8', orchid: '#d070d0',
+    // blues
+    blue: '#2f6bff', 'crystal blue': '#1d5ee8', 'sky blue': '#9fd6ff', sky: '#9fd6ff', 'light blue': '#8ccaff', 'baby blue': '#b5dcff',
+    'royal blue': '#2747d6', 'electric blue': '#1a8cff', 'ocean blue': '#1a6fa8', 'sea blue': '#1f7fb8', navy: '#1f2f6b', cobalt: '#1f4fd1',
+    sapphire: '#1b3fa8', cyan: '#3fd0e8', aqua: '#4fd1d9', turquoise: '#2ec4c4', teal: '#1f9e9a', ice: '#cfeefe', denim: '#4a6fa5',
+    // greens
+    green: '#2fa86a', 'forest green': '#1f6b3a', 'dark green': '#1d5a35', 'light green': '#90e0a0', emerald: '#169a5a', jade: '#2e9e7a',
+    mint: '#8fe3c0', seafoam: '#93e0c8', 'sea glass': '#a8d8c8', 'coke bottle': '#9fcfb6', 'cola bottle': '#9fcfb6', sage: '#a3b899',
+    olive: '#7d8a3a', lime: '#9bdc3c', 'neon green': '#57ff3c', glow: '#c8ff9e', khaki: '#b8a76a',
+    // yellows & oranges
+    yellow: '#f6cd2b', lemon: '#fff15a', canary: '#ffe032', mustard: '#d3a52a', gold: '#c99a2e', amber: '#e89c1c', honey: '#e5a83a',
+    orange: '#ff7a1f', tangerine: '#ff8c2a', 'burnt orange': '#c9541c', peach: '#ffb48a', apricot: '#ffbc7a', coral: '#ff7a6a', copper: '#b8733f',
+    // browns & neutrals
+    brown: '#7a4a2a', chocolate: '#4e2a17', coffee: '#5b3a24', tan: '#c49a6c', bronze: '#9c6b30', beige: '#d9c7a4', sand: '#d8c39a',
+    cream: '#efe2c4', ivory: '#f3ecd8', bone: '#e6dcc6', white: '#f1eee8', silver: '#bfc4ca', grey: '#8d9196', gray: '#8d9196',
+    charcoal: '#3c3f44', slate: '#5f6b7a', smoke: '#6c6f74', black: '#141414', clear: '#dfe8ec', crystal: '#d8eef7',
   };
+  // Words that shift a colour's shade ("light pink", "dark blue", "neon green").
+  const MODS = { light: 1.35, pale: 1.45, pastel: 1.5, baby: 1.45, soft: 1.25, dark: 0.6, deep: 0.62, midnight: 0.45, dusty: 0.85, neon: 1.15, bright: 1.12 };
   const NAMES = Object.keys(COLORS).sort((a, b) => b.length - a.length); // "light blue" before "blue"
-  const SEE_THROUGH = /\b(clear|crystal|transparent|translucent|see[- ]through|glass|ice|smoke|coke bottle|sea glass)\b/i;
+  const SEE_THROUGH = /\b(clear|crystal|transparent|translucent|see[- ]through|glass|ice|smoke|coke bottle|cola bottle|sea glass)\b/i;
 
   const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const rgba = (h, a) => `rgba(${hexToRgb(h).join(',')},${a})`;
+  // >1 mixes toward white, <1 toward black. Returns #rrggbb so it works everywhere a hex is expected.
+  function tint(h, f) {
+    const c = hexToRgb(h).map((v) => (f >= 1 ? v + (255 - v) * Math.min(0.85, (f - 1) * 1.4) : v * f));
+    return '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+  }
   const shade = (h, f) => `rgb(${hexToRgb(h).map((v) => Math.round(v * f)).join(',')})`;
 
   // Colours named in a description, in the order they appear ("Red & Black Splatter" -> red, black).
   function colorsIn(text) {
+    // "Blue [Sky Blue Translucent]": the bracketed part is the exact shade, so read that first.
+    const inner = (text || '').match(/\[([^\]]+)\]/);
+    if (inner) {
+      const exact = colorsIn(inner[1]);
+      if (exact.length) return exact;
+    }
     const t = ` ${(text || '').toLowerCase()} `;
     const found = [];
     let rest = t;
@@ -45,8 +72,15 @@ const Dig = (() => {
       }
     }
     // A colour word that only qualifies another ("crystal blue", "clear red") is a finish, not a colour.
-    const real = found.filter((f) => !(['clear', 'crystal'].includes(f.name) && found.length > 1));
-    return real.sort((a, b) => a.at - b.at).map((f) => COLORS[f.name]);
+    const real = found.filter((f) => !(['clear', 'crystal'].includes(f.name) && found.length > 1))
+      // "crystal blue" / "sky blue" are their own shade, not also plain blue.
+      .filter((f, _, all) => !(f.name === 'blue' && all.some((g) => g.name === 'crystal blue' || g.name === 'sky blue' || g.name === 'light blue' || g.name === 'baby blue')));
+    return real.sort((a, b) => a.at - b.at).map((f) => {
+      // A modifier just before the colour ("light pink", "dark green") lightens or darkens it.
+      const before = t.slice(Math.max(0, f.at - 9), f.at + 1);
+      const mod = Object.keys(MODS).find((m) => new RegExp(`\\b${m}\\s*$`).test(before));
+      return mod ? tint(COLORS[f.name], MODS[mod]) : COLORS[f.name];
+    });
   }
 
   // Swatch colour for a Discogs colour description ("Light Blue Translucent" -> light blue), or null.
@@ -95,14 +129,16 @@ const Dig = (() => {
     root.innerHTML = `
       <div class="dig">
         <div class="dig-info" aria-live="polite"><span class="mini-disc"></span><div style="min-width:0;flex:1"><div class="t"></div><div class="a"></div></div><div class="v"></div></div>
+        <div class="dig-frame">
+        <span class="dig-hint">Scroll to flip · tap to pull out</span><span class="dig-count"></span>
         <div class="dig-scroller" tabindex="0" aria-label="Crate: scroll to flip through records, press Enter to pull one out">
-          <span class="dig-hint">Scroll to flip · tap to pull out</span><span class="dig-count"></span>
           <div class="dig-stage">
             ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(r.hdCover || r.cover || r.thumb, r.title)}</div><div class="spine-flat"><span>${esc(r.title)} · ${esc(r.artist)}</span></div><div class="shade"></div></div>`).join('')}
             <div class="dig-crate"></div>
           </div>
           ${records.map(() => '<div class="dig-snap"></div>').join('')}
           <div class="dig-tail"></div>
+        </div>
         </div>
       </div>`;
     const scroller = root.querySelector('.dig-scroller');

@@ -555,3 +555,15 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 @media (max-width: 760px) { .note-count { top: 0; right: calc(50% - 22px); } .person { grid-template-columns: 44px 1fr; } .person > .btn, .person .req-btns { grid-column: 1 / -1; justify-self: start; } }
 
 .own-art { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+
+/* Hint and counter sit over the crate, outside the part that scrolls, so they stay put. */
+.dig-frame { position: relative; }
+.dig-frame .dig-hint, .dig-frame .dig-count { z-index: 5; }
+
+.add-price { margin-top: 6px; font-weight: 600; }
+
+/* Destructive actions are small grey links, not big red buttons. */
+.quiet-link { align-self: center; margin-top: 6px; padding: 6px 10px; font-size: 13px; color: var(--faint); text-decoration: underline; text-underline-offset: 3px; }
+.quiet-link:hover { color: var(--down); }
+
+.toast.tappable { cursor: pointer; pointer-events: auto; }
