@@ -211,7 +211,7 @@
         <ul class="feature-list">
           <li><b>Add in seconds.</b> Search Discogs or scan the barcode on the sleeve.</li>
           <li><b>Know what it's worth.</b> Live Discogs market prices in SGD, plus what you paid.</li>
-          <li><b>Share with friends.</b> Follow each other and see what's new in their crates.</li>
+          <li><b>Share with friends.</b> Add each other as friends and see what's new in their crates.</li>
           <li><b>Wishlist and stats.</b> Value over time, genres, decades and coloured pressings.</li>
         </ul>
         <button class="btn primary" id="startBtn">Get started, it's free</button>
@@ -1088,24 +1088,59 @@
   }
   $('#scanClose').onclick = stopScan;
 
-  // ---------- feed and friends ----------
+  // ---------- friends ----------
+  // Friend button text and action for each relationship.
+  const FRIEND = {
+    none: { label: '＋ Add friend', cls: 'primary', method: 'POST' },
+    requested: { label: 'Requested', cls: '', method: 'DELETE', confirm: 'Cancel your friend request?' },
+    incoming: { label: 'Accept', cls: 'primary', method: 'POST' },
+    friends: { label: '✓ Friends', cls: '', method: 'DELETE', confirm: 'Remove this friend?' },
+  };
+  async function friendAction(username, relation) {
+    const f = FRIEND[relation];
+    if (f.confirm && !confirm(f.confirm)) return null;
+    const profile = await api(f.method, `/users/${encodeURIComponent(username)}/friend`);
+    toast({ none: 'Friend request sent', incoming: "You're now friends", requested: 'Request cancelled', friends: 'Friend removed' }[relation]);
+    refreshBadge();
+    return profile;
+  }
+
   async function renderFeed() {
     if (!state.session) return landing('See what friends <em>are spinning.</em>');
-    const [feed, following] = await Promise.all([api('GET', '/me/feed'), api('GET', `/users/${encodeURIComponent(state.session.username)}/follows?kind=following`)]);
+    const me = encodeURIComponent(state.session.username);
+    const [feed, friends, requests, notes] = await Promise.all([
+      api('GET', '/me/feed'), api('GET', `/users/${me}/friends`), api('GET', '/me/requests'), api('GET', '/me/notifications'),
+    ]);
+    const recent = notes.items.filter((n) => n.kind === 'accepted').slice(0, 5);
     view.innerHTML = `
-      <header class="page-head"><div class="eyebrow">Friends</div><hr class="rule"></header>
-      <div class="searchbar"><span class="muted">⌕</span><input id="peopleQ" type="search" placeholder="Find friends by name or username"></div>
+      <header class="page-head"><div class="eyebrow">Friends</div></header>
+      ${requests.incoming.length ? `<div class="section-title">Friend requests · ${requests.incoming.length}</div>
+        <ul class="people">${requests.incoming.map((u) => `<li class="person request" data-user="${esc(u.username)}"><div class="avatar">${initial(u.displayName)}</div>
+          <div style="min-width:0;cursor:pointer" data-open><div class="n">${esc(u.displayName)}</div><div class="s">@${esc(u.username)} wants to be friends · ${u.records} records</div></div>
+          <div class="req-btns"><button class="btn primary" data-accept>Accept</button><button class="btn" data-reject>Reject</button></div></li>`).join('')}</ul>` : ''}
+      ${recent.length ? `<ul class="notes">${recent.map((n) => `<li class="${n.read ? '' : 'unread'}"><b>${esc(n.displayName)}</b> accepted your friend request · ${ago(n.at)}</li>`).join('')}</ul>` : ''}
+      <div class="searchbar" style="margin-top:14px"><span class="muted">⌕</span><input id="peopleQ" type="search" placeholder="Find people by name or username"></div>
       <ul class="people" id="peopleResults"></ul>
-      <div class="section-title">Latest from people you follow</div>
+      <div class="section-title">Latest from your friends</div>
       ${feed.items.length ? `<ul class="feed">${feed.items.map((f) => `
         <li class="feed-item" data-user="${esc(f.username)}">${art(f.thumb, f.title)}
           <div><div class="who"><b>${esc(f.displayName)}</b> ${f.list === 'wishlist' ? 'wants' : 'added'} · ${ago(f.addedAt)}</div>
           <div class="t">${esc(f.title)}</div><div class="a">${esc(f.artist)}${f.year ? ' · ' + f.year : ''}</div>
-          ${f.value != null ? `<div class="mono muted" style="font-size:12px;margin-top:2px">${money(f.value)}</div>` : ''}</div></li>`).join('')}</ul>`
-        : `<div class="empty"><h3>${following.users.length ? 'Quiet for now' : 'Follow some friends'}</h3><p>${following.users.length ? "When people you follow add records, they'll show up here." : 'Search for friends above, or send them your profile link from the You tab.'}</p></div>`}
-      ${following.users.length ? `<div class="section-title">Following</div><ul class="people">${following.users.map(personRow).join('')}</ul>` : ''}`;
+          ${f.value != null ? `<div class="muted" style="font-size:12px;margin-top:2px">${money(f.value)}</div>` : ''}</div></li>`).join('')}</ul>`
+        : `<div class="empty"><h3>${friends.users.length ? 'Quiet for now' : 'Add some friends'}</h3><p>${friends.users.length ? "When your friends add records, they'll show up here." : 'Search for people above, or send them your profile link from the You tab.'}</p></div>`}
+      ${friends.users.length ? `<div class="section-title">Friends · ${friends.users.length}</div><ul class="people">${friends.users.map(personRow).join('')}</ul>` : ''}
+      ${requests.outgoing.length ? `<div class="section-title">Waiting for them to accept</div><ul class="people">${requests.outgoing.map(personRow).join('')}</ul>` : ''}`;
     view.querySelectorAll('.feed-item').forEach((li) => (li.onclick = () => (location.hash = '#/u/' + encodeURIComponent(li.dataset.user))));
+    view.querySelectorAll('.person.request').forEach((li) => {
+      const name = li.dataset.user;
+      li.querySelector('[data-open]').onclick = () => (location.hash = '#/u/' + encodeURIComponent(name));
+      li.querySelector('[data-accept]').onclick = async () => { try { await friendAction(name, 'incoming'); route(); } catch (e) { toast(e.message); } };
+      li.querySelector('[data-reject]').onclick = async () => {
+        try { await api('DELETE', `/users/${encodeURIComponent(name)}/friend`); toast('Request rejected'); refreshBadge(); route(); } catch (e) { toast(e.message); }
+      };
+    });
     bindPeople(view);
+    api('POST', '/me/notifications/read').then(refreshBadge).catch(() => {});
     let timer = null;
     $('#peopleQ').oninput = (e) => {
       clearTimeout(timer);
@@ -1121,25 +1156,47 @@
   }
 
   function personRow(u) {
-    return `<li class="person" data-user="${esc(u.username)}"><div class="avatar">${initial(u.displayName)}</div>
+    const f = FRIEND[u.relation] || FRIEND.none;
+    return `<li class="person" data-user="${esc(u.username)}" data-rel="${esc(u.relation || 'none')}"><div class="avatar">${initial(u.displayName)}</div>
       <div style="min-width:0;cursor:pointer" data-open><div class="n">${esc(u.displayName)}</div><div class="s">@${esc(u.username)} · ${u.records} records · ${money(u.value)}</div></div>
-      ${u.isMe ? '' : `<button class="btn" data-follow="${u.isFollowing ? 'unfollow' : 'follow'}">${u.isFollowing ? 'Following' : 'Follow'}</button>`}</li>`;
+      ${u.isMe || u.relation === 'self' ? '' : `<button class="btn ${f.cls}" data-friend>${f.label}</button>`}</li>`;
   }
   function bindPeople(root) {
-    root.querySelectorAll('.person').forEach((li) => {
+    root.querySelectorAll('.person:not(.request)').forEach((li) => {
       const name = li.dataset.user;
       li.querySelector('[data-open]').onclick = () => (location.hash = '#/u/' + encodeURIComponent(name));
-      const btn = li.querySelector('[data-follow]');
+      const btn = li.querySelector('[data-friend]');
       if (btn) btn.onclick = async () => {
-        const follow = btn.dataset.follow === 'follow';
         try {
-          await api(follow ? 'POST' : 'DELETE', `/users/${encodeURIComponent(name)}/follow`);
-          btn.dataset.follow = follow ? 'unfollow' : 'follow';
-          btn.textContent = follow ? 'Following' : 'Follow';
+          const p = await friendAction(name, li.dataset.rel);
+          if (!p) return;
+          li.dataset.rel = p.relation;
+          const f = FRIEND[p.relation];
+          btn.textContent = f.label;
+          btn.className = `btn ${f.cls}`;
         } catch (e) { toast(e.message); }
       };
     });
   }
+
+  // ---------- notifications: a dot on Feed, and a note when something new arrives ----------
+  let lastUnread = null;
+  async function refreshBadge() {
+    if (!state.session) return;
+    try {
+      const n = await api('GET', '/me/notifications');
+      const nav = document.querySelector('.nav-item[data-tab="feed"]');
+      nav.querySelector('.note-count')?.remove();
+      if (n.unread) nav.insertAdjacentHTML('beforeend', `<span class="note-count">${n.unread > 9 ? '9+' : n.unread}</span>`);
+      if (lastUnread !== null && n.unread > lastUnread) {
+        const top = n.items.find((i) => !i.read);
+        if (top) toast(top.kind === 'request' ? `${top.displayName} sent you a friend request` : `${top.displayName} accepted your friend request`);
+      }
+      lastUnread = n.unread;
+    } catch (e) { /* offline: try again later */ }
+  }
+  setInterval(refreshBadge, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshBadge(); });
 
   async function renderUser(username) {
     const profile = await api('GET', '/users/' + encodeURIComponent(username));
@@ -1152,23 +1209,21 @@
         <div class="avatar">${initial(profile.displayName)}</div>
         <h2>${esc(profile.displayName)}</h2><div class="handle">@${esc(profile.username)}</div>
         ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
-        <div class="counts"><div><b>${profile.records}</b><span>Records</span></div><div><b>${money(profile.value)}</b><span>Worth</span></div><div><b>${profile.followers}</b><span>Followers</span></div></div>
-        <button class="btn ${profile.isFollowing ? '' : 'primary'}" id="followBtn">${profile.isFollowing ? 'Following' : 'Follow'}</button>
+        <div class="counts"><div><b>${profile.records}</b><span>Records</span></div><div><b>${money(profile.value)}</b><span>Worth</span></div><div><b>${profile.friends}</b><span>Friends</span></div></div>
+        <button class="btn ${(FRIEND[profile.relation] || FRIEND.none).cls}" id="friendBtn">${(FRIEND[profile.relation] || FRIEND.none).label}</button>
+        ${profile.relation === 'incoming' ? '<button class="btn" id="rejectBtn" style="margin-left:8px">Reject</button>' : ''}
         <div class="chip-row"><div class="seg"><button data-list="collection" class="${list === 'collection' ? 'on' : ''}">Crate</button><button data-list="wishlist" class="${list === 'wishlist' ? 'on' : ''}">Wishlist · ${profile.wants}</button></div></div>
       </section>`;
     const wrap = document.createElement('div');
     await collectionPage(res.records, { owner: false, username, list, title: list === 'wishlist' ? `${profile.displayName}'s wishlist` : `${profile.displayName}'s crate`, rerender: route });
     wrap.innerHTML = head;
     view.prepend(...wrap.childNodes);
-    $('#followBtn').onclick = async (e) => {
+    $('#friendBtn').onclick = async () => {
       if (!state.session) return openSignIn();
-      const follow = !profile.isFollowing;
-      try {
-        await api(follow ? 'POST' : 'DELETE', `/users/${encodeURIComponent(username)}/follow`);
-        profile.isFollowing = follow;
-        e.currentTarget.textContent = follow ? 'Following' : 'Follow';
-        e.currentTarget.classList.toggle('primary', !follow);
-      } catch (err) { toast(err.message); }
+      try { if (await friendAction(username, profile.relation)) route(); } catch (err) { toast(err.message); }
+    };
+    if ($('#rejectBtn')) $('#rejectBtn').onclick = async () => {
+      try { await api('DELETE', `/users/${encodeURIComponent(username)}/friend`); toast('Request rejected'); refreshBadge(); route(); } catch (err) { toast(err.message); }
     };
     view.querySelectorAll('.profile-head .seg button').forEach((b) => (b.onclick = () => {
       const url = new URL(location.href);
@@ -1191,7 +1246,7 @@
         <div class="avatar">${initial(profile.displayName)}</div>
         <h2>${esc(profile.displayName)}</h2><div class="handle">@${esc(profile.username)}</div>
         ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
-        <div class="counts"><div><b>${profile.records}</b><span>Records</span></div><div data-k="followers" style="cursor:pointer"><b>${profile.followers}</b><span>Followers</span></div><div data-k="following" style="cursor:pointer"><b>${profile.following}</b><span>Following</span></div></div>
+        <div class="counts"><div><b>${profile.records}</b><span>Records</span></div><div data-k="friends" style="cursor:pointer"><b>${profile.friends}</b><span>Friends</span></div></div>
         <div class="row2" style="max-width:420px;margin:0 auto"><button class="btn primary" id="shareBtn">Share my crate</button><button class="btn" id="editBtn">Edit profile</button></div>
       </section>
       <div class="cards">
@@ -1204,7 +1259,7 @@
         <div class="card"><h4>Account</h4>
           <div class="row2"><button class="btn" id="signOut">Sign out</button><button class="btn danger" id="delAcc">Delete account</button></div></div>
       </div>
-      <div id="followList"></div>`;
+      <div id="friendList"></div>`;
     $('#shareBtn').onclick = async () => {
       if (navigator.share) return navigator.share({ title: `${profile.displayName} on Crate`, url: link }).catch(() => {});
       try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch (e) { prompt('Your profile link:', link); }
@@ -1241,13 +1296,13 @@
       go('#/crate');
     };
     $('#delAcc').onclick = async () => {
-      if (!confirm('Delete your Crate account, your records and who you follow? This can’t be undone.')) return;
+      if (!confirm('Delete your Crate account, your records and your friends list? This can’t be undone.')) return;
       try { await api('DELETE', '/me'); setSession(null); go('#/crate'); } catch (e) { toast(e.message); }
     };
     view.querySelectorAll('.counts [data-k]').forEach((d) => (d.onclick = async () => {
-      const res = await api('GET', `/users/${encodeURIComponent(profile.username)}/follows?kind=${d.dataset.k}`);
-      $('#followList').innerHTML = `<div class="section-title">${d.dataset.k === 'followers' ? 'Followers' : 'Following'}</div><ul class="people">${res.users.map(personRow).join('') || '<li class="empty" style="padding:16px">No one yet.</li>'}</ul>`;
-      bindPeople($('#followList'));
+      const res = await api('GET', `/users/${encodeURIComponent(profile.username)}/friends`);
+      $('#friendList').innerHTML = `<div class="section-title">Friends</div><ul class="people">${res.users.map(personRow).join('') || '<li class="empty" style="padding:16px">No friends yet.</li>'}</ul>`;
+      bindPeople($('#friendList'));
     }));
   }
 
@@ -1325,5 +1380,5 @@
   }
 
   // ---------- start ----------
-  api('GET', '/config').then((c) => { state.config = c; }).catch(() => {}).finally(route);
+  api('GET', '/config').then((c) => { state.config = c; }).catch(() => {}).finally(() => { route(); refreshBadge(); });
 })();
