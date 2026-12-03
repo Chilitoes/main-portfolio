@@ -235,6 +235,18 @@ const Account = (() => {
     storeSession(null);
     renderModal();
   }
+  function saveProfile() {
+    return withBusy(async () => {
+      const acc = await api('PATCH', '/me', {
+        displayName: els.profileName.value,
+        username: els.profileUser.value.trim(),
+      });
+      storeSession({ ...session, username: acc.username, displayName: acc.displayName });
+      renderModal();
+      setSyncNote('Saved your name.');
+    });
+  }
+
   function deleteAccount() {
     if (!window.confirm('Delete your ChartDesk account and the watchlists saved to it? The lists on this device stay.')) return;
     return withBusy(async () => {
@@ -312,7 +324,12 @@ const Account = (() => {
     else setMode(mode);
     setError('');
     if (signedIn) {
-      els.who.textContent = session.displayName || session.username;
+      const name = session.displayName || session.username;
+      els.who.textContent = name;
+      els.handle.textContent = '@' + session.username;
+      els.avatar.textContent = name.trim().charAt(0).toUpperCase();
+      els.profileName.value = name;
+      els.profileUser.value = session.username;
       setSyncNote(lastSync ? 'Your watchlists, drawings, notes and settings are saved to your account.' : 'Syncing…');
     } else {
       els.pass.value = '';
@@ -341,6 +358,10 @@ const Account = (() => {
       else register();
     });
     els.tabs.forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode)));
+    els.profileForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveProfile();
+    });
     els.signOutBtn.addEventListener('click', signOut);
     els.deleteBtn.addEventListener('click', deleteAccount);
     document.addEventListener('keydown', (e) => {
@@ -370,6 +391,11 @@ const Account = (() => {
     els.tabs = [...document.querySelectorAll('#accountSignedOut .seg button')];
     els.error = $('#accountError');
     els.who = $('#accountWho');
+    els.handle = $('#accountHandle');
+    els.avatar = $('#accountAvatar');
+    els.profileForm = $('#profileForm');
+    els.profileName = $('#profileName');
+    els.profileUser = $('#profileUser');
     els.syncNote = $('#accountSync');
     els.signOutBtn = $('#accountSignOut');
     els.deleteBtn = $('#accountDelete');

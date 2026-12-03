@@ -38,14 +38,17 @@ const Alerts = (() => {
   async function renderPush() {
     els.pushBtn.classList.add('hidden');
     els.testBtn.classList.add('hidden');
+    els.howBtn.classList.add('hidden');
     if (!Account.pushKey()) {
       els.pushNote.textContent = 'Notifications are not available on the server right now.';
       return;
     }
     if (!pushSupported()) {
-      els.pushNote.textContent = isIos() && !isStandalone()
-        ? 'To get notifications on iPhone: tap Share → Add to Home Screen, open ChartDesk from there, and turn them on.'
+      const needsInstall = isIos() && !isStandalone();
+      els.pushNote.textContent = needsInstall
+        ? 'On iPhone, notifications need ChartDesk on your Home Screen. Add it, open it from there, and turn them on.'
         : "This browser can't show notifications. Alerts still show here when they go off.";
+      els.howBtn.classList.toggle('hidden', !needsInstall);
       return;
     }
     if (Notification.permission === 'denied') {
@@ -233,6 +236,7 @@ const Alerts = (() => {
       pushNote: $('#alertPushNote'),
       pushBtn: $('#alertPushBtn'),
       testBtn: $('#alertTestBtn'),
+      howBtn: $('#alertHowBtn'),
       error: $('#alertError'),
     });
     els.btn.addEventListener('click', open);
@@ -247,6 +251,10 @@ const Alerts = (() => {
     els.price.addEventListener('input', updateHint);
     els.pushBtn.addEventListener('click', enablePush);
     els.testBtn.addEventListener('click', sendTest);
+    els.howBtn.addEventListener('click', () => {
+      close();
+      InstallGuide.open();
+    });
     document.querySelectorAll('[data-close="alert"]').forEach((b) => b.addEventListener('click', close));
     els.modal.addEventListener('click', (e) => {
       if (e.target === els.modal) close();

@@ -740,26 +740,47 @@
   }
 
   // Swipe or drag the splitter: right hides the watchlist, left shows it again.
+  // Drag the splitter to resize the watchlist; drag it almost closed to hide it, left again to show it.
+  // The width is kept per device.
+  const WL_MIN = 220;
+  const WL_HIDE = 150;
+  function setWatchlistWidth(w) {
+    const max = Math.max(WL_MIN, Math.min(560, el.main.clientWidth - 320));
+    const width = Math.round(Math.min(max, Math.max(WL_MIN, w)));
+    el.main.style.setProperty('--wl-width', width + 'px'); // used only by the side-by-side layout
+    return width;
+  }
   function bindSplitter() {
-    let startX = null;
+    let start = null;
+    const saved = loadJSON('chartdesk:wlWidth', null);
+    if (saved) setWatchlistWidth(saved);
     el.splitter.addEventListener('pointerdown', (e) => {
-      startX = e.clientX;
+      start = { x: e.clientX, width: $('.watchlist').getBoundingClientRect().width, open: !el.main.classList.contains('wl-collapsed') };
       el.splitter.setPointerCapture(e.pointerId);
+      el.splitter.classList.add('dragging');
     });
     el.splitter.addEventListener('pointermove', (e) => {
-      if (startX === null) return;
-      const dx = e.clientX - startX;
-      const open = !el.main.classList.contains('wl-collapsed');
-      if (open && dx > 60) {
+      if (!start) return;
+      const dx = e.clientX - start.x;
+      if (!start.open) {
+        if (dx < -40) {
+          setWatchlistOpen(true);
+          start = { x: e.clientX, width: setWatchlistWidth(WL_MIN), open: true };
+        }
+        return;
+      }
+      const w = start.width - dx;
+      if (w < WL_HIDE) {
         setWatchlistOpen(false);
-        startX = null;
-      } else if (!open && dx < -60) {
-        setWatchlistOpen(true);
-        startX = null;
+        start.open = false;
+        start.x = e.clientX;
+      } else {
+        saveJSON('chartdesk:wlWidth', setWatchlistWidth(w));
       }
     });
     const end = () => {
-      startX = null;
+      start = null;
+      el.splitter.classList.remove('dragging');
     };
     el.splitter.addEventListener('pointerup', end);
     el.splitter.addEventListener('pointercancel', end);
@@ -1072,6 +1093,8 @@
     bindSplitter();
     el.wlToggle.addEventListener('click', () => setWatchlistOpen(el.main.classList.contains('wl-collapsed')));
     setWatchlistOpen(loadJSON(PREF.watchlistOpen, true) !== false);
+    Updates.init();
+    InstallGuide.init();
     Account.init({
       onServerReady: () => {
         updateBadge();

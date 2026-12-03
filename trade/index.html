@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <div class="app">
@@ -29,6 +29,7 @@
       </div>
       <div class="spacer"></div>
       <span id="sourceBadge" class="badge">Sample data</span>
+      <button id="updatesBtn" class="updates-btn" title="What's new" aria-label="What's new">🔔<span id="updatesDot" class="dot hidden"></span></button>
       <button id="themeBtn" title="Switch between light and dark mode">Light</button>
       <button id="settingsBtn" title="Data settings">Data settings</button>
       <button id="accountBtn" class="account-btn" title="Sign in to save your watchlists">Sign in</button>
@@ -70,7 +71,7 @@
         <button id="undoBtn" title="Undo last drawing (Ctrl/Cmd+Z)">↶</button>
         <button id="clearBtn" title="Remove all drawings on this symbol">Clr</button>
         <div class="sep-h"></div>
-        <button id="alertBtn" class="alert-btn" title="Price alerts" aria-label="Price alerts">🔔</button>
+        <button id="alertBtn" class="alert-btn" title="Price alerts" aria-label="Price alerts">⏰</button>
         <button id="noteBtn" class="note-btn" title="Add a note for this ticker" aria-label="Note">✎</button>
       </nav>
 
@@ -224,10 +225,34 @@
           <p id="accountRules" class="field-hint hidden">Username: 3–20 letters, numbers or _. Password: at least 8 characters.</p>
           <button id="accountSubmit" type="submit" class="primary wide">Sign in</button>
         </form>
+        <div class="privacy">
+          <div class="privacy-hd">🔒 Private and secure</div>
+          <ul>
+            <li><b>Google sign-in</b> only tells ChartDesk your name and email address. It never sees your Google password, Gmail, contacts, photos or files, and can't post or do anything as you.</li>
+            <li>The connection is encrypted, and passwords are stored hashed, never as plain text.</li>
+            <li>We only keep your username (or your Google name and email) and what you save: watchlists, drawings, notes and alerts.</li>
+            <li>No ads, no tracking, nothing sold or shared. Delete your account at any time and it's gone.</li>
+          </ul>
+        </div>
       </div>
       <div id="accountSignedIn" class="hidden">
-        <p>Signed in as <strong id="accountWho"></strong></p>
+        <div class="profile">
+          <div id="accountAvatar" class="avatar" aria-hidden="true"></div>
+          <div class="profile-text">
+            <strong id="accountWho"></strong>
+            <span id="accountHandle"></span>
+          </div>
+        </div>
         <p id="accountSync"></p>
+        <form id="profileForm" class="account-form" autocomplete="off">
+          <label class="field"><span>Display name</span>
+            <input id="profileName" type="text" maxlength="40" required>
+          </label>
+          <label class="field"><span>Username</span>
+            <input id="profileUser" type="text" maxlength="20" autocapitalize="none" spellcheck="false" required>
+          </label>
+          <button type="submit" class="wide">Save changes</button>
+        </form>
         <div class="row">
           <button id="accountDelete" type="button" class="link-danger">Delete account</button>
           <button id="accountSignOut" type="button">Sign out</button>
@@ -257,6 +282,7 @@
           <p id="alertPushNote"></p>
           <button id="alertPushBtn" type="button" class="hidden">Turn on notifications</button>
           <button id="alertTestBtn" type="button" class="hidden">Send a test</button>
+          <button id="alertHowBtn" type="button" class="hidden">Show me how</button>
         </div>
       </div>
       <p id="alertError" class="error-text hidden" role="alert"></p>
@@ -273,6 +299,38 @@
         <button type="button" data-close="note">Cancel</button>
         <button id="noteSave" type="button" class="primary">Save</button>
       </div>
+    </div>
+  </div>
+
+  <div id="updatesModal" class="modal hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updatesTitle">
+      <div class="modal-head">
+        <h3 id="updatesTitle">What's new</h3>
+        <button type="button" class="modal-x" data-close="updates" aria-label="Close">×</button>
+      </div>
+      <div id="updatesInstall" class="install-cta">
+        <div><strong>📲 Use ChartDesk like an app</strong><p>Add it to your Home Screen for full screen and price-alert notifications.</p></div>
+        <button id="updatesInstallBtn" type="button" class="primary">Show me how</button>
+      </div>
+      <ul id="updatesList" class="updates-list"></ul>
+    </div>
+  </div>
+
+  <div id="installModal" class="modal hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+      <div class="modal-head">
+        <h3 id="installTitle">📲 Add ChartDesk to your Home Screen</h3>
+        <button type="button" class="modal-x" data-close="install" aria-label="Close">×</button>
+      </div>
+      <p>It opens full screen like a normal app, one tap away, and it's the only way to get price-alert notifications on iPhone.</p>
+      <div class="seg" role="tablist">
+        <button type="button" role="tab" data-platform="ios">iPhone</button>
+        <button type="button" role="tab" data-platform="android">Android</button>
+      </div>
+      <p id="installInApp" class="error-text hidden">You're in an app's built-in browser, which can't do this. Open alstonshi.com/trade in Safari or Chrome first.</p>
+      <ol id="installSteps" class="install-steps"></ol>
+      <button id="installNow" type="button" class="primary wide hidden">Install ChartDesk</button>
+      <div class="row"><button type="button" data-close="install">Got it</button></div>
     </div>
   </div>
 
@@ -313,10 +371,11 @@
   <script src="data.js?v=4"></script>
   <script src="indicators.js?v=1"></script>
   <script src="drawings.js?v=3"></script>
-  <script src="watchlists.js?v=3"></script>
+  <script src="watchlists.js?v=6"></script>
+  <script src="extras.js?v=6"></script>
   <script src="notes.js?v=3"></script>
-  <script src="alerts.js?v=3"></script>
-  <script src="account.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="alerts.js?v=6"></script>
+  <script src="account.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

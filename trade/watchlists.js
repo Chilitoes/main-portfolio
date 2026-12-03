@@ -127,12 +127,19 @@ const Watchlists = (() => {
     const st = hooks.getState();
     const list = active();
     els.list.innerHTML = '';
+    // Reordering a filtered view would be ambiguous, so the handles hide while a colour filter is on.
+    els.list.classList.toggle('filtered', !!filter);
     for (const item of list.items) {
       if (filter && item.tag !== filter) continue;
       const q = st.quotes[item.sym];
       const li = document.createElement('li');
       li.dataset.sym = item.sym;
       if (item.sym === st.symbol) li.classList.add('active');
+
+      const handle = document.createElement('span');
+      handle.className = 'wl-handle';
+      handle.title = 'Drag to reorder';
+      handle.textContent = '⋮⋮';
 
       const tag = document.createElement('button');
       tag.type = 'button';
@@ -172,7 +179,7 @@ const Watchlists = (() => {
       rm.title = 'Remove from this watchlist';
       rm.textContent = '×';
 
-      li.append(tag, sym, price, chg, rm);
+      li.append(handle, tag, sym, price, chg, rm);
       els.list.appendChild(li);
     }
     if (!els.list.children.length) {
@@ -348,6 +355,79 @@ const Watchlists = (() => {
     hideMenu();
   }
 
+  // ---------- drag to reorder ----------
+  // Press the ⋮⋮ handle and drag; the row follows the finger and a line shows where it will land.
+  function bindDrag() {
+    let drag = null;
+    let scrollTimer = null;
+
+    const rows = () => [...els.list.querySelectorAll('li[data-sym]')];
+    function targetIndex(y) {
+      let i = 0;
+      for (const li of rows()) {
+        if (li === drag.li) continue;
+        const r = li.getBoundingClientRect();
+        if (y > r.top + r.height / 2) i++;
+      }
+      return i;
+    }
+    function showMarker(y) {
+      const others = rows().filter((li) => li !== drag.li);
+      others.forEach((li) => li.classList.remove('drop-before', 'drop-after'));
+      const i = targetIndex(y);
+      if (others[i]) others[i].classList.add('drop-before');
+      else if (others.length) others[others.length - 1].classList.add('drop-after');
+    }
+    function autoScroll() {
+      clearInterval(scrollTimer);
+      scrollTimer = setInterval(() => {
+        if (!drag) return clearInterval(scrollTimer);
+        const r = els.list.getBoundingClientRect();
+        const step = drag.y < r.top + 36 ? -8 : drag.y > r.bottom - 36 ? 8 : 0;
+        if (step) {
+          els.list.scrollTop += step;
+          drag.li.style.transform = `translateY(${drag.y - drag.startY + els.list.scrollTop - drag.startScroll}px)`;
+          showMarker(drag.y);
+        }
+      }, 16);
+    }
+
+    els.list.addEventListener('pointerdown', (e) => {
+      const handle = e.target.closest('.wl-handle');
+      if (!handle || filter) return;
+      e.preventDefault();
+      hideMenu();
+      const li = handle.closest('li');
+      drag = { li, id: e.pointerId, startY: e.clientY, y: e.clientY, startScroll: els.list.scrollTop, from: rows().indexOf(li) };
+      handle.setPointerCapture(e.pointerId);
+      li.classList.add('dragging');
+      autoScroll();
+    });
+    els.list.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag.y = e.clientY;
+      drag.li.style.transform = `translateY(${e.clientY - drag.startY + els.list.scrollTop - drag.startScroll}px)`;
+      showMarker(e.clientY);
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      clearInterval(scrollTimer);
+      const to = targetIndex(drag.y);
+      const from = drag.from;
+      drag.li.classList.remove('dragging');
+      drag.li.style.transform = '';
+      rows().forEach((li) => li.classList.remove('drop-before', 'drop-after'));
+      drag = null;
+      if (e.type === 'pointercancel' || to === from) return;
+      const items = active().items;
+      const [moved] = items.splice(from, 1);
+      items.splice(to, 0, moved);
+      commit();
+    };
+    els.list.addEventListener('pointerup', end);
+    els.list.addEventListener('pointercancel', end);
+  }
+
   // ---------- sharing ----------
   // Makes a link that copies the open watchlist into whoever opens it. Needs an account.
   async function share() {
@@ -515,6 +595,7 @@ const Watchlists = (() => {
     buildFilters();
     buildTagMenu();
     bind();
+    bindDrag();
     save();
     renderSelect();
     render();
