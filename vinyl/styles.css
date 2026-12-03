@@ -583,3 +583,6 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
   .profile-head .chip-row { justify-content: flex-start; margin-top: 8px; }
   .crate-head { flex-wrap: wrap; row-gap: 8px; }
 }
+
+/* Portrait: records stand in the middle of the crate rather than at the bottom. */
+@media (orientation: portrait) { .dig-scroller.sideways .dig-sleeve { bottom: 30% !important; } }

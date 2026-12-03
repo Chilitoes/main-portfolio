@@ -275,7 +275,7 @@ const Dig = (() => {
       const keep = current < 0 ? 0 : current;
       fit();
       const wasSideways = sideways;
-      sideways = scroller.clientWidth / scroller.clientHeight > 1.25;
+      sideways = true; // the 3D side-by-side row everywhere, portrait phones included
       scroller.classList.toggle('sideways', sideways);
       stage.style.marginBottom = sideways ? '0' : -scroller.clientHeight + 'px';
       tail.style.height = sideways ? '' : Math.max(0, scroller.clientHeight - STEP) + 'px';
@@ -284,7 +284,7 @@ const Dig = (() => {
       // of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the top edge. Sideways, leave
       // room for the neighbours fanned out on each side.
       const h = stage.clientHeight, w = stage.clientWidth;
-      const size = Math.max(150, Math.min(sideways ? w * 0.4 : w * 0.62, (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
+      const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : w * 0.6, (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
       stage.style.setProperty('--sw', Math.round(size) + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
       if (wasSideways !== sideways) goTo(keep, false);
