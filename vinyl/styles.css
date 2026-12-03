@@ -515,3 +515,18 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 @media (min-width: 761px) {
   .nav { justify-content: flex-end; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- List: portfolio card ---------- */
+.pf { margin: 2px 0 22px; }
+.pf-value { font-size: clamp(44px, 8vw, 72px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; margin: 8px 0 8px; font-variant-numeric: tabular-nums; }
+.pf-note { font-size: 13px; color: var(--muted); margin: 2px 0; }
+.pf-change { font-size: 15px; font-weight: 600; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.pf-change .muted { font-weight: 400; }
+.pf-chart { position: relative; height: clamp(160px, 26vh, 260px); margin: 18px 0 12px; }
+.pf-chart.up { color: var(--up); }
+.pf-chart.down { color: var(--down); }
+.pf-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.pf-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 22%, transparent); }
+.pf-hi, .pf-lo { position: absolute; right: 0; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.pf-hi { top: -4px; } .pf-lo { bottom: -4px; }
+.pf-ranges { display: flex; justify-content: center; gap: 6px; }

@@ -312,6 +312,7 @@
           </div>
           <div id="digBox"></div>
           <div id="listBox" class="list-view">
+            <section class="pf" id="pf"></section>
             <div class="searchbar"><span class="muted">⌕</span><input id="listQ" type="search" placeholder="Search this crate" value="${esc(state.prefs.q)}"></div>
             <ul class="records" id="recList"></ul>
           </div>
@@ -324,9 +325,50 @@
         $('.crate-layout').dataset.view = b.dataset.v;
         window.scrollTo(0, 0);
         if (b.dataset.v === 'crate') window.dispatchEvent(new Event('resize'));
-        else if (b.dataset.v === 'list') drawList();
+        else if (b.dataset.v === 'list') { drawList(); drawPortfolio(); }
         else revealOnScroll($('#statsBox'));
       }));
+      // Portfolio card at the top of List: total, 30-day change, value-over-time chart with ranges.
+      let pfHistory = null, pfRange = 30;
+      const drawPortfolio = async () => {
+        const box = $('#pf');
+        if (!box) return;
+        if (!pfHistory) {
+          box.innerHTML = '<div class="spinner"></div>';
+          try { pfHistory = (await api('GET', `/users/${encodeURIComponent(username)}/history`)).history; } catch (e) { pfHistory = []; }
+        }
+        const today = { day: new Date().toISOString().slice(0, 10), value: total };
+        const all = [...pfHistory.filter((h) => h.day !== today.day), today];
+        const cutoff = new Date(Date.now() - pfRange * 86400000).toISOString().slice(0, 10);
+        const pts = pfRange ? all.filter((h) => h.day >= cutoff) : all;
+        const series = pts.length > 1 ? pts : [{ ...pts[0], day: cutoff }, ...pts];
+        const first = series[0].value, diff = total - first, pc = first ? (diff / first) * 100 : 0;
+        const rangeName = { 7: '7 days', 30: '30 days', 90: '3 months', 180: '6 months', 0: 'all time' }[pfRange];
+        const vals = series.map((p) => p.value);
+        let lo = Math.min(...vals), hi = Math.max(...vals);
+        if (hi - lo < hi * 0.02) { lo -= hi * 0.05 || 1; hi += hi * 0.05 || 1; } // flat line sits mid-chart
+        const X = (i) => (series.length === 1 ? 100 : (i / (series.length - 1)) * 100);
+        const Y = (v) => 92 - ((v - lo) / (hi - lo)) * 80;
+        const line = series.map((p, i) => `${X(i).toFixed(2)},${Y(p.value).toFixed(2)}`).join(' ');
+        const up = diff >= 0;
+        box.innerHTML = `
+          <div class="eyebrow">Portfolio value</div>
+          <div class="pf-value">${money(total)}</div>
+          <p class="pf-note">Lowest Discogs listings, an estimate, not an appraisal${unpriced ? ` · ${unpriced} with no listings, not counted` : ''}</p>
+          <p class="pf-change ${up ? 'up' : 'down'}">${up ? '+' : '−'}${money(Math.abs(diff))} (${up ? '+' : '−'}${Math.abs(pc).toFixed(1)}%) <span class="muted">in the last ${rangeName}</span></p>
+          <div class="pf-chart ${up ? 'up' : 'down'}">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Collection value over time">
+              <defs><linearGradient id="pfFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+              <polygon points="0,100 ${line} 100,100" fill="url(#pfFill)"/>
+              <polyline points="${line}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+            </svg>
+            <span class="pf-dot" style="left:100%;top:${Y(total)}%"></span>
+            <span class="pf-hi">${money(Math.max(...vals))}</span><span class="pf-lo">${money(Math.min(...vals))}</span>
+          </div>
+          <div class="pf-ranges">${[[7, '7D'], [30, '1M'], [90, '3M'], [180, '6M'], [0, 'All']].map(([d, l]) => `<button class="chip ${pfRange === d ? 'on' : ''}" data-r="${d}">${l}</button>`).join('')}</div>
+          ${all.length < 3 ? '<p class="pf-note" style="text-align:center">The chart fills in day by day as Crate tracks prices.</p>' : ''}`;
+        box.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { pfRange = Number(b.dataset.r); drawPortfolio(); }));
+      };
       // List: every record, with search, the same filters and sort as the crate.
       const drawList = () => {
         const rows = filtered(records);
