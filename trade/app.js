@@ -108,10 +108,13 @@
       return fallback;
     }
   }
+  // Chart choices that follow a signed-in account to other devices (API keys and the open symbol don't).
+  const SYNCED_PREFS = new Set([PREF.tf, PREF.indicators, PREF.theme, PREF.watchlistOpen, PREF.lengthMode]);
   function saveJSON(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
     } catch (e) { /* storage disabled */ }
+    if (SYNCED_PREFS.has(key)) Account.touched('settings');
   }
   // Prices use the decimal places of the open symbol (2 for stocks, more for forex and small crypto).
   const fmtPrice = (v, digits) => {
@@ -584,6 +587,8 @@
   function setSymbol(sym) {
     state.symbol = sym;
     saveJSON(PREF.symbol, sym);
+    Notes.refresh();
+    Alerts.symbolChanged();
     Watchlists.render();
     loadData(true);
     ensureQuote(sym);
@@ -1009,6 +1014,33 @@
     head.addEventListener('pointercancel', end);
   }
 
+  // ---------- signed-in sync ----------
+  const params = new URLSearchParams(location.search);
+  const sharedListId = params.get('list');
+
+  // Another device's drawings, settings or notes just replaced this device's copy.
+  function applyRemoteState(kind) {
+    if (kind === 'drawings') {
+      if (drawings && drawings.key) drawings.setKey(drawings.key);
+    } else if (kind === 'notes') {
+      Notes.refresh();
+    } else if (kind === 'settings') {
+      document.documentElement.dataset.theme = loadJSON(PREF.theme, 'dark') === 'light' ? 'light' : 'dark';
+      syncThemeButton();
+      paintCharts();
+      setWatchlistOpen(loadJSON(PREF.watchlistOpen, true) !== false);
+      state.indicators = new Set(loadJSON(PREF.indicators, ['volume', 'sma50']));
+      const tf = loadJSON(PREF.tf, '1D');
+      if (['1h', '1D', '2D', '1W', '1M'].includes(tf) && tf !== state.tf) {
+        state.tf = tf;
+        loadData(true);
+      } else {
+        applyData(false);
+      }
+      syncToolbar();
+    }
+  }
+
   // ---------- startup ----------
   function init() {
     const settings = loadJSON(PREF.settings, {});
@@ -1019,7 +1051,7 @@
       freeTier: settings.freeTier !== false,
     });
 
-    state.symbol = normalizeSymbol(loadJSON(PREF.symbol, 'AAPL')) || 'AAPL';
+    state.symbol = normalizeSymbol(params.get('symbol') || loadJSON(PREF.symbol, 'AAPL')) || 'AAPL';
     // Saved choices for removed timeframes or chart types fall back to the defaults.
     const savedTf = loadJSON(PREF.tf, '1D');
     state.tf = ['1h', '1D', '2D', '1W', '1M'].includes(savedTf) ? savedTf : '1D';
@@ -1043,9 +1075,32 @@
         resetQuotes();
         loadData(true);
         refreshWatchlist();
+        Alerts.refresh();
+        if (sharedListId) Watchlists.offerShared(sharedListId);
+      },
+      onRemoteState: applyRemoteState,
+      onSessionChange: (signedIn) => {
+        Alerts.refresh();
+        if (!signedIn) Alerts.onSignedOut();
       },
     });
+    Notes.init({
+      currentSymbol: () => state.symbol,
+      onChange: () => Watchlists.render(),
+    });
+    Alerts.init({
+      currentSymbol: () => state.symbol,
+      currentPrice: () => {
+        const q = state.quotes[state.symbol];
+        if (q && Number.isFinite(q.last)) return q.last;
+        const last = state.bars[state.bars.length - 1];
+        return last ? last.close : null;
+      },
+      formatPrice: (v) => fmtPrice(v, MarketData.digitsFor(state.symbol, v)),
+      openSymbol: (sym) => setSymbol(sym),
+    });
     Watchlists.init({
+      noteFor: (sym) => Notes.get(sym),
       onSave: (data) => Account.onWatchlistsSaved(data),
       getState: () => ({ quotes: state.quotes, failed: state.failed, symbol: state.symbol }),
       onSelect: (sym) => setSymbol(sym),
@@ -1055,8 +1110,16 @@
       currentSymbol: () => state.symbol,
       digitsFor: (sym, price) => MarketData.digitsFor(sym, price),
     });
+    Notes.refresh();
     updateBadge();
     syncToolbar();
+    // A notification opens ./?symbol=X; an open window gets the symbol from the service worker instead.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'open-symbol') setSymbol(normalizeSymbol(e.data.symbol) || state.symbol);
+      });
+    }
+    if (params.has('symbol') || params.has('list')) history.replaceState(null, '', location.pathname);
     // The first chart load waits for the server to say which data it offers (at most a few seconds).
     Account.start();
     setInterval(pollChart, POLL_MS);

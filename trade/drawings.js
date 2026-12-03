@@ -135,6 +135,7 @@ class DrawingLayer {
     try {
       localStorage.setItem('chartdesk:drawings:' + this.key, JSON.stringify(this.items));
     } catch (e) { /* storage full or disabled */ }
+    if (typeof Account !== 'undefined') Account.touched('drawings');
   }
 
   undo() {

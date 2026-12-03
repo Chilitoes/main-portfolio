@@ -143,6 +143,14 @@ const Watchlists = (() => {
       const sym = document.createElement('span');
       sym.className = 'wl-sym';
       sym.textContent = item.sym;
+      const note = hooks.noteFor ? hooks.noteFor(item.sym) : '';
+      if (note) {
+        const mark = document.createElement('span');
+        mark.className = 'wl-note';
+        mark.textContent = '✎';
+        mark.title = note;
+        sym.appendChild(mark);
+      }
 
       const price = document.createElement('span');
       price.className = 'wl-price';
@@ -340,7 +348,60 @@ const Watchlists = (() => {
     hideMenu();
   }
 
+  // ---------- sharing ----------
+  // Makes a link that copies the open watchlist into whoever opens it. Needs an account.
+  async function share() {
+    if (!Account.isSignedIn()) return Account.open();
+    const list = active();
+    if (!list.items.length) return alert('Add some tickers before sharing this watchlist.');
+    try {
+      const res = await Account.api('POST', '/shares', { name: list.name, items: list.items });
+      const url = `${location.origin}${location.pathname}?list=${encodeURIComponent(res.id)}`;
+      if (navigator.share) {
+        await navigator.share({ title: `${list.name} watchlist on ChartDesk`, url }).catch(() => {});
+      } else {
+        try {
+          await navigator.clipboard.writeText(url);
+          alert('Link copied. Send it to a friend to share this watchlist.');
+        } catch (e) {
+          prompt('Copy this link to share the watchlist:', url);
+        }
+      }
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  // Opened from a ?list= link: offer to add the shared list.
+  async function offerShared(id) {
+    let shared;
+    try {
+      shared = await Account.api('GET', '/shares/' + encodeURIComponent(id));
+    } catch (e) {
+      alert(e.message);
+      return;
+    }
+    els.shareText.textContent =
+      `${shared.from} shared “${shared.name}” (${shared.items.length} ticker${shared.items.length === 1 ? '' : 's'}). ` +
+      'Add it to your watchlists?';
+    els.shareModal.classList.remove('hidden');
+    els.shareGo.onclick = () => {
+      const list = makeList(shared.name);
+      list.items = shared.items.filter((i) => i && typeof i.sym === 'string').map((i) => ({ sym: i.sym, tag: i.tag || null }));
+      data.lists.push(list);
+      data.activeId = list.id;
+      commit();
+      hooks.onListChange();
+      els.shareModal.classList.add('hidden');
+    };
+  }
+
   function bind() {
+    els.shareBtn.addEventListener('click', share);
+    els.shareCancel.addEventListener('click', () => els.shareModal.classList.add('hidden'));
+    els.shareModal.addEventListener('click', (e) => {
+      if (e.target === els.shareModal) els.shareModal.classList.add('hidden');
+    });
     els.select.addEventListener('change', () => {
       data.activeId = els.select.value;
       save();
@@ -430,6 +491,11 @@ const Watchlists = (() => {
     els.renameBtn = document.getElementById('wlRename');
     els.deleteBtn = document.getElementById('wlDelete');
     els.importBtn = document.getElementById('wlImport');
+    els.shareBtn = document.getElementById('wlShare');
+    els.shareModal = document.getElementById('shareModal');
+    els.shareText = document.getElementById('shareText');
+    els.shareGo = document.getElementById('shareGo');
+    els.shareCancel = document.getElementById('shareCancel');
     els.importModal = document.getElementById('importModal');
     els.deleteModal = document.getElementById('deleteListModal');
     els.deleteText = document.getElementById('deleteListText');
@@ -454,5 +520,5 @@ const Watchlists = (() => {
     render();
   }
 
-  return { init, render, symbols, replaceData, getData: () => data };
+  return { init, render, symbols, replaceData, offerShared, getData: () => data };
 })();

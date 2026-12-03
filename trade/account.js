@@ -3,6 +3,8 @@
  *  - Asks the server which data services it provides (it holds the API keys, not the phone).
  *  - Sign in with a username and password, or with Google.
  *  - While signed in, watchlists are saved to the account and follow you to other devices.
+ *  - Drawings, chart settings and ticker notes sync the same way. Each is a set of localStorage
+ *    entries, sent as { key: raw value } so the modules that own them need no sync code.
  * The session token lives in localStorage under 'chartdesk:session'.
  * Depends on: MarketData (data.js), Watchlists (watchlists.js).
  */
@@ -12,8 +14,17 @@ const Account = (() => {
   const SAVE_DELAY_MS = 800;
   const REFRESH_AFTER_MS = 30000; // re-read the account when the app comes back after this long
 
+  // What syncs besides watchlists. The API keys in 'chartdesk:settings' never leave this device.
+  const SYNCED = {
+    drawings: { prefix: 'chartdesk:drawings:' },
+    settings: { keys: ['chartdesk:tf', 'chartdesk:indicators', 'chartdesk:theme', 'chartdesk:watchlistOpen', 'chartdesk:lengthMode'] },
+    notes: { keys: ['chartdesk:notes'] },
+  };
+
   let session = null; // { token, username, displayName }
   let googleClientId = null;
+  let pushKey = null;
+  const stateTimers = {};
   let googleReady = null;
   let saveTimer = null;
   let applyingRemote = false;
@@ -30,12 +41,14 @@ const Account = (() => {
     }
   }
   function storeSession(s) {
+    const changed = !!s !== !!session;
     session = s;
     try {
       if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
       else localStorage.removeItem(SESSION_KEY);
     } catch (e) { /* storage disabled */ }
     renderButton();
+    if (changed && hooks.onSessionChange) hooks.onSessionChange(!!s);
   }
 
   async function api(method, path, body, timeoutMs = 15000) {
@@ -73,15 +86,68 @@ const Account = (() => {
   // The account is the source of truth: its lists replace this device's. A new account starts with this device's lists.
   function applyAccount(acc) {
     lastSync = Date.now();
-    if (acc.watchlists) {
-      applyingRemote = true;
-      try {
-        Watchlists.replaceData(acc.watchlists);
-      } finally {
-        applyingRemote = false;
+    applyingRemote = true;
+    try {
+      if (acc.watchlists) Watchlists.replaceData(acc.watchlists);
+      for (const kind of Object.keys(SYNCED)) {
+        const remote = acc.state && acc.state[kind];
+        if (remote && JSON.stringify(remote) !== JSON.stringify(collect(kind))) {
+          applyState(kind, remote);
+          hooks.onRemoteState(kind);
+        }
       }
-    } else {
-      pushWatchlists();
+    } finally {
+      applyingRemote = false;
+    }
+    if (!acc.watchlists) pushWatchlists();
+    for (const kind of Object.keys(SYNCED)) {
+      if (!(acc.state && acc.state[kind])) pushState(kind);
+    }
+  }
+
+  function owns(kind, key) {
+    const spec = SYNCED[kind];
+    return spec.prefix ? key.startsWith(spec.prefix) : spec.keys.includes(key);
+  }
+
+  function collect(kind) {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (owns(kind, k)) out[k] = localStorage.getItem(k);
+      }
+    } catch (e) { /* storage disabled */ }
+    return out;
+  }
+
+  // The account's copy replaces this device's. Keys outside the kind's own set are ignored.
+  function applyState(kind, remote) {
+    try {
+      for (const k of Object.keys(collect(kind))) {
+        if (!(k in remote)) localStorage.removeItem(k);
+      }
+      for (const [k, v] of Object.entries(remote)) {
+        if (owns(kind, k) && typeof v === 'string') localStorage.setItem(k, v);
+      }
+    } catch (e) { /* storage full or disabled */ }
+  }
+
+  // Modules call this after saving something that syncs.
+  function touched(kind) {
+    if (!session || applyingRemote || !lastSync || !SYNCED[kind]) return;
+    clearTimeout(stateTimers[kind]);
+    stateTimers[kind] = setTimeout(() => pushState(kind), SAVE_DELAY_MS);
+  }
+
+  async function pushState(kind) {
+    if (!session) return;
+    try {
+      await api('PUT', '/me/state/' + kind, { data: collect(kind) });
+      lastSync = Date.now();
+    } catch (e) {
+      if (e.status === 401) signedOutByServer();
+      else setSyncNote(`Couldn't save ${kind}: ${e.message}`, true);
     }
   }
 
@@ -231,7 +297,7 @@ const Account = (() => {
     setError('');
     if (signedIn) {
       els.who.textContent = session.displayName || session.username;
-      setSyncNote(lastSync ? 'Watchlists are saved to your account' : 'Syncing…');
+      setSyncNote(lastSync ? 'Your watchlists, drawings, notes and settings are saved to your account.' : 'Syncing…');
     } else {
       els.pass.value = '';
       renderGoogleButton();
@@ -298,6 +364,7 @@ const Account = (() => {
     try {
       const cfg = await api('GET', '/config', undefined, 6000);
       googleClientId = cfg.googleClientId || null;
+      pushKey = cfg.pushKey || null;
       MarketData.setServer(API_BASE, cfg);
     } catch (e) {
       MarketData.setServer(API_BASE, null);
@@ -306,5 +373,14 @@ const Account = (() => {
     refreshFromServer();
   }
 
-  return { init, start, onWatchlistsSaved };
+  return {
+    init,
+    start,
+    onWatchlistsSaved,
+    touched,
+    api,
+    open,
+    isSignedIn: () => !!session,
+    pushKey: () => pushKey,
+  };
 })();
