@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="styles.css?v=1">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <header class="top">
@@ -37,59 +37,93 @@
 
     <ol class="apps">
       <li class="app" style="--tint: #c8102e">
-        <div class="shot"><div class="phone"><video src="media/bus.mp4" poster="media/bus.webp" muted loop playsinline preload="none" aria-label="SG Bus: the map with live buses near Orchard, then a stop's arrivals"></video></div></div>
-        <div class="info">
-          <p class="num">01 <span>Getting around</span></p>
-          <h2>SG Bus</h2>
-          <p class="tagline">Live bus arrivals for every stop in Singapore, with the buses themselves moving on a 3D map.</p>
-          <ul>
-            <li>Arrival times with seats and bus type</li>
-            <li>Buses near you, live on a 3D map</li>
-            <li>A ping one stop before yours, even with the app closed</li>
-            <li>MRT and carpark info too</li>
-          </ul>
-          <a class="open" href="/bus/">Open SG Bus <span aria-hidden="true">→</span></a>
+        <div class="app-head">
+          <img class="icon" src="/bus/icons/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">01 <span>Getting around</span></p>
+            <h2>SG Bus</h2>
+          </div>
+          <div class="actions">
+            <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
+            <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
+            <a class="open" href="/bus/">Open <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <p class="tagline">Live bus arrivals for every stop in Singapore, with the buses themselves moving on a 3D map.</p>
+        <div class="gallery" tabindex="0" aria-label="SG Bus screenshots">
+          <figure class="tile tall"><figcaption>Every bus, live</figcaption>
+            <div class="phone"><video src="media/bus.mp4" poster="media/bus.webp" muted loop playsinline preload="none" aria-label="SG Bus: the live map near Orchard, then a stop's arrivals"></video></div></figure>
+          <figure class="tile" style="--ar: 0.655"><figcaption>Watch your bus drive up in 3D</figcaption>
+            <div class="frame"><img src="media/bus-live.webp" width="655" height="1000" alt="Buses with their arrival times on a 3D map" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile" style="--ar: 0.691"><figcaption>Know if you'll make it before you run</figcaption>
+            <div class="frame"><img src="media/bus-make-it.webp" width="691" height="1000" alt=""Can I make it?": leave in 1:44 to catch bus 12" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile" style="--ar: 1.572"><figcaption>Bus, MRT and parking on one map</figcaption>
+            <div class="frame"><img src="media/bus-modes.webp" width="786" height="500" alt="The map switched to MRT stations" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile win" style="--ar: 1.600"><figcaption>A big map on a big screen</figcaption>
+            <div class="frame"><img src="media/bus-desk.webp" width="1600" height="1000" alt="SG Bus on a computer: nearby stops beside a full-screen 3D map" loading="lazy" decoding="async"></div></figure>
         </div>
       </li>
 
       <li class="app" style="--tint: #2962ff">
-        <div class="shot"><div class="phone"><video src="media/trade.mp4" poster="media/trade.webp" muted loop playsinline preload="none" aria-label="ChartDesk: an Apple stock chart switching from daily to weekly and monthly candles"></video></div></div>
-        <div class="info">
-          <p class="num">02 <span>Markets</span></p>
-          <h2>ChartDesk</h2>
-          <p class="tagline">Quick, clean stock charts with your own drawings, watchlists and price alerts.</p>
-          <ul>
-            <li>Candles from one hour to one month</li>
-            <li>Draw trend lines, levels and boxes</li>
-            <li>Watchlists with colour tags and notes</li>
-            <li>Price alerts sent to your phone</li>
-          </ul>
-          <a class="open" href="/trade/">Open ChartDesk <span aria-hidden="true">→</span></a>
+        <div class="app-head">
+          <img class="icon" src="/trade/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">02 <span>Markets</span></p>
+            <h2>ChartDesk</h2>
+          </div>
+          <div class="actions">
+            <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
+            <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
+            <a class="open" href="/trade/">Open <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <p class="tagline">Quick, clean stock charts with your own drawings, watchlists and price alerts.</p>
+        <div class="gallery" tabindex="0" aria-label="ChartDesk screenshots">
+          <figure class="tile tall"><figcaption>Charts that keep up with you</figcaption>
+            <div class="phone"><video src="media/trade.mp4" poster="media/trade.webp" muted loop playsinline preload="none" aria-label="ChartDesk: an Apple stock chart switching from daily to weekly and monthly candles"></video></div></figure>
+          <figure class="tile" style="--ar: 1.379"><figcaption>Draw your own trend lines and levels</figcaption>
+            <div class="frame"><img src="media/trade-draw.webp" width="786" height="570" alt="A trend line and a support level drawn on a daily chart" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile win" style="--ar: 1.600"><figcaption>Room to think on a big screen</figcaption>
+            <div class="frame"><img src="media/trade-desk.webp" width="1600" height="1000" alt="ChartDesk on a computer: chart, drawing tools and watchlist" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile" style="--ar: 0.694"><figcaption>Indicators in one tap</figcaption>
+            <div class="frame"><img src="media/trade-ind.webp" width="486" height="700" alt="The indicators menu: volume, moving averages, RSI and stochastic" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile" style="--ar: 0.674"><figcaption>Watchlists with colour tags</figcaption>
+            <div class="frame"><img src="media/trade-watch.webp" width="580" height="860" alt="A watchlist of tickers with prices and daily changes" loading="lazy" decoding="async"></div></figure>
         </div>
       </li>
 
       <li class="app" style="--tint: #ff5a1f">
-        <div class="shot"><div class="phone"><video src="media/vinyl.mp4" poster="media/vinyl.webp" muted loop playsinline preload="none" aria-label="Crate: flipping through a vinyl collection in 3D and pulling out a record"></video></div></div>
-        <div class="info">
-          <p class="num">03 <span>Collecting</span></p>
-          <h2>Crate</h2>
-          <p class="tagline">Your vinyl collection in a crate you can flip through, and what it's worth today.</p>
-          <ul>
-            <li>Scan a barcode to add a record</li>
-            <li>Flip through in 3D, in each record's real colours</li>
-            <li>Today's prices and how your crate has grown</li>
-            <li>Friends, wishlists and track previews</li>
-          </ul>
-          <a class="open" href="/vinyl/">Open Crate <span aria-hidden="true">→</span></a>
+        <div class="app-head">
+          <img class="icon" src="/vinyl/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">03 <span>Collecting</span></p>
+            <h2>Crate</h2>
+          </div>
+          <div class="actions">
+            <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
+            <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
+            <a class="open" href="/vinyl/">Open <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <p class="tagline">Your vinyl collection in a crate you can flip through, and what it's worth today.</p>
+        <div class="gallery" tabindex="0" aria-label="Crate screenshots">
+          <figure class="tile tall"><figcaption>Flip through your crate</figcaption>
+            <div class="phone"><video src="media/vinyl.mp4" poster="media/vinyl.webp" muted loop playsinline preload="none" aria-label="Crate: flipping through a vinyl collection in 3D and pulling out a record"></video></div></figure>
+          <figure class="tile" style="--ar: 1.000"><figcaption>Every record in its real vinyl colour</figcaption>
+            <div class="frame"><img src="media/vinyl-colour.webp" width="600" height="600" alt="Belle on split blue and pink vinyl" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile" style="--ar: 0.629"><figcaption>Pull one out and hear it</figcaption>
+            <div class="frame"><img src="media/vinyl-pull.webp" width="629" height="1000" alt="Plastic Love pulled out of its sleeve, with its tracklist and price" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile" style="--ar: 0.666"><figcaption>See what your collection is worth</figcaption>
+            <div class="frame"><img src="media/vinyl-list.webp" width="666" height="1000" alt="A list of records with today's prices" loading="lazy" decoding="async"></div></figure>
+          <figure class="tile win" style="--ar: 1.211"><figcaption>Made for big screens too</figcaption>
+            <div class="frame"><img src="media/vinyl-desk.webp" width="1400" height="1156" alt="Crate on a computer" loading="lazy" decoding="async"></div></figure>
         </div>
       </li>
 
       <li class="app soon">
-        <div class="info">
-          <p class="num">04 <span>Next</span></p>
-          <h2>More on the way</h2>
-          <p class="tagline">There's always something in the works. New apps show up here first.</p>
-        </div>
+        <p class="num">04 <span>Next</span></p>
+        <h2>More on the way</h2>
+        <p class="tagline">There's always something in the works. New apps show up here first.</p>
       </li>
     </ol>
   </main>
@@ -116,6 +150,11 @@
     }
     // Tapping a preview pauses or plays it.
     videos.forEach((v) => v.parentElement.addEventListener('click', () => (v.paused ? v.play().catch(() => {}) : v.pause())));
+    // Arrow buttons scroll that app's gallery by most of a screen.
+    document.querySelectorAll('.app').forEach((app) => app.querySelectorAll('.arrow').forEach((b) => b.addEventListener('click', () => {
+      const g = app.querySelector('.gallery');
+      g.scrollBy({ left: Number(b.dataset.dir) * g.clientWidth * 0.8, behavior: still ? 'auto' : 'smooth' });
+    })));
     // The whole card shows up gently as it scrolls in.
     if (!still && 'IntersectionObserver' in window) {
       const cards = document.querySelectorAll('.app');
