@@ -229,6 +229,7 @@
         <div class="eyebrow">${esc(title)}</div>
         <hr class="rule">
         <div class="big-value"><span class="cur">S$</span>${money(total, false)}</div>
+        ${tab === 'dig' && records.length ? '<div class="seg crate-tabs" role="tablist"><button data-v="crate" class="on">Crate</button><button data-v="stats">Stats</button></div>' : ''}
         <p class="sub">${isWish ? 'to buy everything at today\'s lowest prices' : `${records.length} record${records.length === 1 ? '' : 's'}`}${unpriced ? ` · ${unpriced} with no listings, not counted` : ''}</p>
         ${owner && !isWish ? `<div class="chip-row"><span class="chip solid">${paidOnes.length
           ? `Paid ${money(paidTotal)} · ${pctHtml(pct(paidValue, paidTotal))}`
@@ -254,11 +255,11 @@
         return;
       }
       body.innerHTML = `
-        <div class="seg crate-tabs" role="tablist"><button data-v="crate" class="on">Crate</button><button data-v="stats">Stats</button></div>
         <div class="crate-layout" data-view="crate">
           <div class="crate-total"><div class="eyebrow">${esc(title)}</div><div class="big-value"><span class="cur">S$</span>${money(total, false)}</div>
             <p class="sub">${records.length} record${records.length === 1 ? '' : 's'}${unpriced ? ` · ${unpriced} with no listings` : ''}</p></div>
           <div class="chip-row dig-filters">
+            ${records.length >= 2 ? '<button class="chip set-chip" id="setBtn">▶ Tonight\'s set</button>' : ''}
             <button class="chip ${state.prefs.colored ? 'on' : ''}" id="fColored"><span class="dot colored"></span>Coloured <span class="n">${colored}</span></button>
             ${genres.length > 1 ? `<select class="chip" id="fGenre"><option value="">All genres</option>${genres.map((g) => `<option ${g === state.prefs.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}
             <select class="chip" id="fSort">${[['value', 'Value'], ['added', 'Recently added'], ['change', '30-day change'], ['artist', 'Artist A–Z'], ['year', 'Newest']]
@@ -269,8 +270,8 @@
         </div>`;
       // Phones: Crate and Stats are separate views, so scrolling the crate never scrolls the page.
       // Wide screens show both side by side (the tabs are hidden there).
-      body.querySelectorAll('.crate-tabs button').forEach((b) => (b.onclick = () => {
-        body.querySelectorAll('.crate-tabs button').forEach((x) => x.classList.toggle('on', x === b));
+      view.querySelectorAll('.crate-tabs button').forEach((b) => (b.onclick = () => {
+        view.querySelectorAll('.crate-tabs button').forEach((x) => x.classList.toggle('on', x === b));
         $('.crate-layout').dataset.view = b.dataset.v;
         window.scrollTo(0, 0);
         if (b.dataset.v === 'crate') window.dispatchEvent(new Event('resize'));
@@ -282,6 +283,7 @@
         Dig.mount($('#digBox'), rows, { art, esc, money, pctHtml, pct, onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }) });
       };
       const savePrefs = () => save(PREFS_KEY, state.prefs);
+      if ($('#setBtn')) $('#setBtn').onclick = () => CrateSet.open(records, { art, esc, onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }) });
       $('#fColored').onclick = (e) => { state.prefs.colored = !state.prefs.colored; e.currentTarget.classList.toggle('on', state.prefs.colored); savePrefs(); mountDig(); };
       if ($('#fGenre')) $('#fGenre').onchange = (e) => { state.prefs.genre = e.target.value; savePrefs(); mountDig(); };
       $('#fSort').onchange = (e) => { state.prefs.sort = e.target.value; savePrefs(); mountDig(); };

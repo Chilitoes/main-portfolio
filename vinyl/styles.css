@@ -461,18 +461,52 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .crate-layout[data-view="crate"] .crate-side { display: none; }
 .crate-layout[data-view="stats"] .dig-filters, .crate-layout[data-view="stats"] #digBox { display: none; }
 .crate-side .section-title { margin-top: 4px; }
-/* Wide screens: the crate takes the full height on the left; total, filters and stats sit on the right. */
-@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
-  .crate-tabs, .page-head.compact { display: none; }
-  .crate-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr); grid-template-areas: "dig total" "dig filters" "dig side"; grid-template-rows: auto auto 1fr; column-gap: 28px; align-items: start; }
-  .crate-layout > * { display: block !important; }
-  .crate-total { grid-area: total; }
-  .crate-total .big-value { font-size: 44px; margin: 4px 0 2px; }
-  .crate-layout .dig-filters { grid-area: filters; display: flex !important; margin: 10px 0 0; }
-  #digBox { grid-area: dig; }
-  .crate-side { grid-area: side; max-height: calc(100dvh - 230px); overflow-y: auto; scrollbar-width: none; padding: 0 0 20px; margin-top: 18px; }
-  .crate-side::-webkit-scrollbar { display: none; }
-  .crate-side .cards { grid-template-columns: 1fr; margin-top: 8px; }
-}
+/* Header line: total on the left, Crate | Stats on the right; the crate gets the full width below. */
+.page-head.compact .crate-tabs { margin: 0 0 0 auto; align-self: center; }
 .view.fit { padding-bottom: 0; }
 .view.fit:has(.crate-layout[data-view="stats"]) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+/* ---------- sideways crate (wide screens): records stand side by side ---------- */
+.dig-scroller.sideways { display: flex; overflow-x: scroll; overflow-y: hidden; scroll-snap-type: x mandatory; touch-action: pan-x; overscroll-behavior: contain; }
+.dig-scroller.sideways .dig-stage { position: sticky; left: 0; top: 0; flex: 0 0 100%; margin-right: -100%; perspective: 1400px; perspective-origin: 50% 20%; }
+.dig-scroller.sideways .dig-snap { flex: 0 0 70px; height: auto; scroll-snap-align: start; }
+.dig-scroller.sideways .dig-tail { flex: 0 0 auto; height: auto; }
+.dig-scroller.sideways .dig-sleeve { transform-origin: 50% 100%; }
+
+/* ---------- Tonight's set ---------- */
+.set-chip { background: var(--accent); color: #fff; }
+.set-chip:hover { border-color: transparent; opacity: 0.9; }
+.set-overlay { position: fixed; inset: 0; z-index: 85; background: color-mix(in srgb, var(--bg) 95%, transparent); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); display: grid; place-items: center; padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; }
+.set-x { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); width: 38px; height: 38px; border-radius: 50%; background: var(--panel-2); font-size: 22px; color: var(--muted); }
+.set-body { width: min(820px, 100%); text-align: center; }
+.set-sub { color: var(--muted); margin: 6px 0 0; }
+.set-shuffle { perspective: 900px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.set-flip { width: min(56vw, 46vh, 300px); aspect-ratio: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+.set-flip img, .set-flip .noart { width: 100%; height: 100%; object-fit: cover; }
+.set-name { padding: 5px 14px; border-radius: 8px; background: var(--text); color: var(--bg); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-size: 14px; }
+.set-head { margin-bottom: 22px; }
+.set-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 3vw, 28px); perspective: 900px; }
+.set-card { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.set-card .cv { width: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28); }
+.set-card .cv img, .set-card .cv .noart { width: 100%; height: 100%; object-fit: cover; }
+.set-card .t { margin-top: 10px; font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-card .a { color: var(--muted); font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-change { margin-top: 6px; font-size: 13px; color: var(--muted); padding: 4px 10px; border-radius: 999px; }
+.set-change:hover { background: var(--panel-2); color: var(--text); }
+.set-actions { display: flex; gap: 10px; justify-content: center; margin-top: 26px; }
+.set-actions .btn.primary { padding: 12px 26px; }
+.set-spin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: center; text-align: left; }
+.set-stack { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; }
+.set-stack .sl { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32); transform: translate(calc((var(--i) - 1) * 10px), calc((var(--i) - 1) * -6px)) rotate(calc((var(--i) - 1) * 6deg)); }
+.set-stack .sl:nth-child(1) { z-index: 3; } .set-stack .sl:nth-child(2) { z-index: 2; } .set-stack .sl:nth-child(3) { z-index: 1; }
+.set-stack .sl img, .set-stack .sl .noart { width: 100%; height: 100%; object-fit: cover; }
+.set-list { list-style: none; margin: 12px 0 20px; padding: 0; counter-reset: s; }
+.set-list li { display: grid; grid-template-columns: 22px 44px 1fr; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); counter-increment: s; }
+.set-list li::before { content: counter(s); color: var(--faint); font-variant-numeric: tabular-nums; }
+.set-list img, .set-list .noart { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
+.set-list .t { font-weight: 600; font-size: 14px; }
+.set-list .a { color: var(--muted); font-size: 13px; }
+@media (max-width: 600px) {
+  .set-spin { grid-template-columns: 1fr; text-align: center; }
+  .set-list { text-align: left; }
+}

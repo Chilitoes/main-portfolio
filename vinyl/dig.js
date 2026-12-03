@@ -9,6 +9,7 @@
  */
 const Dig = (() => {
   const STEP = 110; // matches .dig-snap height
+  const STEP_X = 70; // sideways: matches .sideways .dig-snap width
   const VISIBLE_BEHIND = 9;
   const VISIBLE_FRONT = 3;
 
@@ -120,41 +121,74 @@ const Dig = (() => {
     };
     let current = -1;
     let frame = null;
+    // Sideways when the crate is clearly wider than tall (Duo landscape, desktop): records stand side by
+    // side, edge-on, and the one in the middle turns to face you. Otherwise front-to-back.
+    let sideways = false;
+    const step = () => (sideways ? STEP_X : STEP);
+    const pos = () => (sideways ? scroller.scrollLeft : scroller.scrollTop) / step();
+    const goTo = (i, smooth = true) => scroller.scrollTo({ [sideways ? 'left' : 'top']: i * step(), behavior: smooth ? 'smooth' : 'auto' });
+
+    function placeUpright(el, i, d, f) {
+      let rot, z, y, shadeA, opacity = 1;
+      if (d >= 0) {
+        // Standing in the crate, leaning back a little, further ones deeper and darker.
+        rot = 6;
+        z = -d * 46;
+        y = -d * 9;
+        shadeA = Math.min(0.55, d * 0.07);
+      } else {
+        // Flipped forward toward you.
+        const t = Math.min(1, -d);
+        const extra = Math.max(0, -d - 1);
+        rot = 6 - t * 84 - extra * 3;
+        z = t * 26 + extra * 10;
+        y = t * 6;
+        shadeA = 0.1 + t * 0.15;
+        opacity = d < -2 ? Math.max(0, 1 - (-d - 2)) : 1;
+      }
+      const near = Math.max(0, 1 - Math.abs(d) * 1.5);
+      const rise = near * near * (3 - 2 * near);
+      const lift = d >= 0 ? rise * 0.025 : 0;
+      el.style.transform = `translate3d(0, ${y}px, ${z}px) rotateX(${rot}deg) scale(${1 + lift})`;
+      el.style.zIndex = String(d >= 0 ? 1000 - Math.round(d * 10) : 1000 + Math.round(-d * 10));
+      return { shadeA, opacity, rise };
+    }
+
+    function placeSideways(el, i, d, w) {
+      // The middle record faces you; neighbours turn edge-on and pack together, like flipping through a row.
+      const ad = Math.abs(d), sgn = Math.sign(d) || 1;
+      let x, rot, z;
+      if (ad < 1) {
+        const e = ad * ad * (3 - 2 * ad);
+        x = sgn * e * w * 0.72;
+        rot = -sgn * e * 70;
+        z = 50 * (1 - e);
+      } else {
+        x = sgn * (w * 0.72 + (ad - 1) * w * 0.17);
+        rot = -sgn * (70 + Math.min(6, (ad - 1) * 1.5));
+        z = -(ad - 1) * 14;
+      }
+      el.style.transform = `translate3d(${x}px, 0, ${z}px) rotateY(${rot}deg)`;
+      el.style.zIndex = String(1000 - Math.round(ad * 10));
+      const near = Math.max(0, 1 - ad * 1.6);
+      return { shadeA: Math.min(0.5, ad * 0.11), opacity: ad > 8 ? Math.max(0, 9 - ad) : 1, rise: near * near * (3 - 2 * near) };
+    }
 
     function layout() {
       frame = null;
-      const f = scroller.scrollTop / STEP;
+      const f = pos();
+      const w = parseFloat(getComputedStyle(stage).getPropertyValue('--sw')) || 260;
       sleeves.forEach((el, i) => {
         const d = i - f;
-        if (d > VISIBLE_BEHIND || d < -VISIBLE_FRONT) {
+        const hidden = sideways ? Math.abs(d) > 9 : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT;
+        if (hidden) {
           el.style.display = 'none';
           return;
         }
         el.style.display = '';
-        let rot, z, y, shadeA, opacity = 1;
-        if (d >= 0) {
-          // Standing in the crate, leaning back a little, further ones deeper and darker.
-          rot = 6;
-          z = -d * 46;
-          y = -d * 9;
-          shadeA = Math.min(0.55, d * 0.07);
-        } else {
-          // Flipped forward toward you.
-          const t = Math.min(1, -d);
-          const extra = Math.max(0, -d - 1);
-          rot = 6 - t * 84 - extra * 3;
-          z = t * 26 + extra * 10;
-          y = t * 6;
-          shadeA = 0.1 + t * 0.15;
-          opacity = d < -2 ? Math.max(0, 1 - (-d - 2)) : 1;
-        }
-        // The front record rises out of its sleeve (eased), turning with the scroll; it tucks back in as it passes.
-        const near = Math.max(0, 1 - Math.abs(d) * 1.5);
-        const rise = near * near * (3 - 2 * near);
-        peeks[i].style.transform = `translateY(${-rise * 44}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
-        const lift = d >= 0 ? rise * 0.025 : 0;
-        el.style.transform = `translate3d(0, ${y}px, ${z}px) rotateX(${rot}deg) scale(${1 + lift})`;
-        el.style.zIndex = String(d >= 0 ? 1000 - Math.round(d * 10) : 1000 + Math.round(-d * 10));
+        const { shadeA, opacity, rise } = sideways ? placeSideways(el, i, d, w) : placeUpright(el, i, d, f);
+        // The front record rises out of its sleeve, turning with the scroll; it tucks back in as it passes.
+        peeks[i].style.transform = `translateY(${-rise * (sideways ? 34 : 44)}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
         el.style.opacity = opacity;
         el.querySelector('.shade').style.opacity = shadeA;
       });
@@ -172,7 +206,7 @@ const Dig = (() => {
         info.disc.classList.add('pop');
       }
     }
-    // Room after the last snap point so the last record can reach the front, whatever the crate's height.
+    // Room after the last snap point so the last record can reach the front, whatever the crate's size.
     const tail = root.querySelector('.dig-tail');
     const stage = root.querySelector('.dig-stage');
     // The crate fills exactly the rest of the screen (above the phone's bottom bar), so the page itself
@@ -184,35 +218,49 @@ const Dig = (() => {
       const h = Math.max(320, Math.round(window.innerHeight - top - bottomGap));
       scroller.style.height = h + 'px';
       stage.style.height = h + 'px';
-      stage.style.marginBottom = -h + 'px';
+      stage.style.marginBottom = sideways ? '0' : -h + 'px';
     };
     const sizeTail = () => {
+      const keep = current < 0 ? 0 : current;
       fit();
-      tail.style.height = Math.max(0, scroller.clientHeight - STEP) + 'px';
-      // Sleeve size from the crate's size: sleeves stand 15% up from the bottom, and the record can rise
-      // 44% of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the crate's top edge.
+      const wasSideways = sideways;
+      sideways = scroller.clientWidth / scroller.clientHeight > 1.25;
+      scroller.classList.toggle('sideways', sideways);
+      stage.style.marginBottom = sideways ? '0' : -scroller.clientHeight + 'px';
+      tail.style.height = sideways ? '' : Math.max(0, scroller.clientHeight - STEP) + 'px';
+      tail.style.width = sideways ? Math.max(0, scroller.clientWidth - STEP_X) + 'px' : '';
+      // Sleeve size from the crate's size: sleeves stand 15% up from the bottom and the record can rise 44%
+      // of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the top edge. Sideways, leave
+      // room for the neighbours fanned out on each side.
       const h = stage.clientHeight, w = stage.clientWidth;
-      const size = Math.max(150, Math.min(w * 0.62, (h * 0.85 - 44) / 1.5, 520));
+      const size = Math.max(150, Math.min(sideways ? w * 0.36 : w * 0.62, (h * 0.85 - 44) / (sideways ? 1.36 : 1.5), 520));
       stage.style.setProperty('--sw', Math.round(size) + 'px');
+      if (wasSideways !== sideways) goTo(keep, false);
     };
     sizeTail();
     const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
-    window.addEventListener('resize', sizeTail);
+    window.addEventListener('resize', () => { sizeTail(); schedule(); });
     scroller.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
+    // Sideways on a computer: the mouse wheel scrolls up/down, so turn that into flipping through the row.
+    scroller.addEventListener('wheel', (e) => {
+      if (!sideways || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      scroller.scrollLeft += e.deltaY;
+    }, { passive: false });
     layout();
 
     const open = (i) => pullOut(records[i], sleeves[i], { art, esc, money, pctHtml, pct, onDetails });
     sleeves.forEach((el) => el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
       if (i === current) open(i);
-      else scroller.scrollTo({ top: i * STEP, behavior: 'smooth' });
+      else goTo(i);
     }));
     scroller.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); scroller.scrollTo({ top: (current + 1) * STEP, behavior: 'smooth' }); }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); scroller.scrollTo({ top: (current - 1) * STEP, behavior: 'smooth' }); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goTo(current + 1); }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(current - 1); }
       if (e.key === 'Enter') open(current);
     });
+    return { records, sleeves, goTo, current: () => current, open };
   }
 
   // ---------- pull it out ----------
