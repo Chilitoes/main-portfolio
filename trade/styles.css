@@ -400,6 +400,19 @@ input:focus { border-color: var(--accent); }
 .modal-card p { margin: 0; color: var(--muted); font-size: 12px; }
 .label-row { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
 .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.hidden { display: none !important; }
+
+/* account */
+.account-btn { border-color: var(--border); }
+.account-card > div { display: flex; flex-direction: column; gap: 12px; }
+.account-form { display: flex; flex-direction: column; gap: 10px; }
+.google-wrap { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.google-btn { width: 100%; min-height: 44px; display: flex; justify-content: center; color-scheme: light; } /* a dark page gives Google's iframe a white backdrop otherwise */
+.or { width: 100%; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.error-text { color: var(--down) !important; }
+.link-danger { color: var(--down); margin-right: auto; }
+.modal.busy .modal-card { opacity: 0.6; pointer-events: none; }
 .primary { background: var(--accent); color: #fff; }
 .danger { background: var(--down); color: #fff; }
 

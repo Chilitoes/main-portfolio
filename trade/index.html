@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=1">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <div class="app">
@@ -30,6 +30,7 @@
       <span id="sourceBadge" class="badge">Sample data</span>
       <button id="themeBtn" title="Switch between light and dark mode">Light</button>
       <button id="settingsBtn" title="Data settings">Data settings</button>
+      <button id="accountBtn" class="account-btn" title="Sign in to save your watchlists">Sign in</button>
     </header>
 
     <div class="toolbar">
@@ -154,8 +155,8 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <h3 id="settingsTitle">Data settings</h3>
       <p>
-        ChartDesk shows generated sample prices by default, so it works offline.
-        Add a Polygon.io key, an Alpaca key, or both. Each request uses whichever answers first.
+        ChartDesk gets live prices from its own server, so you don't need a key.
+        If you have your own Polygon.io or Alpaca plan, you can add its key here instead.
         Forex needs Polygon.io. Alpaca covers stocks and crypto. Keys are stored only in this browser.
       </p>
       <input id="apiKeyInput" type="password" placeholder="Polygon.io API key" autocomplete="off">
@@ -190,6 +191,39 @@
     </div>
   </div>
 
+  <div id="accountModal" class="modal hidden">
+    <div class="modal-card account-card" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+      <h3 id="accountTitle">Sign in</h3>
+      <div id="accountSignedOut">
+        <p>Sign in to save your watchlists to an account. They'll be there on any phone or computer you sign in on.</p>
+        <div id="googleWrap" class="google-wrap hidden">
+          <div id="googleBtn" class="google-btn"></div>
+          <div class="or"><span>or</span></div>
+        </div>
+        <form id="accountForm" class="account-form" autocomplete="on">
+          <input id="accountUser" type="text" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
+          <input id="accountPass" type="password" placeholder="Password (8 characters or more)" maxlength="200" autocomplete="current-password">
+          <div class="row">
+            <button id="accountRegister" type="button">Create account</button>
+            <button id="accountLogin" type="submit" class="primary">Sign in</button>
+          </div>
+        </form>
+      </div>
+      <div id="accountSignedIn" class="hidden">
+        <p>Signed in as <strong id="accountWho"></strong></p>
+        <p id="accountSync"></p>
+        <div class="row">
+          <button id="accountDelete" type="button" class="link-danger">Delete account</button>
+          <button id="accountSignOut" type="button">Sign out</button>
+        </div>
+      </div>
+      <p id="accountError" class="error-text hidden" role="alert"></p>
+      <div class="row">
+        <button type="button" data-close="account">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div id="deleteListModal" class="modal hidden">
     <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="deleteListTitle" aria-describedby="deleteListText">
       <h3 id="deleteListTitle">Delete watchlist?</h3>
@@ -213,10 +247,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="data.js?v=1"></script>
+  <script src="data.js?v=2"></script>
   <script src="indicators.js?v=1"></script>
   <script src="drawings.js?v=1"></script>
-  <script src="watchlists.js?v=1"></script>
-  <script src="app.js?v=1"></script>
+  <script src="watchlists.js?v=2"></script>
+  <script src="account.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

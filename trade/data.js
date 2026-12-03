@@ -249,10 +249,16 @@ const MarketData = (() => {
   let polyKey = '';
   let alpacaKeyId = '';
   let alpacaSecret = '';
+  // The ChartDesk server holds the owner's keys: { base, polygon, alpaca }. A key saved in
+  // Data settings still wins for that service, so anyone can use their own plan instead.
+  let server = null;
+  const ownPoly = () => !!polyKey;
+  const ownAlpaca = () => !!(alpacaKeyId && alpacaSecret);
+  const viaServer = (svc) => !!(server && server[svc]);
   let freeTierLimit = true; // free plan: Polygon 5 requests per minute, Alpaca 200 per minute
   // Each service has its own request queue, so a slow queue on one never holds up the other.
-  const polyLane = { waiting: [], last: 0, busy: false, gapMs: () => 13000 };
-  const alpacaLane = { waiting: [], last: 0, busy: false, gapMs: () => 350 };
+  const polyLane = { waiting: [], last: 0, busy: false, gapMs: () => (ownPoly() ? 13000 : 0) };
+  const alpacaLane = { waiting: [], last: 0, busy: false, gapMs: () => (ownAlpaca() ? 350 : 0) };
 
   // Requests queue here so each service's free-tier spacing holds. Chart requests (high) go ahead of quotes.
   function gate(lane, high) {
@@ -283,12 +289,22 @@ const MarketData = (() => {
 
   const isoDate = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+  // Polygon.io URL for a path such as 'v2/aggs/...?...': direct with your key, or through the server.
+  function polyUrl(pathAndQuery) {
+    if (ownPoly()) {
+      const sep = pathAndQuery.includes('?') ? '&' : '?';
+      return `https://api.polygon.io/${pathAndQuery}${sep}apiKey=${encodeURIComponent(polyKey)}`;
+    }
+    return `${server.base}/polygon/${pathAndQuery}`;
+  }
+
   async function polyAggregates(symbol, mult, span, fromMs, toMs, high = false) {
-    if (!polyKey) throw new Error('No Polygon API key saved');
+    if (!hasPoly()) throw new Error('No Polygon API key saved');
     await gate(polyLane, high);
-    const url =
-      `https://api.polygon.io/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/${mult}/${span}` +
-      `/${isoDate(fromMs)}/${isoDate(toMs)}?adjusted=true&sort=asc&limit=50000&apiKey=${encodeURIComponent(polyKey)}`;
+    const url = polyUrl(
+      `v2/aggs/ticker/${encodeURIComponent(symbol)}/range/${mult}/${span}` +
+        `/${isoDate(fromMs)}/${isoDate(toMs)}?adjusted=true&sort=asc&limit=50000`
+    );
     let res;
     try {
       res = await fetch(url);
@@ -387,8 +403,7 @@ const MarketData = (() => {
         const cached = readGroupedCache(date);
         if (cached !== undefined) return cached;
         const json = await polyJSON(
-          `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}` +
-            `?adjusted=true&apiKey=${encodeURIComponent(polyKey)}`,
+          polyUrl(`v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true`),
           false
         );
         if (!json.results || json.results.length === 0) return null;
@@ -474,7 +489,8 @@ const MarketData = (() => {
   // Bars come from the bars endpoint; watchlist prices come from the snapshots endpoint,
   // so a whole watchlist costs one request. The free IEX feed is one exchange, so
   // volumes are smaller than consolidated volume and some minutes may have no bar.
-  const ALPACA_BASE = 'https://data.alpaca.markets/v2';
+  const alpacaRoot = () => (ownAlpaca() ? 'https://data.alpaca.markets' : `${server.base}/alpaca`);
+  const alpacaBase = () => `${alpacaRoot()}/v2`;
   const ALPACA_FEED = 'iex';
   const ALPACA_SNAP_CHUNK = 100; // symbols per snapshots request
   const ALPACA_TF = {
@@ -493,9 +509,9 @@ const MarketData = (() => {
     await gate(alpacaLane, high);
     let res;
     try {
-      res = await fetch(url, {
-        headers: { 'APCA-API-KEY-ID': alpacaKeyId, 'APCA-API-SECRET-KEY': alpacaSecret },
-      });
+      res = await fetch(url, ownAlpaca()
+        ? { headers: { 'APCA-API-KEY-ID': alpacaKeyId, 'APCA-API-SECRET-KEY': alpacaSecret } }
+        : {});
     } catch (e) {
       throw new Error('Network error contacting Alpaca');
     }
@@ -533,7 +549,7 @@ const MarketData = (() => {
   // Raw bars for one stock over the window.
   function alpacaStockRows(symbol, timeframe, fromMs, toMs, high) {
     return alpacaPaged(
-      `${ALPACA_BASE}/stocks/${encodeURIComponent(symbol)}/bars`,
+      `${alpacaBase()}/stocks/${encodeURIComponent(symbol)}/bars`,
       { timeframe, start: isoOf(fromMs), end: isoOf(toMs), adjustment: 'all', feed: ALPACA_FEED, limit: '10000', sort: 'asc' },
       (json) => (Array.isArray(json.bars) ? json.bars : []),
       high
@@ -541,7 +557,7 @@ const MarketData = (() => {
   }
 
   // Alpaca's crypto endpoint: CRYPTO:BTCUSD is asked for as BTC/USD. Crypto needs no feed setting.
-  const ALPACA_CRYPTO_BASE = 'https://data.alpaca.markets/v1beta3';
+  const alpacaCryptoBase = () => `${alpacaRoot()}/v1beta3`;
   const ALPACA_QUOTE_CCY = ['USDT', 'USDC', 'USD', 'EUR', 'GBP', 'BTC', 'ETH'];
   function alpacaPair(symbol) {
     const raw = symbol.slice(symbol.indexOf(':') + 1);
@@ -553,7 +569,7 @@ const MarketData = (() => {
   function alpacaCryptoRows(symbol, timeframe, fromMs, toMs, high) {
     const pair = alpacaPair(symbol);
     return alpacaPaged(
-      `${ALPACA_CRYPTO_BASE}/crypto/us/bars`,
+      `${alpacaCryptoBase()}/crypto/us/bars`,
       { symbols: pair, timeframe, start: isoOf(fromMs), end: isoOf(toMs), limit: '10000', sort: 'asc' },
       (json) => (json.bars && Array.isArray(json.bars[pair]) ? json.bars[pair] : []),
       high
@@ -606,7 +622,7 @@ const MarketData = (() => {
     for (let i = 0; i < symbols.length; i += ALPACA_SNAP_CHUNK) {
       const chunk = symbols.slice(i, i + ALPACA_SNAP_CHUNK);
       const params = new URLSearchParams({ symbols: chunk.join(','), feed: ALPACA_FEED });
-      const json = await alpacaJSON(`${ALPACA_BASE}/stocks/snapshots?${params}`, high);
+      const json = await alpacaJSON(`${alpacaBase()}/stocks/snapshots?${params}`, high);
       Object.assign(out, json.snapshots || json);
     }
     return out;
@@ -623,13 +639,14 @@ const MarketData = (() => {
   // ---------- public API ----------
   // Every configured service is used. For each request, the first one to return data wins.
   const quoteCache = new Map();
-  const hasPoly = () => !!polyKey;
-  const hasAlpaca = () => !!(alpacaKeyId && alpacaSecret);
+  const hasPoly = () => ownPoly() || viaServer('polygon');
+  const hasAlpaca = () => ownAlpaca() || viaServer('alpaca');
   const isLive = () => hasPoly() || hasAlpaca();
   // Polygon keeps its existing id, so saved drawings and views still match. Alpaca-only users get 'alpaca'.
   const providerId = () => (hasPoly() ? 'polygon' : hasAlpaca() ? 'alpaca' : 'sample');
   const providerLabel = () => {
     const names = [];
+    if (!ownPoly() && !ownAlpaca() && (hasPoly() || hasAlpaca())) return 'Live data';
     if (hasPoly()) names.push('Polygon.io');
     if (hasAlpaca()) names.push('Alpaca (IEX)');
     return names.length ? names.join(' + ') : 'Sample data';
@@ -730,6 +747,14 @@ const MarketData = (() => {
       alpacaKeyId = String(keyId).trim();
       alpacaSecret = String(secret).trim();
       freeTierLimit = freeTier !== false;
+      quoteCache.clear();
+      groupedMem.clear();
+      latestPromise = null;
+      groupedBlocked = false;
+    },
+    // cfg from the server's /config, or null when it can't be reached (own keys or sample data then).
+    setServer(base, cfg) {
+      server = cfg && (cfg.alpaca || cfg.polygon) ? { base, polygon: !!cfg.polygon, alpaca: !!cfg.alpaca } : null;
       quoteCache.clear();
       groupedMem.clear();
       latestPromise = null;

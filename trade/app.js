@@ -1037,7 +1037,16 @@
     bindSplitter();
     el.wlToggle.addEventListener('click', () => setWatchlistOpen(el.main.classList.contains('wl-collapsed')));
     setWatchlistOpen(loadJSON(PREF.watchlistOpen, true) !== false);
+    Account.init({
+      onServerReady: () => {
+        updateBadge();
+        resetQuotes();
+        loadData(true);
+        refreshWatchlist();
+      },
+    });
     Watchlists.init({
+      onSave: (data) => Account.onWatchlistsSaved(data),
       getState: () => ({ quotes: state.quotes, failed: state.failed, symbol: state.symbol }),
       onSelect: (sym) => setSymbol(sym),
       onItemsChanged: () => refreshWatchlist(),
@@ -1048,8 +1057,8 @@
     });
     updateBadge();
     syncToolbar();
-    loadData(true);
-    refreshWatchlist();
+    // The first chart load waits for the server to say which data it offers (at most a few seconds).
+    Account.start();
     setInterval(pollChart, POLL_MS);
   }
 

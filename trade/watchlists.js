@@ -60,6 +60,28 @@ const Watchlists = (() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch (e) { /* storage disabled */ }
+    if (hooks && hooks.onSave) hooks.onSave(data);
+  }
+
+  // Swaps in lists from elsewhere (a signed-in account). Ignores anything malformed.
+  function replaceData(next) {
+    if (!next || !Array.isArray(next.lists) || !next.lists.length) return false;
+    const lists = next.lists
+      .filter((l) => l && typeof l.id === 'string' && Array.isArray(l.items))
+      .map((l) => ({
+        id: l.id,
+        name: String(l.name || 'Watchlist').slice(0, 40),
+        items: l.items.filter((i) => i && typeof i.sym === 'string').map((i) => ({ sym: i.sym, tag: i.tag || null })),
+      }));
+    if (!lists.length) return false;
+    data = { activeId: lists.some((l) => l.id === next.activeId) ? next.activeId : lists[0].id, lists };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (e) { /* storage disabled */ }
+    renderSelect();
+    render();
+    hooks.onListChange();
+    return true;
   }
 
   function active() {
@@ -432,5 +454,5 @@ const Watchlists = (() => {
     render();
   }
 
-  return { init, render, symbols };
+  return { init, render, symbols, replaceData, getData: () => data };
 })();
