@@ -1447,7 +1447,8 @@
           <form id="importForm" class="row2"><input class="input" id="discogsUser" placeholder="Discogs username" autocapitalize="none" spellcheck="false"><button class="btn" style="flex:0 0 auto">Import</button></form>
           <p id="importMsg" class="muted" style="font-size:13px;margin:8px 0 0"></p></div>
         <div class="card"><h4>Use Crate like an app</h4>
-          <p class="muted" style="margin:0;font-size:14px">On iPhone: open in Safari, tap Share, then <b>Add to Home Screen</b>. On Android: Chrome menu ⋮ → <b>Install app</b>.</p></div>
+          <p class="muted" style="margin:0;font-size:14px">On iPhone: open in Safari, tap Share, then <b>Add to Home Screen</b>. On Android: Chrome menu ⋮ → <b>Install app</b>.</p>
+          <a href="/apps/" class="more-apps">More apps by Alston →</a></div>
         <div class="card"><h4>Account</h4>
           <button class="btn wide" id="signOut">Sign out</button>
           <button class="quiet-link" id="delAcc">Delete account</button></div>

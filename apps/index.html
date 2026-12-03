@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Apps · Alston Shi</title>
+  <meta name="description" content="Small apps by Alston Shi, photographer and developer in Singapore: SG Bus for live bus arrivals, ChartDesk for stock charts, and Crate for vinyl collections.">
+  <meta name="theme-color" content="#0E0D0B">
+  <link rel="canonical" href="https://alstonshi.com/apps/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Apps · Alston Shi">
+  <meta property="og:description" content="Small apps I've built for everyday things: live bus arrivals, stock charts and a vinyl collection tracker.">
+  <meta property="og:url" content="https://alstonshi.com/apps/">
+  <meta property="og:image" content="https://alstonshi.com/apps/media/vinyl.webp">
+  <link rel="icon" href="/personal/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">Alston Shi</a>
+    <nav class="links" aria-label="Portfolios">
+      <a href="/">Photography <span aria-hidden="true">↗</span></a>
+      <a href="/personal/">Software &amp; UX <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">Apps</p>
+      <h1>Small apps for <em>everyday things.</em></h1>
+      <p class="lead">Alston Shi — photographer and developer in Singapore. Small apps I've built for everyday things.
+        They're free, open in any browser, and can be added to your home screen like a regular app.</p>
+    </section>
+
+    <ol class="apps">
+      <li class="app" style="--tint: #c8102e">
+        <div class="shot"><div class="phone"><video src="media/bus.mp4" poster="media/bus.webp" muted loop playsinline preload="none" aria-label="SG Bus: the map with live buses near Orchard, then a stop's arrivals"></video></div></div>
+        <div class="info">
+          <p class="num">01 <span>Getting around</span></p>
+          <h2>SG Bus</h2>
+          <p class="tagline">Live bus arrivals for every stop in Singapore, with the buses themselves moving on a 3D map.</p>
+          <ul>
+            <li>Arrival times with seats and bus type</li>
+            <li>Buses near you, live on a 3D map</li>
+            <li>A ping one stop before yours, even with the app closed</li>
+            <li>MRT and carpark info too</li>
+          </ul>
+          <a class="open" href="/bus/">Open SG Bus <span aria-hidden="true">→</span></a>
+        </div>
+      </li>
+
+      <li class="app" style="--tint: #2962ff">
+        <div class="shot"><div class="phone"><video src="media/trade.mp4" poster="media/trade.webp" muted loop playsinline preload="none" aria-label="ChartDesk: an Apple stock chart switching from daily to weekly and monthly candles"></video></div></div>
+        <div class="info">
+          <p class="num">02 <span>Markets</span></p>
+          <h2>ChartDesk</h2>
+          <p class="tagline">Quick, clean stock charts with your own drawings, watchlists and price alerts.</p>
+          <ul>
+            <li>Candles from one hour to one month</li>
+            <li>Draw trend lines, levels and boxes</li>
+            <li>Watchlists with colour tags and notes</li>
+            <li>Price alerts sent to your phone</li>
+          </ul>
+          <a class="open" href="/trade/">Open ChartDesk <span aria-hidden="true">→</span></a>
+        </div>
+      </li>
+
+      <li class="app" style="--tint: #ff5a1f">
+        <div class="shot"><div class="phone"><video src="media/vinyl.mp4" poster="media/vinyl.webp" muted loop playsinline preload="none" aria-label="Crate: flipping through a vinyl collection in 3D and pulling out a record"></video></div></div>
+        <div class="info">
+          <p class="num">03 <span>Collecting</span></p>
+          <h2>Crate</h2>
+          <p class="tagline">Your vinyl collection in a crate you can flip through, and what it's worth today.</p>
+          <ul>
+            <li>Scan a barcode to add a record</li>
+            <li>Flip through in 3D, in each record's real colours</li>
+            <li>Today's prices and how your crate has grown</li>
+            <li>Friends, wishlists and track previews</li>
+          </ul>
+          <a class="open" href="/vinyl/">Open Crate <span aria-hidden="true">→</span></a>
+        </div>
+      </li>
+
+      <li class="app soon">
+        <div class="info">
+          <p class="num">04 <span>Next</span></p>
+          <h2>More on the way</h2>
+          <p class="tagline">There's always something in the works. New apps show up here first.</p>
+        </div>
+      </li>
+    </ol>
+  </main>
+
+  <footer class="foot">
+    <span>© <span id="yr">2026</span> Alston Shi</span>
+    <nav class="links" aria-label="Portfolios">
+      <a href="/">Photography <span aria-hidden="true">↗</span></a>
+      <a href="/personal/">Software &amp; UX <span aria-hidden="true">↗</span></a>
+    </nav>
+  </footer>
+
+  <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
+    // Each preview plays only while it's on screen (and not at all if the viewer prefers less motion).
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const videos = [...document.querySelectorAll('.phone video')];
+    if (!still && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.preload = 'auto'; e.target.play().catch(() => {}); }
+        else e.target.pause();
+      }), { threshold: 0.35 });
+      videos.forEach((v) => io.observe(v));
+    }
+    // Tapping a preview pauses or plays it.
+    videos.forEach((v) => v.parentElement.addEventListener('click', () => (v.paused ? v.play().catch(() => {}) : v.pause())));
+    // The whole card shows up gently as it scrolls in.
+    if (!still && 'IntersectionObserver' in window) {
+      const cards = document.querySelectorAll('.app');
+      cards.forEach((c) => c.classList.add('pre'));
+      const show = new IntersectionObserver((entries) => entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.remove('pre'); show.unobserve(e.target); }
+      }), { threshold: 0.15 });
+      cards.forEach((c) => show.observe(c));
+    }
+  </script>
+</body>
+</html>
