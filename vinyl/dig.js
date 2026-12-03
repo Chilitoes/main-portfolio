@@ -111,10 +111,11 @@ const Dig = (() => {
       const r = records[i];
       const peek = el.querySelector('.peek');
       peek.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
-      const url = r.hdCover || r.cover || r.thumb; // the label is big now, so use the sharpest art
+      const url = r.hdCover || r.cover || r.thumb;
       if (url) {
         const css = `url("${String(url).replace(/"/g, '%22')}")`;
-        peek.querySelector('.peek-label').style.backgroundImage = css;
+        // The centre shows the record's real label photo (from Discogs) when there is one.
+        peek.querySelector('.peek-label').style.backgroundImage = r.labelImg ? `url("${String(r.labelImg).replace(/"/g, '%22')}")` : css;
         // Spines take their colour from the cover (stretched and darkened in CSS).
         el.querySelector('.spine-flat').style.backgroundImage = css;
       }
@@ -322,7 +323,7 @@ const Dig = (() => {
     const change = pctHtml(pct(r.value, r.value30));
     overlay.innerHTML = `
       <div class="pull-disc ${look.translucent ? 'see-through' : ''}" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">
-        <div class="vinyl" style="background:${look.background}"><div class="label">${art(r.hdCover || r.cover || r.thumb, '')}</div></div>
+        <div class="vinyl" style="background:${look.background}"><div class="label">${art(r.labelImg || r.hdCover || r.cover || r.thumb, '')}</div></div>
         <div class="sheen"></div>
       </div>
       <div class="pull-cover" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">${art(r.hdCover || r.cover || r.thumb, r.title)}<div class="gloss"></div></div>

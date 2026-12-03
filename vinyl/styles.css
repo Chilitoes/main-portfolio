@@ -530,3 +530,15 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .pf-hi, .pf-lo { position: absolute; right: 0; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .pf-hi { top: -4px; } .pf-lo { bottom: -4px; }
 .pf-ranges { display: flex; justify-content: center; gap: 6px; }
+
+/* List: the record peeks out of its sleeve, in its real colour with its real centre label. */
+.lp-sleeve { width: 96px !important; }
+.lp-sleeve img, .lp-sleeve .noart { position: relative; z-index: 1; width: 72px !important; }
+.lp { position: absolute; z-index: 0; left: 26px; top: 3px; width: 66px; height: 66px; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.lp-label { position: absolute; inset: 31%; border-radius: 50%; background: var(--accent) center / cover; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.rec { grid-template-columns: 96px 1fr auto; }
+.pull-disc .label img { object-fit: cover; }
+.lp-sleeve { width: 126px !important; }
+.lp { left: 56px; width: 68px; height: 68px; top: 2px; }
+.rec { grid-template-columns: 126px 1fr auto; }
+@media (max-width: 760px) { .lp-sleeve { width: 112px !important; } .lp { left: 44px; width: 62px; height: 62px; top: 5px; } .rec { grid-template-columns: 112px 1fr auto; } }

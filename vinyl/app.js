@@ -243,7 +243,7 @@
     const change = pct(r.value, r.value30);
     return `
       <li class="rec" data-id="${r.id}">
-        <div class="sleeve">${art(r.thumb || r.cover, r.title)}</div>
+        <div class="sleeve lp-sleeve"><span class="lp" style="background:${Dig.vinylLook(r.colored ? r.color || r.format : '', r.cover).background}"><span class="lp-label" style="background-image:url('${esc(r.labelImg || r.thumb || r.cover || '')}')"></span></span>${art(r.thumb || r.cover, r.title)}</div>
         <div style="min-width:0;padding-right:64px">
           <p class="rec-title">${esc(r.title)}</p>
           <p class="rec-artist">${esc(r.artist)}</p>
@@ -1028,7 +1028,10 @@
       runSearch({ barcode: code });
     };
     // Built-in detector where the browser has one (Chrome on Android); ZXing everywhere else (iPhone).
-    if ('BarcodeDetector' in window) {
+    // Only when the browser really supports barcodes: some have BarcodeDetector but no formats.
+    const native = 'BarcodeDetector' in window &&
+      (await window.BarcodeDetector.getSupportedFormats().catch(() => [])).some((f) => ['ean_13', 'upc_a'].includes(f));
+    if (native) {
       try {
         const detector = new window.BarcodeDetector({ formats: ['ean_13', 'upc_a', 'upc_e', 'ean_8'] });
         scanLoop = setInterval(async () => {
@@ -1046,10 +1049,25 @@
       hints.set(window.ZXing.DecodeHintType.POSSIBLE_FORMATS, [
         window.ZXing.BarcodeFormat.EAN_13, window.ZXing.BarcodeFormat.UPC_A, window.ZXing.BarcodeFormat.UPC_E, window.ZXing.BarcodeFormat.EAN_8,
       ]);
-      zxingReader = new window.ZXing.BrowserMultiFormatReader(hints);
-      zxingReader.decodeFromVideoElementContinuously(video, (result) => {
-        if (result) found(result.getText());
-      });
+      // Our own frame loop: ZXing's video helper waits for a 'video ready' event that has usually already
+      // fired by now, so it never starts. Grab a frame ~5 times a second and decode it.
+      const reader = new window.ZXing.MultiFormatReader();
+      hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
+      reader.setHints(hints);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      scanLoop = setInterval(() => {
+        if (!video.videoWidth) return;
+        const scale = Math.min(1, 1280 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        try {
+          const source = new window.ZXing.HTMLCanvasElementLuminanceSource(canvas);
+          const result = reader.decode(new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(source)));
+          if (result) found(result.getText());
+        } catch (err) { /* no barcode in this frame */ }
+      }, 200);
     } catch (e) {
       stopScan();
       toast(e.message);
