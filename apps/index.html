@@ -11,16 +11,35 @@
   <meta property="og:title" content="Apps · Alston Shi">
   <meta property="og:description" content="Small apps I've built for everyday things: live bus arrivals, stock charts and a vinyl collection tracker.">
   <meta property="og:url" content="https://alstonshi.com/apps/">
-  <meta property="og:image" content="https://alstonshi.com/apps/media/vinyl.webp">
+  <meta property="og:image" content="https://alstonshi.com/apps/media/vinyl-duo.webp">
   <link rel="icon" href="/personal/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script>
+    // The intro plays once per visit, and never for people who prefer less motion.
+    try {
+      if (sessionStorage.getItem('apps-intro-seen') || matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro-seen');
+    } catch (e) {}
+  </script>
 </head>
 <body>
+  <div id="intro" class="intro" aria-hidden="true">
+    <div class="i-grain"></div>
+    <div class="i-leak"></div>
+    <div class="i-frame"><span></span><span></span><span></span><span></span></div>
+    <div class="i-icons">
+      <img src="/bus/icons/icon-192.png" alt="">
+      <img src="/trade/icon-192.png" alt="">
+      <img src="/vinyl/icon-192.png" alt="">
+    </div>
+    <div class="i-flash"></div>
+    <p class="i-title"><span class="i-name">Alston Shi</span><span class="i-sub">Apps</span></p>
+  </div>
+
   <header class="top">
-    <a class="brand" href="/">Alston Shi</a>
+    <a class="brand" href="/">Alston <em>Shi</em></a>
     <nav class="links" aria-label="Portfolios">
       <a href="/">Photography <span aria-hidden="true">↗</span></a>
       <a href="/personal/">Software &amp; UX <span aria-hidden="true">↗</span></a>
@@ -29,98 +48,123 @@
 
   <main>
     <section class="hero">
-      <p class="eyebrow">Apps</p>
-      <h1>Small apps for <em>everyday things.</em></h1>
-      <p class="lead">Alston Shi — photographer and developer in Singapore. Small apps I've built for everyday things.
-        They're free, open in any browser, and can be added to your home screen like a regular app.</p>
+      <div class="hero-text">
+        <p class="eyebrow rise" style="--d: 0">Apps</p>
+        <h1><span class="line"><span class="rise" style="--d: 1">Small apps for</span></span>
+          <span class="line"><em class="rise" style="--d: 2">everyday things.</em></span></h1>
+        <p class="lead rise" style="--d: 3">Alston Shi — photographer and developer in Singapore. Small apps I've built for everyday things.
+          They're free, open in any browser, and can be added to your home screen like a regular app.</p>
+        <p class="scroll-cue rise" style="--d: 4"><span></span>Scroll to explore</p>
+      </div>
+      <figure class="portrait">
+        <div class="portrait-img"><img src="/images/alston%20shi/IMG_7403-960.webp" width="960" height="1440" alt="Alston Shi"></div>
+        <figcaption>Alston Shi · Singapore</figcaption>
+      </figure>
     </section>
 
     <ol class="apps">
       <li class="app" style="--tint: #c8102e">
-        <div class="app-head">
-          <img class="icon" src="/bus/icons/icon-192.png" width="192" height="192" alt="" loading="lazy">
-          <div class="title">
-            <p class="num">01 <span>Getting around</span></p>
-            <h2>SG Bus</h2>
+        <div class="pin">
+          <div class="app-head">
+            <img class="icon" src="/bus/icons/icon-192.png" width="192" height="192" alt="" loading="lazy">
+            <div class="title">
+              <p class="num">01 <span>Getting around</span></p>
+              <h2>SG Bus</h2>
+            </div>
+            <div class="actions">
+              <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
+              <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
+              <a class="open" href="/bus/">Open <span aria-hidden="true">→</span></a>
+            </div>
           </div>
-          <div class="actions">
-            <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
-            <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
-            <a class="open" href="/bus/">Open <span aria-hidden="true">→</span></a>
-          </div>
-        </div>
-        <p class="tagline">Live bus arrivals for every stop in Singapore, with the buses themselves moving on a 3D map.</p>
-        <div class="gallery" tabindex="0" aria-label="SG Bus screenshots">
-          <figure class="tile tall"><figcaption>Every bus, live</figcaption>
-            <div class="phone"><video src="media/bus.mp4" poster="media/bus.webp" muted loop playsinline preload="none" aria-label="SG Bus: the live map near Orchard, then a stop's arrivals"></video></div></figure>
-          <figure class="tile" style="--ar: 0.655"><figcaption>Watch your bus drive up in 3D</figcaption>
-            <div class="frame"><img src="media/bus-live.webp" width="655" height="1000" alt="Buses with their arrival times on a 3D map" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile" style="--ar: 0.691"><figcaption>Know if you'll make it before you run</figcaption>
-            <div class="frame"><img src="media/bus-make-it.webp" width="691" height="1000" alt=""Can I make it?": leave in 1:44 to catch bus 12" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile" style="--ar: 1.572"><figcaption>Bus, MRT and parking on one map</figcaption>
-            <div class="frame"><img src="media/bus-modes.webp" width="786" height="500" alt="The map switched to MRT stations" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile win" style="--ar: 1.600"><figcaption>A big map on a big screen</figcaption>
-            <div class="frame"><img src="media/bus-desk.webp" width="1600" height="1000" alt="SG Bus on a computer: nearby stops beside a full-screen 3D map" loading="lazy" decoding="async"></div></figure>
+          <p class="tagline">Live arrivals for every stop in Singapore, sharpened by AI, with the buses themselves moving on a 3D map.</p>
+          <div class="gallery" aria-label="SG Bus screenshots"><div class="track">
+            <figure class="tile tall"><figcaption>Tap a bus and ride along in 3D</figcaption>
+              <div class="phone" style="background-image: url(media/bus.webp)"><video src="media/bus.mp4" poster="media/bus.webp" muted loop playsinline preload="none" aria-label="SG Bus: the live map, then a stop's arrivals, then the map flying to bus 143 and following it"></video></div></figure>
+            <figure class="tile" style="--ar: 0.810"><figcaption>AI predicts when it'll really arrive</figcaption>
+              <div class="frame"><img src="media/bus-ai.webp" width="786" height="970" alt="Arrivals at Opp Orchard Stn/ION, with an AI estimate under the official time" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 0.810"><figcaption>Live cameras at the JB checkpoints</figcaption>
+              <div class="frame"><img src="media/bus-cp.webp" width="786" height="970" alt="Woodlands Checkpoint traffic camera, with buses to the checkpoint" decoding="async"></div></figure>
+            <figure class="tile duo" style="--ar: 1.429"><figcaption>Made for iPhone Duo</figcaption>
+              <div class="frame"><img src="media/bus-duo.webp" width="1400" height="980" alt="SG Bus on iPhone Duo: arrivals beside a 3D map" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 0.691"><figcaption>Know if you'll make it before you run</figcaption>
+              <div class="frame"><img src="media/bus-make-it.webp" width="691" height="1000" alt="Can I make it? Leave in 1:44 to catch bus 12" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 0.836"><figcaption>See how punctual every bus really is</figcaption>
+              <div class="frame"><img src="media/bus-punct.webp" width="786" height="940" alt="Average delay and on-time rate by route at a stop" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 1.572"><figcaption>Bus, MRT and parking on one map</figcaption>
+              <div class="frame"><img src="media/bus-modes.webp" width="786" height="500" alt="The map switched to MRT stations" decoding="async"></div></figure>
+          </div></div>
+          <div class="progress" aria-hidden="true"><span></span></div>
         </div>
       </li>
 
       <li class="app" style="--tint: #2962ff">
-        <div class="app-head">
-          <img class="icon" src="/trade/icon-192.png" width="192" height="192" alt="" loading="lazy">
-          <div class="title">
-            <p class="num">02 <span>Markets</span></p>
-            <h2>ChartDesk</h2>
+        <div class="pin">
+          <div class="app-head">
+            <img class="icon" src="/trade/icon-192.png" width="192" height="192" alt="" loading="lazy">
+            <div class="title">
+              <p class="num">02 <span>Markets</span></p>
+              <h2>ChartDesk</h2>
+            </div>
+            <div class="actions">
+              <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
+              <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
+              <a class="open" href="/trade/">Open <span aria-hidden="true">→</span></a>
+            </div>
           </div>
-          <div class="actions">
-            <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
-            <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
-            <a class="open" href="/trade/">Open <span aria-hidden="true">→</span></a>
-          </div>
-        </div>
-        <p class="tagline">Quick, clean stock charts with your own drawings, watchlists and price alerts.</p>
-        <div class="gallery" tabindex="0" aria-label="ChartDesk screenshots">
-          <figure class="tile tall"><figcaption>Charts that keep up with you</figcaption>
-            <div class="phone"><video src="media/trade.mp4" poster="media/trade.webp" muted loop playsinline preload="none" aria-label="ChartDesk: an Apple stock chart switching from daily to weekly and monthly candles"></video></div></figure>
-          <figure class="tile" style="--ar: 1.379"><figcaption>Draw your own trend lines and levels</figcaption>
-            <div class="frame"><img src="media/trade-draw.webp" width="786" height="570" alt="A trend line and a support level drawn on a daily chart" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile win" style="--ar: 1.600"><figcaption>Room to think on a big screen</figcaption>
-            <div class="frame"><img src="media/trade-desk.webp" width="1600" height="1000" alt="ChartDesk on a computer: chart, drawing tools and watchlist" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile" style="--ar: 0.694"><figcaption>Indicators in one tap</figcaption>
-            <div class="frame"><img src="media/trade-ind.webp" width="486" height="700" alt="The indicators menu: volume, moving averages, RSI and stochastic" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile" style="--ar: 0.674"><figcaption>Watchlists with colour tags</figcaption>
-            <div class="frame"><img src="media/trade-watch.webp" width="580" height="860" alt="A watchlist of tickers with prices and daily changes" loading="lazy" decoding="async"></div></figure>
+          <p class="tagline">The charting tools you'd usually pay for, free: as many indicators, alerts, watchlists and flags as you like.</p>
+          <div class="gallery" aria-label="ChartDesk screenshots"><div class="track">
+            <figure class="tile tall"><figcaption>Stack indicators, draw your lines</figcaption>
+              <div class="phone" style="background-image: url(media/trade.webp)"><video src="media/trade.mp4" poster="media/trade.webp" muted loop playsinline preload="none" aria-label="ChartDesk: adding RSI and stochastic to an Apple chart, then drawing a trend line"></video></div></figure>
+            <figure class="tile duo" style="--ar: 1.429"><figcaption>Every indicator at once, on iPhone Duo</figcaption>
+              <div class="frame"><img src="media/trade-duo.webp" width="1400" height="980" alt="ChartDesk on iPhone Duo with moving averages, RSI, stochastic and the watchlist" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 1.026"><figcaption>Price alerts straight to your phone</figcaption>
+              <div class="frame"><img src="media/trade-alert.webp" width="786" height="766" alt="Price alerts for Apple above 360 and below 330" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 0.674"><figcaption>Unlimited watchlists with colour flags</figcaption>
+              <div class="frame"><img src="media/trade-watch.webp" width="580" height="860" alt="A watchlist with tickers flagged in different colours" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 0.959"><figcaption>Bring your TradingView watchlists</figcaption>
+              <div class="frame"><img src="media/trade-import.webp" width="786" height="820" alt="Importing a watchlist by pasting TradingView symbols" decoding="async"></div></figure>
+            <figure class="tile win" style="--ar: 1.6"><figcaption>Room to think on a big screen</figcaption>
+              <div class="frame"><img src="media/trade-desk.webp" width="1600" height="1000" alt="ChartDesk on a computer" decoding="async"></div></figure>
+          </div></div>
+          <div class="progress" aria-hidden="true"><span></span></div>
         </div>
       </li>
 
       <li class="app" style="--tint: #ff5a1f">
-        <div class="app-head">
-          <img class="icon" src="/vinyl/icon-192.png" width="192" height="192" alt="" loading="lazy">
-          <div class="title">
-            <p class="num">03 <span>Collecting</span></p>
-            <h2>Crate</h2>
+        <div class="pin">
+          <div class="app-head">
+            <img class="icon" src="/vinyl/icon-192.png" width="192" height="192" alt="" loading="lazy">
+            <div class="title">
+              <p class="num">03 <span>Collecting</span></p>
+              <h2>Crate</h2>
+            </div>
+            <div class="actions">
+              <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
+              <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
+              <a class="open" href="/vinyl/">Open <span aria-hidden="true">→</span></a>
+            </div>
           </div>
-          <div class="actions">
-            <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
-            <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
-            <a class="open" href="/vinyl/">Open <span aria-hidden="true">→</span></a>
-          </div>
-        </div>
-        <p class="tagline">Your vinyl collection in a crate you can flip through, and what it's worth today.</p>
-        <div class="gallery" tabindex="0" aria-label="Crate screenshots">
-          <figure class="tile tall"><figcaption>Flip through your crate</figcaption>
-            <div class="phone"><video src="media/vinyl.mp4" poster="media/vinyl.webp" muted loop playsinline preload="none" aria-label="Crate: flipping through a vinyl collection in 3D and pulling out a record"></video></div></figure>
-          <figure class="tile" style="--ar: 1.000"><figcaption>Every record in its real vinyl colour</figcaption>
-            <div class="frame"><img src="media/vinyl-colour.webp" width="600" height="600" alt="Belle on split blue and pink vinyl" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile" style="--ar: 0.629"><figcaption>Pull one out and hear it</figcaption>
-            <div class="frame"><img src="media/vinyl-pull.webp" width="629" height="1000" alt="Plastic Love pulled out of its sleeve, with its tracklist and price" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile" style="--ar: 0.666"><figcaption>See what your collection is worth</figcaption>
-            <div class="frame"><img src="media/vinyl-list.webp" width="666" height="1000" alt="A list of records with today's prices" loading="lazy" decoding="async"></div></figure>
-          <figure class="tile win" style="--ar: 1.211"><figcaption>Made for big screens too</figcaption>
-            <div class="frame"><img src="media/vinyl-desk.webp" width="1400" height="1156" alt="Crate on a computer" loading="lazy" decoding="async"></div></figure>
+          <p class="tagline">Your vinyl collection in a crate you can flip through, in each record's real colours, and what it's worth today.</p>
+          <div class="gallery" aria-label="Crate screenshots"><div class="track">
+            <figure class="tile tall"><figcaption>Flip through your crate in 3D</figcaption>
+              <div class="phone" style="background-image: url(media/vinyl.webp)"><video src="media/vinyl.mp4" poster="media/vinyl.webp" muted loop playsinline preload="none" aria-label="Crate: flipping through records in 3D and pulling one out"></video></div></figure>
+            <figure class="tile" style="--ar: 1"><figcaption>Every record in its real vinyl colour</figcaption>
+              <div class="frame"><img src="media/vinyl-colour.webp" width="600" height="600" alt="Belle on split blue and pink vinyl" decoding="async"></div></figure>
+            <figure class="tile duo" style="--ar: 1.429"><figcaption>Made for iPhone Duo</figcaption>
+              <div class="frame"><img src="media/vinyl-duo.webp" width="1400" height="980" alt="Crate on iPhone Duo: a wide 3D row of records" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 0.629"><figcaption>Pull one out and hear it</figcaption>
+              <div class="frame"><img src="media/vinyl-pull.webp" width="629" height="1000" alt="Plastic Love pulled out of its sleeve, with its tracklist" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 0.640"><figcaption>Prices, pressings and every track</figcaption>
+              <div class="frame"><img src="media/vinyl-detail.webp" width="640" height="1000" alt="A record's page: lowest listing, pressing details and tracklist" decoding="async"></div></figure>
+            <figure class="tile" style="--ar: 0.666"><figcaption>See what your collection is worth</figcaption>
+              <div class="frame"><img src="media/vinyl-list.webp" width="666" height="1000" alt="A list of records with today's prices" decoding="async"></div></figure>
+          </div></div>
+          <div class="progress" aria-hidden="true"><span></span></div>
         </div>
       </li>
 
-      <li class="app soon">
+      <li class="soon">
         <p class="num">04 <span>Next</span></p>
         <h2>More on the way</h2>
         <p class="tagline">There's always something in the works. New apps show up here first.</p>
@@ -136,34 +180,6 @@
     </nav>
   </footer>
 
-  <script>
-    document.getElementById('yr').textContent = new Date().getFullYear();
-    // Each preview plays only while it's on screen (and not at all if the viewer prefers less motion).
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const videos = [...document.querySelectorAll('.phone video')];
-    if (!still && 'IntersectionObserver' in window) {
-      const io = new IntersectionObserver((entries) => entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.preload = 'auto'; e.target.play().catch(() => {}); }
-        else e.target.pause();
-      }), { threshold: 0.35 });
-      videos.forEach((v) => io.observe(v));
-    }
-    // Tapping a preview pauses or plays it.
-    videos.forEach((v) => v.parentElement.addEventListener('click', () => (v.paused ? v.play().catch(() => {}) : v.pause())));
-    // Arrow buttons scroll that app's gallery by most of a screen.
-    document.querySelectorAll('.app').forEach((app) => app.querySelectorAll('.arrow').forEach((b) => b.addEventListener('click', () => {
-      const g = app.querySelector('.gallery');
-      g.scrollBy({ left: Number(b.dataset.dir) * g.clientWidth * 0.8, behavior: still ? 'auto' : 'smooth' });
-    })));
-    // The whole card shows up gently as it scrolls in.
-    if (!still && 'IntersectionObserver' in window) {
-      const cards = document.querySelectorAll('.app');
-      cards.forEach((c) => c.classList.add('pre'));
-      const show = new IntersectionObserver((entries) => entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.remove('pre'); show.unobserve(e.target); }
-      }), { threshold: 0.15 });
-      cards.forEach((c) => show.observe(c));
-    }
-  </script>
+  <script src="app.js?v=1"></script>
 </body>
 </html>

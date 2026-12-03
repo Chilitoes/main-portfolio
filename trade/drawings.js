@@ -447,9 +447,20 @@ class DrawingLayer {
 
     if (!this.getSeries()) return;
 
-    for (const d of this.items) this.drawItem(ctx, d, w, false);
-    if (this.draft) this.drawItem(ctx, { ...this.draft, color: DRAW_COLOR, style: 'dashed' }, w, true);
+    // Keep drawings inside the plot: not over the price scale on the right or the dates underneath.
+    let plotW = w, plotH = h;
+    try {
+      plotW = Math.max(0, w - this.chart.priceScale('right').width());
+      plotH = Math.max(0, h - this.chart.timeScale().height());
+    } catch (e) { /* chart not laid out yet: use the whole canvas */ }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, plotW, plotH);
+    ctx.clip();
+    for (const d of this.items) this.drawItem(ctx, d, plotW, false);
+    if (this.draft) this.drawItem(ctx, { ...this.draft, color: DRAW_COLOR, style: 'dashed' }, plotW, true);
     if (this.selected && this.items.includes(this.selected)) this.drawHandles(ctx, this.selected);
+    ctx.restore();
   }
 
   drawItem(ctx, d, w, isDraft) {

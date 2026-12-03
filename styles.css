@@ -2112,3 +2112,12 @@ picture { display: contents; }
   .cam3d-section { height: auto; }
   .cam3d-sticky { position: static; height: 100vh; }
 }
+
+/* Links never wrap onto two lines (it made the bar tall on wide phones like the iPhone Duo);
+   the gap tightens between tablet and desktop widths instead. */
+.nav-link { white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1240px) {
+  .nav { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+  .nav-links { gap: clamp(12px, 1.6vw, 22px); }
+  .nav-link { letter-spacing: 0.04em; }
+}
