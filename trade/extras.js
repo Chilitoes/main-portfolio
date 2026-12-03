@@ -1,9 +1,10 @@
 /*
- * What's new: the bell in the top bar. A dot shows until you've seen the newest update.
+ * What's new: the bell in the top bar. It opens by itself on a first visit and after each new update;
+ * the dot shows until the newest update has been seen.
  * Add an entry to the top of RELEASES when shipping something worth telling people about.
  *
- * Add to Home Screen guide: iPhone and Android steps, shown once on a phone's first visit
- * (never inside the installed app) and reopenable from the What's new panel.
+ * Add to Home Screen guide: iPhone and Android steps, opened from What's new (phones only, never
+ * inside the installed app) and from the price-alerts window.
  */
 const Updates = (() => {
   const RELEASES = [
@@ -13,7 +14,7 @@ const Updates = (() => {
       title: 'Drag, rename and install',
       items: [
         'Drag ⋮⋮ to reorder tickers in your watchlist; drag the divider to make the watchlist wider.',
-        'Change your name and username in your account, including Google accounts.',
+        'Change your display name in your account, including Google accounts.',
         'New guide for adding ChartDesk to your Home Screen.',
         'Uses the whole screen on wide phones and foldables.',
       ],
@@ -73,7 +74,7 @@ const Updates = (() => {
 
   function open() {
     render();
-    els.installRow.classList.toggle('hidden', InstallGuide.isInstalled());
+    els.installRow.classList.toggle('hidden', !InstallGuide.canInstall());
     els.modal.classList.remove('hidden');
     markSeen();
   }
@@ -90,7 +91,14 @@ const Updates = (() => {
       list: $('#updatesList'),
       installRow: $('#updatesInstall'),
     });
-    els.dot.classList.toggle('hidden', seen() === RELEASES[0].id);
+    const unseen = seen() !== RELEASES[0].id;
+    els.dot.classList.toggle('hidden', !unseen);
+    // Opens by itself for anything new, unless the visit came from a shared-watchlist link.
+    if (unseen && !new URLSearchParams(location.search).has('list')) {
+      setTimeout(() => {
+        if (!document.querySelector('.modal:not(.hidden)')) open();
+      }, 1500);
+    }
     els.btn.addEventListener('click', open);
     $('#updatesInstallBtn').addEventListener('click', () => {
       close();
@@ -202,17 +210,10 @@ const InstallGuide = (() => {
       if (e.key === 'Escape' && !els.modal.classList.contains('hidden')) close();
     });
 
-    // First visit on a phone: offer the guide once, after the chart has had a moment to load.
-    let seenBefore = false;
-    try {
-      seenBefore = localStorage.getItem(SEEN_KEY) === '1';
-    } catch (e) { /* storage disabled */ }
-    if (!seenBefore && !isInstalled() && (isIos() || isAndroid()) && !new URLSearchParams(location.search).has('list')) {
-      setTimeout(() => {
-        if (!document.querySelector('.modal:not(.hidden)')) open();
-      }, 4000);
-    }
   }
 
-  return { init, open, isInstalled };
+  // Phones only (computers don't need it), and not once it's already installed.
+  const canInstall = () => (isIos() || isAndroid()) && !isInstalled();
+
+  return { init, open, isInstalled, canInstall };
 })();
