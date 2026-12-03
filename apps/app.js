@@ -14,9 +14,9 @@
       if (done) return; done = true;
       try { sessionStorage.setItem('apps-intro-seen', '1'); } catch (e) {}
       intro.classList.add('gone'); root.classList.remove('intro-on'); ready();
-      setTimeout(() => intro.remove(), 1100);
+      setTimeout(() => intro.remove(), 1000);
     };
-    setTimeout(finish, 2700);
+    setTimeout(finish, 2450);
     // Any tap, key or scroll skips it.
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => addEventListener(t, finish, { once: true, passive: true }));
   }
