@@ -257,8 +257,8 @@ const Dig = (() => {
     // Room after the last snap point so the last record can reach the front, whatever the crate's size.
     const tail = root.querySelector('.dig-tail');
     const stage = root.querySelector('.dig-stage');
-    // The crate fills exactly the rest of the screen (above the phone's bottom bar), so the page itself
-    // doesn't need to scroll and swiping the crate never drags the page.
+    // The crate fills exactly the rest of the screen (above the phone's bottom bar) when there's room.
+    // It only takes sideways swipes, so swiping up or down over it still scrolls the page.
     const fit = () => {
       const nav = document.querySelector('.nav').getBoundingClientRect();
       const bottomGap = nav.top > window.innerHeight / 2 ? window.innerHeight - nav.top + 10 : 16;
@@ -266,7 +266,10 @@ const Dig = (() => {
       // Fill the rest of the screen when there's room; on pages with more above the crate (a friend's
       // profile on a phone), make it a screen-high crate instead, so it's never cut off by the nav.
       const rest = Math.round(window.innerHeight - top - bottomGap);
-      const h = rest >= 380 ? rest : Math.max(300, Math.round(window.innerHeight - bottomGap - 24));
+      // (Under the slim bar that slides in at the top once the header has scrolled away.)
+      const bar = document.querySelector('.crate-bar');
+      const barH = bar && getComputedStyle(bar).display !== 'none' ? bar.offsetHeight : 0;
+      const h = rest >= 380 ? rest : Math.max(300, Math.round(window.innerHeight - bottomGap - barH - 16));
       scroller.style.height = h + 'px';
       stage.style.height = h + 'px';
       stage.style.marginBottom = sideways ? '0' : -h + 'px';

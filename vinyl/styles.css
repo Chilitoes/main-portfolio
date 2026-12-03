@@ -593,3 +593,22 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
   input, select, textarea, .input, .chip select, .dig-filters select { font-size: 16px !important; }
 }
 html, body { touch-action: pan-x pan-y; overflow-x: clip; }
+
+/* Swipe left/right to flip through the crate; up/down over it scrolls the page as usual. */
+.dig-scroller.sideways { touch-action: pan-x pan-y; overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
+
+/* Phones: slim bar with the total and Crate | List | Stats once the header has scrolled off the top. */
+.crate-bar { display: none; }
+@media (max-width: 760px) {
+  .crate-bar { display: flex; position: fixed; z-index: 25; top: 0; left: 0; right: 0; align-items: center; gap: 10px;
+    padding: calc(6px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--bg) 97%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line); transform: translateY(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+  .crate-bar.show { transform: none; visibility: visible; transition: transform .22s ease; }
+  .crate-bar .t { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .crate-bar .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .crate-bar .crate-tabs { margin: 0 0 0 auto; flex-shrink: 0; }
+  .crate-bar .crate-tabs button { padding: 6px 11px; }
+}
+/* Room under the crate for the bottom nav, so scrolling down shows the whole crate above it. */
+@media (max-width: 760px) { .view.fit:has(.crate-layout[data-view="crate"]) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); } }

@@ -325,6 +325,8 @@
           : 'Add what you paid to see your returns'}</span></div>` : ''}
 
       </header>
+      ${tab === 'dig' && records.length ? `<div class="crate-bar"><span class="t">${esc(title)}</span><span class="v">S$${money(total, false)}</span>
+        <div class="seg crate-tabs"><button data-v="crate" class="on">Crate</button><button data-v="list">List</button><button data-v="stats">Stats</button></div></div>` : ''}
       <div id="tabBody"></div>`;
 
     view.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => {
@@ -364,13 +366,18 @@
       // Phones: Crate and Stats are separate views, so scrolling the crate never scrolls the page.
       // Wide screens show both side by side (the tabs are hidden there).
       view.querySelectorAll('.crate-tabs button').forEach((b) => (b.onclick = () => {
-        view.querySelectorAll('.crate-tabs button').forEach((x) => x.classList.toggle('on', x === b));
+        view.querySelectorAll('.crate-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.v === b.dataset.v));
         $('.crate-layout').dataset.view = b.dataset.v;
         window.scrollTo(0, 0);
         if (b.dataset.v === 'crate') window.dispatchEvent(new Event('resize'));
         else if (b.dataset.v === 'list') { drawList(); drawPortfolio(); }
         else revealOnScroll($('#statsBox'));
       }));
+      // Phones: once the header's Crate | List | Stats switch scrolls off the top, a slim bar with it slides in.
+      const bar = view.querySelector('.crate-bar'), headTabs = view.querySelector('.page-head .crate-tabs');
+      if (bar && headTabs && 'IntersectionObserver' in window) {
+        new IntersectionObserver(([e]) => bar.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 0)).observe(headTabs);
+      }
       // Portfolio card at the top of List: total, 30-day change, value-over-time chart with ranges.
       let pfHistory = null, pfRange = 30;
       const drawPortfolio = async () => {
