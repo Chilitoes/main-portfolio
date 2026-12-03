@@ -96,7 +96,7 @@ const Dig = (() => {
         <div class="dig-scroller" tabindex="0" aria-label="Crate: scroll to flip through records, press Enter to pull one out">
           <span class="dig-hint">Scroll to flip · tap to pull out</span><span class="dig-count"></span>
           <div class="dig-stage">
-            ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(r.cover || r.thumb, r.title)}</div><div class="shade"></div></div>`).join('')}
+            ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(r.hdCover || r.cover || r.thumb, r.title)}</div><div class="shade"></div></div>`).join('')}
             <div class="dig-crate"><span class="hole"></span></div>
           </div>
           ${records.map(() => '<div class="dig-snap"></div>').join('')}
@@ -110,7 +110,7 @@ const Dig = (() => {
       const r = records[i];
       const peek = el.querySelector('.peek');
       peek.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
-      const url = r.thumb || r.cover;
+      const url = r.hdCover || r.cover || r.thumb; // the label is big now, so use the sharpest art
       if (url) peek.querySelector('.peek-label').style.backgroundImage = `url("${String(url).replace(/"/g, '%22')}")`;
       return peek;
     });
@@ -175,12 +175,24 @@ const Dig = (() => {
     // Room after the last snap point so the last record can reach the front, whatever the crate's height.
     const tail = root.querySelector('.dig-tail');
     const stage = root.querySelector('.dig-stage');
+    // The crate fills exactly the rest of the screen (above the phone's bottom bar), so the page itself
+    // doesn't need to scroll and swiping the crate never drags the page.
+    const fit = () => {
+      const nav = document.querySelector('.nav').getBoundingClientRect();
+      const bottomGap = nav.top > window.innerHeight / 2 ? window.innerHeight - nav.top + 10 : 16;
+      const top = scroller.getBoundingClientRect().top + window.scrollY;
+      const h = Math.max(320, Math.round(window.innerHeight - top - bottomGap));
+      scroller.style.height = h + 'px';
+      stage.style.height = h + 'px';
+      stage.style.marginBottom = -h + 'px';
+    };
     const sizeTail = () => {
+      fit();
       tail.style.height = Math.max(0, scroller.clientHeight - STEP) + 'px';
       // Sleeve size from the crate's size: sleeves stand 15% up from the bottom, and the record can rise
       // 44% of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the crate's top edge.
       const h = stage.clientHeight, w = stage.clientWidth;
-      const size = Math.max(150, Math.min(w * 0.62, (h * 0.85 - 44) / 1.5, 420));
+      const size = Math.max(150, Math.min(w * 0.62, (h * 0.85 - 44) / 1.5, 520));
       stage.style.setProperty('--sw', Math.round(size) + 'px');
     };
     sizeTail();
@@ -231,10 +243,10 @@ const Dig = (() => {
     const change = pctHtml(pct(r.value, r.value30));
     overlay.innerHTML = `
       <div class="pull-disc ${look.translucent ? 'see-through' : ''}" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">
-        <div class="vinyl" style="background:${look.background}"><div class="label">${art(r.thumb || r.cover, '')}</div></div>
+        <div class="vinyl" style="background:${look.background}"><div class="label">${art(r.hdCover || r.cover || r.thumb, '')}</div></div>
         <div class="sheen"></div>
       </div>
-      <div class="pull-cover" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">${art(r.cover || r.thumb, r.title)}<div class="gloss"></div></div>
+      <div class="pull-cover" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">${art(r.hdCover || r.cover || r.thumb, r.title)}<div class="gloss"></div></div>
       <div class="pull-panel">
         <div class="t">${esc(r.title)}</div>
         <div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div>

@@ -140,6 +140,7 @@
     const fn = routes[name] || renderCrate;
     document.querySelectorAll('.nav-item').forEach((a) => a.classList.toggle('active', a.dataset.tab === (name === 'u' ? '' : name)));
     closeSheet();
+    view.className = 'view';
     view.innerHTML = '<div class="spinner"></div>';
     window.scrollTo(0, 0);
     Promise.resolve(fn(arg ? decodeURIComponent(arg) : undefined)).catch((e) => {
@@ -253,14 +254,28 @@
         return;
       }
       body.innerHTML = `
-        <div class="chip-row dig-filters">
-          <button class="chip ${state.prefs.colored ? 'on' : ''}" id="fColored"><span class="dot colored"></span>Coloured <span class="n">${colored}</span></button>
-          ${genres.length > 1 ? `<select class="chip" id="fGenre"><option value="">All genres</option>${genres.map((g) => `<option ${g === state.prefs.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}
-          <select class="chip" id="fSort">${[['value', 'Value'], ['added', 'Recently added'], ['change', '30-day change'], ['artist', 'Artist A–Z'], ['year', 'Newest']]
-            .map(([v, l]) => `<option value="${v}" ${state.prefs.sort === v ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select>
-        </div>
-        <div id="digBox"></div>
-        <section class="crate-stats"><div class="section-title reveal">Your crate in numbers</div><div id="statsBox"></div></section>`;
+        <div class="seg crate-tabs" role="tablist"><button data-v="crate" class="on">Crate</button><button data-v="stats">Stats</button></div>
+        <div class="crate-layout" data-view="crate">
+          <div class="crate-total"><div class="eyebrow">${esc(title)}</div><div class="big-value"><span class="cur">S$</span>${money(total, false)}</div>
+            <p class="sub">${records.length} record${records.length === 1 ? '' : 's'}${unpriced ? ` · ${unpriced} with no listings` : ''}</p></div>
+          <div class="chip-row dig-filters">
+            <button class="chip ${state.prefs.colored ? 'on' : ''}" id="fColored"><span class="dot colored"></span>Coloured <span class="n">${colored}</span></button>
+            ${genres.length > 1 ? `<select class="chip" id="fGenre"><option value="">All genres</option>${genres.map((g) => `<option ${g === state.prefs.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}
+            <select class="chip" id="fSort">${[['value', 'Value'], ['added', 'Recently added'], ['change', '30-day change'], ['artist', 'Artist A–Z'], ['year', 'Newest']]
+              .map(([v, l]) => `<option value="${v}" ${state.prefs.sort === v ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select>
+          </div>
+          <div id="digBox"></div>
+          <aside class="crate-side"><div class="section-title">Your crate in numbers</div><div id="statsBox"></div></aside>
+        </div>`;
+      // Phones: Crate and Stats are separate views, so scrolling the crate never scrolls the page.
+      // Wide screens show both side by side (the tabs are hidden there).
+      body.querySelectorAll('.crate-tabs button').forEach((b) => (b.onclick = () => {
+        body.querySelectorAll('.crate-tabs button').forEach((x) => x.classList.toggle('on', x === b));
+        $('.crate-layout').dataset.view = b.dataset.v;
+        window.scrollTo(0, 0);
+        if (b.dataset.v === 'crate') window.dispatchEvent(new Event('resize'));
+        else revealOnScroll($('#statsBox'));
+      }));
       const mountDig = () => {
         const rows = filtered(records);
         if (!rows.length) { $('#digBox').innerHTML = '<div class="empty">No records match.</div>'; return; }
@@ -270,9 +285,10 @@
       $('#fColored').onclick = (e) => { state.prefs.colored = !state.prefs.colored; e.currentTarget.classList.toggle('on', state.prefs.colored); savePrefs(); mountDig(); };
       if ($('#fGenre')) $('#fGenre').onchange = (e) => { state.prefs.genre = e.target.value; savePrefs(); mountDig(); };
       $('#fSort').onchange = (e) => { state.prefs.sort = e.target.value; savePrefs(); mountDig(); };
+      view.classList.add('fit'); // the crate fills the screen, so no extra room below it
       mountDig();
       await statsView($('#statsBox'), records, { owner, username });
-      revealOnScroll(body);
+      revealOnScroll($('#statsBox'));
       return;
     }
 
@@ -407,7 +423,7 @@
     const photoUrl = (p) => API + '/' + p.url;
     const photosHtml = (photos) => photos.map((p) => `<div class="photo"><a href="${esc(photoUrl(p))}" target="_blank" rel="noopener"><img src="${esc(photoUrl(p))}" alt="Condition photo" loading="lazy"></a>${owner ? `<button class="photo-x" data-photo="${p.id}" aria-label="Delete photo">×</button>` : ''}</div>`).join('');
     openSheet(`
-      <div class="detail-top">${art(r.cover || r.thumb, r.title)}
+      <div class="detail-top">${art(r.hdCover || r.cover || r.thumb, r.title)}
         <div><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
         <div class="facts">${facts.map(esc).join('<br>')}</div></div></div>
       <div class="money">
