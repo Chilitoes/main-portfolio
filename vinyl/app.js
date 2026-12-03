@@ -40,7 +40,8 @@
   };
   const pct = (now, then) => (now != null && then ? ((now - then) / then) * 100 : null);
   const pctHtml = (p) => (p == null || !isFinite(p) ? '' : `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%</span>`);
-  const art = (url, alt = '') => (url ? `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">` : '<div class="noart">♪</div>');
+  const abs = (url) => (url && url.startsWith('photos/') ? API + '/' + url : url);
+  const art = (url, alt = '') => (url = abs(url), url ? `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">` : '<div class="noart">♪</div>');
   const initial = (name) => esc((name || '?').trim().charAt(0).toUpperCase());
   const ago = (sec) => {
     const d = Math.floor(Date.now() / 1000) - sec;
@@ -118,11 +119,17 @@
     if (!state.session) return null;
     if (state.mine && !force) return state.mine;
     const res = await api('GET', '/me/records');
+    res.records.forEach(fixUrls);
     state.mine = {
       collection: res.records.filter((r) => r.list === 'collection'),
       wishlist: res.records.filter((r) => r.list === 'wishlist'),
     };
     return state.mine;
+  }
+ // Uploaded photos come back as server-relative paths; make them full URLs everywhere.
+  function fixUrls(r) {
+    for (const k of ['cover', 'thumb', 'hdCover', 'labelImg']) if (r[k]) r[k] = abs(r[k]);
+    return r;
   }
   const ownsRelease = (releaseId, list) => !!state.mine && state.mine[list].some((r) => r.releaseId === releaseId);
 
@@ -528,6 +535,23 @@
     });
   }
 
+  // Centre-crops a photo to a square (covers and labels are square) and shrinks it to 1200px JPEG.
+  function squarePhoto(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.width, img.height), out = Math.min(1200, side);
+        const c = document.createElement('canvas');
+        c.width = c.height = out;
+        c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+        URL.revokeObjectURL(img.src);
+        resolve(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => reject(new Error("That photo couldn't be opened."));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
   const normTitle = (t) => (t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^0-9a-z぀-ヿ一-鿿]+/g, '');
 
   async function openRecord(r, { owner, onChange }) {
@@ -556,6 +580,14 @@
           ? `<div class="row2">${gradeSelect('media', r.media, 'Vinyl')}${gradeSelect('sleeve', r.sleeve, 'Sleeve')}</div>`
           : `<p style="margin:0">${r.media || r.sleeve ? `Vinyl <b>${esc(gradeShort(r.media) || '—')}</b> · Sleeve <b>${esc(gradeShort(r.sleeve) || '—')}</b>` : '<span class="muted">Not graded</span>'}</p>`}
         <div class="photos" id="photos">${photosHtml(r.photos || [])}</div>
+        ${owner ? `<div class="own-art">
+          <span class="muted" style="font-size:13px">Wrong picture? Use your own photo:</span>
+          <div class="row2">
+            <label class="btn" style="cursor:pointer">${r.ownCover ? '↻ Replace cover' : '📷 Cover'}<input type="file" accept="image/*" data-art="cover" hidden></label>
+            <label class="btn" style="cursor:pointer">${r.ownLabel ? '↻ Replace centre label' : '📷 Centre label'}<input type="file" accept="image/*" data-art="label" hidden></label>
+          </div>
+          ${r.ownCover || r.ownLabel ? `<button class="link-btn" id="artReset">Go back to the Discogs pictures</button>` : ''}
+        </div>` : ''}
         ${owner && r.list === 'collection' ? `<label class="btn" style="margin-top:10px;cursor:pointer">📷 Add photo<input type="file" accept="image/*" id="photoIn" hidden></label>` : ''}
       </div>
 
@@ -667,6 +699,30 @@
             bindPhotoX();
             state.mine = null;
             toast('Photo added');
+          } catch (e2) { err(e2); }
+        };
+        // Your own cover / centre label photo, squared up and shrunk on the phone first.
+        root.querySelectorAll('[data-art]').forEach((inp) => (inp.onchange = async (e) => {
+          const file = e.target.files[0];
+          e.target.value = '';
+          if (!file) return;
+          try {
+            toast('Uploading…');
+            const data = await squarePhoto(file);
+            await api('POST', `/me/records/${r.id}/art`, { kind: inp.dataset.art, data });
+            state.mine = null;
+            toast(inp.dataset.art === 'cover' ? 'Cover updated' : 'Centre label updated');
+            closeSheet();
+            onChange();
+          } catch (e2) { err(e2); }
+        }));
+        if ($('#artReset', root)) $('#artReset', root).onclick = async () => {
+          try {
+            if (r.ownCover) await api('POST', `/me/records/${r.id}/art`, { kind: 'cover' });
+            if (r.ownLabel) await api('POST', `/me/records/${r.id}/art`, { kind: 'label' });
+            state.mine = null;
+            closeSheet();
+            onChange();
           } catch (e2) { err(e2); }
         };
         $('#saveRec', root).onclick = async () => {
@@ -1203,6 +1259,7 @@
     if (profile.isMe) { location.hash = '#/me'; return; }
     const list = location.search.includes('wishlist') ? 'wishlist' : 'collection';
     const res = await api('GET', `/users/${encodeURIComponent(username)}/records?list=${list}`);
+    res.records.forEach(fixUrls);
     if (state.session) loadMine().catch(() => {});
     const head = `
       <section class="profile-head">
@@ -1380,5 +1437,18 @@
   }
 
   // ---------- start ----------
+  // Home Screen apps keep old copies: whenever the app comes back, check whether index.html points at a newer
+  // app.js than the one running, and reload if so.
+  const runningVersion = (document.querySelector('script[src^="app.js"]') || {}).getAttribute?.('src');
+  async function checkForUpdate() {
+    try {
+      const html = await (await fetch('index.html?check=' + Date.now(), { cache: 'no-store' })).text();
+      const latest = (html.match(/app\.js\?v=\d+/) || [])[0];
+      if (latest && runningVersion && latest !== runningVersion) location.reload();
+    } catch (e) { /* offline */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+  checkForUpdate();
+
   api('GET', '/config').then((c) => { state.config = c; }).catch(() => {}).finally(() => { route(); refreshBadge(); });
 })();

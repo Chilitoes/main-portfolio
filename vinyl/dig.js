@@ -79,7 +79,8 @@ const Dig = (() => {
       const c = cols.length > 1 ? cols : [a, shade(a, 0.55)];
       const ring = [...c, ...c, c[0]];
       base = `conic-gradient(from 30deg, ${ring.map((x, i) => `${x.startsWith('#') && clear ? rgba(x, 0.65) : x} ${(i / (ring.length - 1)) * 100}%`).join(', ')})`;
-    } else if (/half|split|a\/b/.test(t) && cols.length > 1) {
+    } else if (cols.length > 1 && (/half|split|a\/b|side/.test(t) || /[a-z]\s*(\/|&|\+|\band\b)\s*[a-z]/.test(t))) {
+      // Two colours named together ("Pink/Blue", "Red & Black") is a half-and-half disc.
       base = `linear-gradient(90deg, ${fill} 0 50%, ${clear ? rgba(b, 0.6) : b} 50% 100%)`;
     }
     return { background: `${grooves}, ${base}`, translucent: clear };
