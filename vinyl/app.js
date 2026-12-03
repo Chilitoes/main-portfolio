@@ -259,7 +259,6 @@
           <div class="crate-total"><div class="eyebrow">${esc(title)}</div><div class="big-value"><span class="cur">S$</span>${money(total, false)}</div>
             <p class="sub">${records.length} record${records.length === 1 ? '' : 's'}${unpriced ? ` · ${unpriced} with no listings` : ''}</p></div>
           <div class="chip-row dig-filters">
-            ${records.length >= 2 ? '<button class="chip set-chip" id="setBtn">▶ Tonight\'s set</button>' : ''}
             <button class="chip ${state.prefs.colored ? 'on' : ''}" id="fColored"><span class="dot colored"></span>Coloured <span class="n">${colored}</span></button>
             ${genres.length > 1 ? `<select class="chip" id="fGenre"><option value="">All genres</option>${genres.map((g) => `<option ${g === state.prefs.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}
             <select class="chip" id="fSort">${[['value', 'Value'], ['added', 'Recently added'], ['change', '30-day change'], ['artist', 'Artist A–Z'], ['year', 'Newest']]
@@ -283,7 +282,6 @@
         Dig.mount($('#digBox'), rows, { art, esc, money, pctHtml, pct, onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }) });
       };
       const savePrefs = () => save(PREFS_KEY, state.prefs);
-      if ($('#setBtn')) $('#setBtn').onclick = () => CrateSet.open(records, { art, esc, onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }) });
       $('#fColored').onclick = (e) => { state.prefs.colored = !state.prefs.colored; e.currentTarget.classList.toggle('on', state.prefs.colored); savePrefs(); mountDig(); };
       if ($('#fGenre')) $('#fGenre').onchange = (e) => { state.prefs.genre = e.target.value; savePrefs(); mountDig(); };
       $('#fSort').onchange = (e) => { state.prefs.sort = e.target.value; savePrefs(); mountDig(); };
