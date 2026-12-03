@@ -689,3 +689,17 @@ input:focus { border-color: var(--accent); }
 @media (min-width: 721px) {
   .watchlist { width: var(--wl-width, 290px); }
 }
+
+/* The toolbar row also has to clear a landscape status bar / Dynamic Island on the right,
+   and lines up with the top bar's right edge. */
+.toolbar { padding-left: calc(10px + env(safe-area-inset-left)); padding-right: calc(10px + env(safe-area-inset-right)); }
+@media (min-width: 721px) {
+  .topbar { min-height: 56px; box-sizing: border-box; }
+  .badge { white-space: nowrap; }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  .topbar .badge { display: none; } /* the price line already says live or delayed */
+  .topbar .spacer { display: none; } /* the price line takes the free space instead */
+  .topbar { gap: 8px; }
+  .symbol-info { flex: 1; }
+}

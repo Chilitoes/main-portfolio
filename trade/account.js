@@ -237,10 +237,7 @@ const Account = (() => {
   }
   function saveProfile() {
     return withBusy(async () => {
-      const acc = await api('PATCH', '/me', {
-        displayName: els.profileName.value,
-        username: els.profileUser.value.trim(),
-      });
+      const acc = await api('PATCH', '/me', { displayName: els.profileName.value });
       storeSession({ ...session, username: acc.username, displayName: acc.displayName });
       renderModal();
       setSyncNote('Saved your name.');
@@ -329,7 +326,6 @@ const Account = (() => {
       els.handle.textContent = '@' + session.username;
       els.avatar.textContent = name.trim().charAt(0).toUpperCase();
       els.profileName.value = name;
-      els.profileUser.value = session.username;
       setSyncNote(lastSync ? 'Your watchlists, drawings, notes and settings are saved to your account.' : 'Syncing…');
     } else {
       els.pass.value = '';
@@ -395,7 +391,6 @@ const Account = (() => {
     els.avatar = $('#accountAvatar');
     els.profileForm = $('#profileForm');
     els.profileName = $('#profileName');
-    els.profileUser = $('#profileUser');
     els.syncNote = $('#accountSync');
     els.signOutBtn = $('#accountSignOut');
     els.deleteBtn = $('#accountDelete');
