@@ -187,3 +187,14 @@ h2 { font: 650 clamp(38px, 5vw, 60px)/1 var(--sans); letter-spacing: -0.045em; m
   .rise, h1 .rise, .portrait-img, .portrait figcaption, .feat { opacity: 1; transform: none; }
   .scroll-cue span::after { animation: none; }
 }
+
+/* Small phones (iPhone SE and narrower): keep each app's header on one line and the mini player compact. */
+@media (max-width: 380px) {
+  .app-head { gap: 12px; }
+  .icon { width: 46px; height: 46px; border-radius: 11px; }
+  h2 { font-size: 28px; white-space: nowrap; }
+  .num { white-space: nowrap; font-size: 12px; }
+  .open { padding: 10px 14px; font-size: 14px; }
+  .mini { width: 72px; padding: 3px; border-radius: 16px; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .mini video { border-radius: 13px; }
+}
