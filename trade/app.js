@@ -43,6 +43,7 @@
     symbolName: $('#symbolName'),
     lastPrice: $('#lastPrice'),
     priceChange: $('#priceChange'),
+    sessionTag: $('#sessionTag'),
     sourceBadge: $('#sourceBadge'),
     settingsBtn: $('#settingsBtn'),
     themeBtn: $('#themeBtn'),
@@ -153,7 +154,8 @@
   // ---------- chart setup ----------
   function baseOptions() {
     return {
-      layout: { background: { type: 'solid', color: COLORS.bg }, textColor: COLORS.text, fontSize: 11 },
+      // attributionLogo off: the TradingView credit is a text link in Data settings instead.
+      layout: { background: { type: 'solid', color: COLORS.bg }, textColor: COLORS.text, fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: COLORS.grid }, horzLines: { color: COLORS.grid } },
       crosshair: { mode: LW.CrosshairMode.Normal },
       rightPriceScale: { borderColor: COLORS.border, minimumWidth: 72 },
@@ -554,6 +556,7 @@
     el.symbolName.textContent = state.symbol;
     const last = state.bars[state.bars.length - 1];
     el.lastPrice.textContent = last ? fmtPrice(last.close) : '—';
+    el.sessionTag.textContent = MarketData.sessionNote(state.symbol);
     const q = state.quotes[state.symbol];
     if (last && q && q.prev) {
       const diff = last.close - q.prev;

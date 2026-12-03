@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <div class="app">
@@ -25,6 +25,7 @@
         <span id="symbolName" class="symbol-name">AAPL</span>
         <span id="lastPrice" class="last-price">—</span>
         <span id="priceChange" class="price-change"></span>
+        <span id="sessionTag" class="session-tag"></span>
       </div>
       <div class="spacer"></div>
       <span id="sourceBadge" class="badge">Sample data</span>
@@ -159,13 +160,15 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <h3 id="settingsTitle">Data settings</h3>
       <p>
-        ChartDesk gets live prices from its own server, so you don't need a key.
+        ChartDesk gets prices from its own server, so you don't need a key. Stocks are live while the
+        market is open and 15 minutes delayed before and after it.
         If you have your own Polygon.io or Alpaca plan, you can add its key here instead.
         Forex needs Polygon.io. Alpaca covers stocks and crypto. Keys are stored only in this browser.
       </p>
       <input id="apiKeyInput" type="password" placeholder="Polygon.io API key" autocomplete="off">
       <input id="alpacaKeyIdInput" type="password" placeholder="Alpaca API key ID" autocomplete="off">
       <input id="alpacaSecretInput" type="password" placeholder="Alpaca API secret" autocomplete="off">
+      <p class="credit">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts™.</p>
       <label class="label-row">
         <input id="freeTierInput" type="checkbox" checked>
         Free plan rate limit (Polygon 5 per minute, Alpaca 200 per minute)
@@ -197,20 +200,29 @@
 
   <div id="accountModal" class="modal hidden">
     <div class="modal-card account-card" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
-      <h3 id="accountTitle">Sign in</h3>
+      <div class="modal-head">
+        <h3 id="accountTitle">Sign in</h3>
+        <button type="button" class="modal-x" data-close="account" aria-label="Close">×</button>
+      </div>
       <div id="accountSignedOut">
-        <p>Sign in to save your watchlists, drawings, notes and chart settings, and to get price alerts. They'll be there on any phone or computer you sign in on.</p>
+        <div class="seg" role="tablist">
+          <button type="button" role="tab" data-mode="login" class="active" aria-selected="true">Sign in</button>
+          <button type="button" role="tab" data-mode="register" aria-selected="false">Create account</button>
+        </div>
+        <p class="account-blurb">Save your watchlists, drawings, notes and settings, and get price alerts on any device.</p>
         <div id="googleWrap" class="google-wrap hidden">
           <div id="googleBtn" class="google-btn"></div>
-          <div class="or"><span>or</span></div>
+          <div class="or"><span>or use a username</span></div>
         </div>
         <form id="accountForm" class="account-form" autocomplete="on">
-          <input id="accountUser" type="text" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
-          <input id="accountPass" type="password" placeholder="Password (8 characters or more)" maxlength="200" autocomplete="current-password">
-          <div class="row">
-            <button id="accountRegister" type="button">Create account</button>
-            <button id="accountLogin" type="submit" class="primary">Sign in</button>
-          </div>
+          <label class="field"><span>Username</span>
+            <input id="accountUser" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </label>
+          <label class="field"><span>Password</span>
+            <input id="accountPass" type="password" maxlength="200" autocomplete="current-password" required>
+          </label>
+          <p id="accountRules" class="field-hint hidden">Username: 3–20 letters, numbers or _. Password: at least 8 characters.</p>
+          <button id="accountSubmit" type="submit" class="primary wide">Sign in</button>
         </form>
       </div>
       <div id="accountSignedIn" class="hidden">
@@ -222,9 +234,6 @@
         </div>
       </div>
       <p id="accountError" class="error-text hidden" role="alert"></p>
-      <div class="row">
-        <button type="button" data-close="account">Close</button>
-      </div>
     </div>
   </div>
 
@@ -301,13 +310,13 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="data.js?v=2"></script>
+  <script src="data.js?v=4"></script>
   <script src="indicators.js?v=1"></script>
   <script src="drawings.js?v=3"></script>
   <script src="watchlists.js?v=3"></script>
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=3"></script>
-  <script src="account.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="account.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

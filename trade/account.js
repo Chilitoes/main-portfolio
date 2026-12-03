@@ -30,6 +30,7 @@ const Account = (() => {
   let applyingRemote = false;
   let lastSync = 0;
   let hooks = null;
+  let mode = 'login'; // or 'register'
   const els = {};
 
   function loadSession() {
@@ -207,6 +208,20 @@ const Account = (() => {
     return { username: els.user.value.trim(), password: els.pass.value };
   }
 
+  function setMode(next) {
+    mode = next;
+    els.tabs.forEach((t) => {
+      const on = t.dataset.mode === mode;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    els.submit.textContent = mode === 'login' ? 'Sign in' : 'Create account';
+    els.title.textContent = mode === 'login' ? 'Sign in' : 'Create account';
+    els.rules.classList.toggle('hidden', mode === 'login');
+    els.pass.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    setError('');
+  }
+
   function signIn() {
     return withBusy(async () => finishSignIn(await api('POST', '/auth/login', credentials())));
   }
@@ -293,7 +308,8 @@ const Account = (() => {
     const signedIn = !!session;
     els.signedOut.classList.toggle('hidden', signedIn);
     els.signedIn.classList.toggle('hidden', !signedIn);
-    els.title.textContent = signedIn ? 'Your account' : 'Sign in';
+    if (signedIn) els.title.textContent = 'Your account';
+    else setMode(mode);
     setError('');
     if (signedIn) {
       els.who.textContent = session.displayName || session.username;
@@ -305,8 +321,8 @@ const Account = (() => {
   }
 
   function open() {
+    els.modal.classList.remove('hidden'); // visible first, so Google's button can size to the window
     renderModal();
-    els.modal.classList.remove('hidden');
     if (session) refreshFromServer();
   }
   function close() {
@@ -321,9 +337,10 @@ const Account = (() => {
     });
     els.form.addEventListener('submit', (e) => {
       e.preventDefault();
-      signIn();
+      if (mode === 'login') signIn();
+      else register();
     });
-    els.registerBtn.addEventListener('click', register);
+    els.tabs.forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode)));
     els.signOutBtn.addEventListener('click', signOut);
     els.deleteBtn.addEventListener('click', deleteAccount);
     document.addEventListener('keydown', (e) => {
@@ -348,7 +365,9 @@ const Account = (() => {
     els.form = $('#accountForm');
     els.user = $('#accountUser');
     els.pass = $('#accountPass');
-    els.registerBtn = $('#accountRegister');
+    els.submit = $('#accountSubmit');
+    els.rules = $('#accountRules');
+    els.tabs = [...document.querySelectorAll('#accountSignedOut .seg button')];
     els.error = $('#accountError');
     els.who = $('#accountWho');
     els.syncNote = $('#accountSync');

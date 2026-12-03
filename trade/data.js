@@ -491,7 +491,24 @@ const MarketData = (() => {
   // volumes are smaller than consolidated volume and some minutes may have no bar.
   const alpacaRoot = () => (ownAlpaca() ? 'https://data.alpaca.markets' : `${server.base}/alpaca`);
   const alpacaBase = () => `${alpacaRoot()}/v2`;
-  const ALPACA_FEED = 'iex';
+  // Free Alpaca plans get live prices only from IEX (one exchange, 8am-5pm ET) but every exchange's
+  // trades, pre-market and after hours included, once they are 15 minutes old ('sip').
+  // Charts use 'sip' up to 15 minutes ago; during market hours IEX fills in the last 15 minutes.
+  // Prices are live from IEX while the market is open and 15 minutes delayed ('delayed_sip') otherwise.
+  const SIP_DELAY_MS = 16 * 60000;
+
+  // US stock session right now: 'pre' 4-9:30am, 'regular', 'post' 4-8pm ET, else 'closed'. Holidays aren't known.
+  const etParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+  function marketSession(ms = Date.now()) {
+    const p = Object.fromEntries(etParts.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    if (p.weekday === 'Sat' || p.weekday === 'Sun') return 'closed';
+    const m = Number(p.hour) * 60 + Number(p.minute);
+    if (m >= 240 && m < 570) return 'pre';
+    if (m >= 570 && m < 960) return 'regular';
+    if (m >= 960 && m < 1200) return 'post';
+    return 'closed';
+  }
+  const quoteFeed = () => (marketSession() === 'regular' ? 'iex' : 'delayed_sip');
   const ALPACA_SNAP_CHUNK = 100; // symbols per snapshots request
   const ALPACA_TF = {
     '1m': { tf: '1Min', days: 30 },
@@ -547,10 +564,10 @@ const MarketData = (() => {
   const isoOf = (ms) => new Date(ms).toISOString();
 
   // Raw bars for one stock over the window.
-  function alpacaStockRows(symbol, timeframe, fromMs, toMs, high) {
+  function alpacaStockRows(symbol, timeframe, fromMs, toMs, high, feed = 'sip') {
     return alpacaPaged(
       `${alpacaBase()}/stocks/${encodeURIComponent(symbol)}/bars`,
-      { timeframe, start: isoOf(fromMs), end: isoOf(toMs), adjustment: 'all', feed: ALPACA_FEED, limit: '10000', sort: 'asc' },
+      { timeframe, start: isoOf(fromMs), end: isoOf(toMs), adjustment: 'all', feed, limit: '10000', sort: 'asc' },
       (json) => (Array.isArray(json.bars) ? json.bars : []),
       high
     );
@@ -594,9 +611,41 @@ const MarketData = (() => {
     const cfg = ALPACA_TF[tf];
     if (!cfg) throw new Error('Unknown timeframe ' + tf);
     const to = Date.now();
-    const rows = await alpacaStockRows(symbol, cfg.tf, to - cfg.days * 86400000, to, true);
+    const cutoff = to - SIP_DELAY_MS;
+    let rows = await alpacaStockRows(symbol, cfg.tf, to - cfg.days * 86400000, cutoff, true);
+    if (marketSession(to) === 'regular') {
+      try {
+        rows = INTRADAY_SEC[tf]
+          ? mergeLive(rows, await alpacaStockRows(symbol, cfg.tf, cutoff, to, true, 'iex'))
+          : patchToday(rows, (await alpacaSnapshots([symbol], true, 'iex'))[symbol]);
+      } catch (e) { /* keep the 15-minute-old chart */ }
+    }
     if (rows.length === 0) throw new Error(`No data returned for ${symbol}`);
     return barsFromAlpaca(rows, tf);
+  }
+
+  // Live IEX bars on top of complete SIP bars. In a bar both cover, SIP keeps its open and volume
+  // and IEX brings the latest price.
+  function mergeLive(rows, live) {
+    const byT = new Map(rows.map((r) => [r.t, r]));
+    for (const l of live) {
+      const r = byT.get(l.t);
+      if (r) byT.set(l.t, { ...r, h: Math.max(r.h, l.h), l: Math.min(r.l, l.l), c: l.c });
+      else byT.set(l.t, l);
+    }
+    return [...byT.values()].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+  }
+
+  // Today's daily bar brought up to the live IEX price.
+  function patchToday(rows, snap) {
+    const p = snap && snap.latestTrade && snap.latestTrade.p;
+    const day = snap && snap.dailyBar && snap.dailyBar.t;
+    if (!p || !day) return rows;
+    const last = rows[rows.length - 1];
+    if (last && last.t.slice(0, 10) === day.slice(0, 10)) {
+      return rows.slice(0, -1).concat({ ...last, h: Math.max(last.h, p), l: Math.min(last.l, p), c: p });
+    }
+    return rows.concat({ ...snap.dailyBar, c: p, h: Math.max(snap.dailyBar.h, p), l: Math.min(snap.dailyBar.l, p) });
   }
 
   async function alpacaCryptoBars(symbol, tf) {
@@ -617,11 +666,11 @@ const MarketData = (() => {
   }
 
   // Snapshots (latest trade, previous daily bar, latest daily bar) keyed by symbol.
-  async function alpacaSnapshots(symbols, high) {
+  async function alpacaSnapshots(symbols, high, feed = quoteFeed()) {
     const out = {};
     for (let i = 0; i < symbols.length; i += ALPACA_SNAP_CHUNK) {
       const chunk = symbols.slice(i, i + ALPACA_SNAP_CHUNK);
-      const params = new URLSearchParams({ symbols: chunk.join(','), feed: ALPACA_FEED });
+      const params = new URLSearchParams({ symbols: chunk.join(','), feed });
       const json = await alpacaJSON(`${alpacaBase()}/stocks/snapshots?${params}`, high);
       Object.assign(out, json.snapshots || json);
     }
@@ -771,6 +820,15 @@ const MarketData = (() => {
     providerId,
     providerLabel,
     // How many symbols one watchlist refresh request covers. Alpaca takes 100 stocks per request.
+    // Shown next to the price for stocks on Alpaca data, e.g. 'After hours · 15 min delay'. Empty when live.
+    sessionNote(symbol) {
+      if (assetOf(symbol) !== 'stock' || !hasAlpaca() || hasPoly()) return '';
+      const s = marketSession();
+      if (s === 'pre') return 'Pre-market · 15 min delay';
+      if (s === 'post') return 'After hours · 15 min delay';
+      if (s === 'closed') return 'Market closed';
+      return '';
+    },
     quoteBatchSize: () => (hasAlpaca() ? ALPACA_SNAP_CHUNK : 1),
     getQuotes,
     async getBars(symbol, tf) {

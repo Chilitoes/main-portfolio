@@ -96,6 +96,8 @@ input:focus { border-color: var(--accent); }
   border: 1px solid var(--border);
   color: var(--muted);
 }
+.session-tag { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.session-tag:empty { display: none; }
 .badge.live { color: var(--up); border-color: var(--up); }
 
 /* toolbar */
@@ -556,3 +558,65 @@ input:focus { border-color: var(--accent); }
 /* Watchlist show/hide sits at the right end of the toolbar. */
 #wlToggle { margin-left: auto; }
 .toolbar button { padding: 5px 8px; font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+
+/* ---------- account window ---------- */
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.modal-x { font-size: 22px; line-height: 1; width: 36px; height: 36px; padding: 0; color: var(--muted); border-radius: 50%; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 3px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; }
+.seg button { padding: 8px; border-radius: 7px; color: var(--muted); font-weight: 600; }
+.seg button.active { background: var(--panel); color: var(--strong); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+.seg button.active:hover { background: var(--panel); }
+.account-blurb { text-align: center; }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+.field input { width: 100%; box-sizing: border-box; padding: 10px 12px; }
+.field-hint { font-size: 11px !important; }
+.wide { width: 100%; padding: 11px; font-weight: 600; }
+.credit { font-size: 11px !important; }
+.credit a { color: var(--accent); }
+
+/* Watchlist header: list picker on top, its actions in an even row of buttons (every width). */
+.wl-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.wl-row select { grid-column: 1 / -1; }
+.wl-row button { padding: 5px 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-card > .modal-head { flex-direction: row; }
+
+/* ---------- phones and narrow windows ---------- */
+@media (max-width: 720px) {
+  /* Top bar: ticker box and icon buttons on one line, the price on its own line below. */
+  .topbar { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px; padding: 8px 10px; }
+  .topbar .spacer, .topbar .brand, .topbar .badge { display: none !important; }
+  .symbol-form { grid-column: 1; min-width: 0; }
+  .symbol-form input { width: auto !important; flex: 1; min-width: 0; }
+  .symbol-info { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .symbol-name, .last-price { font-size: 17px !important; }
+  .symbol-info .price-change { display: inline !important; }
+  #themeBtn, #settingsBtn { font-size: 0 !important; width: 38px; height: 38px; padding: 0 !important; border: 1px solid var(--border); border-radius: 10px; }
+  #themeBtn::before { content: '☀'; font-size: 17px; }
+  :root[data-theme="light"] #themeBtn::before { content: '☾'; }
+  #settingsBtn::before { content: '⚙'; font-size: 17px; }
+  .account-btn { height: 38px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 10px; font-size: 13px; }
+
+  .wl-row select { padding: 8px; }
+  .wl-row button { padding: 7px 2px; font-size: 12px; border-radius: 8px; }
+  .ohlc { right: 78px !important; } /* stay clear of the price scale */
+  #wlForm button { border-radius: 8px; }
+
+  /* Windows slide up from the bottom like a phone sheet. */
+  .modal { place-items: end center; }
+  .modal-card {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    border-radius: 16px 16px 0 0;
+    border-bottom: none;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    max-height: 92dvh;
+    overflow-y: auto;
+    animation: sheet-up 0.18s ease-out;
+  }
+  .modal-card .row button { padding: 9px 14px; }
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@media (max-width: 380px) {
+  .wl-row { grid-template-columns: repeat(3, 1fr); }
+}
