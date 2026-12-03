@@ -88,11 +88,9 @@ html.ready .portrait-img { animation: rise 1.2s var(--ease) .2s forwards; }
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font: 500 13px/1 var(--sans); color: var(--ink); opacity: 0; }
 html.ready .portrait figcaption { animation: rise .8s var(--ease) 1s forwards; }
 
-/* ---------- apps ---------- */
+/* ---------- apps: the video stays put on one side while the selling points scroll past on the other ---------- */
 .apps { list-style: none; margin: 0; padding: 0; }
-.app { position: relative; }
-.pin { padding: clamp(40px, 6vw, 72px) 0; }
-html.pinned .pin { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 20px 0; }
+.app { position: relative; padding: clamp(56px, 8vw, 104px) 0 clamp(24px, 4vw, 48px); }
 .app-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; }
 .icon { width: 68px; height: 68px; border-radius: 16px; box-shadow: var(--shadow); }
 .num { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 500 13px/1 var(--sans); color: var(--ink-3); }
@@ -100,54 +98,39 @@ html.pinned .pin { position: sticky; top: 0; height: 100vh; height: 100svh; disp
 .num span { color: var(--ink-2); }
 h2 { font: 650 clamp(38px, 5vw, 60px)/1 var(--sans); letter-spacing: -0.045em; margin: 0; }
 .tagline { font: 400 clamp(18px, 1.8vw, 21px)/1.45 var(--sans); color: var(--ink-2); margin: 16px 0 0; max-width: 52ch; }
-.actions { display: flex; align-items: center; gap: 8px; }
-.arrow { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--card); box-shadow: var(--shadow); color: var(--ink); font-size: 17px; cursor: pointer; transition: transform .2s var(--ease); }
-.arrow:hover { transform: translateY(-1px); }
-.arrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.open { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; padding: 13px 22px; border-radius: 999px; background: var(--ink); color: #fff; font: 600 15px/1 var(--sans);
-  transition: transform .25s var(--ease), background .25s; }
+.open { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 999px; background: var(--ink); color: #fff; font: 600 15px/1 var(--sans);
+  transition: background .25s; }
 .open span { transition: transform .25s var(--ease); }
 .open:hover { background: var(--tint); }
 .open:hover span, .open:focus-visible span { transform: translateX(3px); }
 .open:focus-visible { outline: 2px solid var(--tint); outline-offset: 3px; }
 
-/* The row runs to the edges of the screen, lined up with the page on the left. Pinned, scrolling the page
-   moves the track (transform only); otherwise it swipes sideways by itself. */
-.gallery { --cap: 64px; --pad: 22px; --edge: max(var(--gutter), calc((100vw - var(--max)) / 2 + var(--gutter)));
-  margin: 28px calc(50% - 50vw) 0; padding: 4px var(--edge) 24px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--edge);
-  scrollbar-width: none; overscroll-behavior-x: contain; }
-.gallery::-webkit-scrollbar { display: none; }
-.track { display: flex; gap: 16px; width: max-content; will-change: transform; }
-html.pinned .gallery { overflow: visible; scroll-snap-type: none; }
-.app { --th: 500px; }
-.tile { position: relative; flex: none; height: var(--th); width: calc((var(--th) - var(--cap) - 2 * var(--pad)) * var(--ar) + 2 * var(--pad)); padding: var(--pad);
-  display: flex; flex-direction: column; border-radius: 28px; overflow: hidden; scroll-snap-align: start; transform-origin: 50% 60%;
-  background: linear-gradient(175deg, color-mix(in srgb, var(--tint) 12%, #fff), color-mix(in srgb, var(--tint) 4%, #fff));
-  box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, .6); }
-.tile figcaption { height: var(--cap); flex: none; font: 600 19px/1.2 var(--sans); letter-spacing: -0.02em; color: var(--ink); max-width: 15em; text-wrap: balance; }
-.frame { flex: 1; min-height: 0; display: grid; place-items: center; }
-.frame img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 14px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 18px 36px -18px rgba(13, 13, 15, .35); }
-
-/* The video card: a phone running off the bottom of the card. */
-.tile.tall { width: calc((var(--th) - var(--cap)) * 0.6 + 2 * var(--pad)); padding-bottom: 0; }
-.tile.tall .frame { place-items: start center; }
-.phone { position: relative; width: 100%; padding: 8px 8px 0; border-radius: 40px 40px 0 0; background: #111; box-shadow: 0 18px 40px -16px rgba(13, 13, 15, .45); cursor: pointer; }
+.story { --phone-w: min(300px, calc((100svh - 140px) * 0.52)); display: grid; grid-template-columns: calc(var(--phone-w) + 48px) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); margin-top: 40px; }
+.stage { position: sticky; top: calc(50svh - (var(--phone-w) * 1.73 + 40px) / 2); align-self: start; display: grid; justify-items: center; gap: 14px; padding: 24px 24px 20px; border-radius: 32px;
+  background: linear-gradient(175deg, color-mix(in srgb, var(--tint) 14%, #fff), color-mix(in srgb, var(--tint) 4%, #fff)); box-shadow: var(--shadow); }
+.stage figcaption { font: 500 14px/1.3 var(--sans); color: var(--ink-2); text-align: center; }
+.phone { position: relative; width: var(--phone-w); padding: 8px; border-radius: 44px; background: #111; box-shadow: 0 24px 50px -20px rgba(13, 13, 15, .5); cursor: pointer; }
 /* The screen: a status-bar strip (with the island) above the app, so its top never sits under the rounded corners. */
-.phone video { display: block; width: 100%; aspect-ratio: 786 / 1318; object-fit: cover; border-top: 34px solid var(--screen, #f6f6f4); border-radius: 32px 32px 0 0;
+.phone video { display: block; width: 100%; aspect-ratio: 786 / 1318; object-fit: cover; border-top: 34px solid var(--screen, #f6f6f4); border-radius: 36px;
   background: var(--screen, #f6f6f4); box-sizing: content-box; }
 .phone::after { content: ''; position: absolute; top: 18px; left: 50%; width: 30%; height: 20px; margin-left: -15%; border-radius: 10px; background: #111; }
 
+.features { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(48px, 9vh, 96px); padding-bottom: 10vh; }
+.feat { display: grid; gap: 18px; opacity: .3; transform: translate3d(0, 24px, 0); transition: opacity .6s var(--ease), transform .8s var(--ease); }
+.feat.seen { transform: none; }
+.feat.on { opacity: 1; }
+.feat h3 { font: 650 clamp(22px, 2.4vw, 30px)/1.15 var(--sans); letter-spacing: -0.03em; margin: 0; }
+.feat p { margin: 8px 0 0; color: var(--ink-2); font-size: 17px; max-width: 46ch; }
+.shot { justify-self: start; display: grid; place-items: center; padding: clamp(16px, 2.4vw, 28px); border-radius: 28px; max-width: 100%;
+  background: linear-gradient(175deg, color-mix(in srgb, var(--tint) 12%, #fff), color-mix(in srgb, var(--tint) 4%, #fff)); box-shadow: var(--shadow); }
+.shot img { display: block; max-width: 100%; max-height: min(460px, 56svh); width: auto; height: auto; border-radius: 14px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 18px 36px -18px rgba(13, 13, 15, .35); }
+.shot.duo img, .shot.win img { max-height: min(420px, 50svh); }
 /* Wide phone (the Duo): the screenshot fills the screen edge to edge. */
-.tile.duo .frame img { border: 7px solid #111; border-radius: 26px; }
-
+.shot.duo img { border: 7px solid #111; border-radius: 26px; }
 /* Computer screenshots sit in a simple window. */
-.tile.win .frame > img { border-top: 22px solid transparent; border-radius: 10px;
+.shot.win img { border-top: 22px solid transparent; border-radius: 10px;
   background: radial-gradient(circle at 14px 11px, #ff5f57 3.5px, transparent 4px), radial-gradient(circle at 28px 11px, #febc2e 3.5px, transparent 4px), radial-gradient(circle at 42px 11px, #28c840 3.5px, transparent 4px);
   background-color: #e8e8e6; background-origin: border-box; background-repeat: no-repeat; }
-
-.progress { height: 3px; margin-top: 4px; max-width: 180px; background: var(--line); border-radius: 3px; overflow: hidden; display: none; }
-.progress span { display: block; height: 100%; background: var(--tint); transform: scaleX(0); transform-origin: left; will-change: transform; }
-html.pinned .progress { display: block; }
 
 /* "More on the way" */
 .soon { text-align: center; padding: clamp(80px, 12vw, 140px) 0; }
@@ -168,19 +151,26 @@ html.pinned .progress { display: block; }
   .icon { width: 54px; height: 54px; border-radius: 13px; }
   h2 { font-size: 34px; }
   .num { margin-bottom: 6px; }
-  .arrow { display: none; }
-  .open { margin: 0; padding: 12px 18px; }
+  .open { padding: 12px 18px; }
   .tagline { margin-top: 12px; font-size: 17px; }
-  .gallery { --cap: 56px; --pad: 16px; margin-top: 20px; }
-  .track { gap: 12px; }
-  .tile { border-radius: 24px; }
-  .tile figcaption { font-size: 17px; }
-  .phone { border-radius: 34px 34px 0 0; }
-  .phone video { border-radius: 27px 27px 0 0; border-top-width: 28px; }
-  .phone::after { top: 15px; height: 16px; }
+  /* Phones: the video sits small at the top of the screen while the points scroll underneath it. */
+  .story { --phone-w: 128px; grid-template-columns: 1fr; gap: 0; margin-top: 24px; }
+  .stage { top: calc(8px + env(safe-area-inset-top)); z-index: 3; grid-template-columns: auto 1fr; justify-items: start; align-items: center; gap: 16px; padding: 12px; border-radius: 24px; }
+  .stage figcaption { text-align: left; font-size: 15px; color: var(--ink); font-weight: 600; }
+  .phone { padding: 5px; border-radius: 26px; }
+  .phone video { border-top-width: 18px; border-radius: 21px; }
+  .phone::after { top: 10px; height: 10px; border-radius: 5px; }
+  .features { gap: 44px; padding-top: 36px; padding-bottom: 24px; }
+  .feat { opacity: 0; }
+  .feat.seen { opacity: 1; }
+  .feat h3 { font-size: 22px; }
+  .feat p { font-size: 16px; }
+  .shot { padding: 14px; border-radius: 22px; }
+  .shot img { max-height: 52svh; }
+  .shot.duo img, .shot.win img { max-height: none; }
   .foot { flex-direction: column; align-items: flex-start; gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rise, h1 .rise, .portrait-img, .portrait figcaption { opacity: 1; transform: none; }
+  .rise, h1 .rise, .portrait-img, .portrait figcaption, .feat { opacity: 1; transform: none; }
   .scroll-cue span::after { animation: none; }
 }

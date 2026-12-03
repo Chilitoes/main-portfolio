@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
   <script>
     // The intro plays once per visit, and never for people who prefer less motion.
     try {
@@ -57,105 +57,130 @@
 
     <ol class="apps">
       <li class="app" style="--tint: #c8102e">
-        <div class="pin">
-          <div class="app-head">
-            <img class="icon" src="/bus/icons/icon-192.png" width="192" height="192" alt="" loading="lazy">
-            <div class="title">
-              <p class="num">01 <span>Getting around</span></p>
-              <h2>SG Bus</h2>
-            </div>
-            <div class="actions">
-              <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
-              <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
-              <a class="open" href="/bus/">Open <span aria-hidden="true">→</span></a>
-            </div>
+        <div class="app-head">
+          <img class="icon" src="/bus/icons/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">01 <span>Getting around</span></p>
+            <h2>SG Bus</h2>
           </div>
-          <p class="tagline">Live arrivals for every stop in Singapore, sharpened by AI, with the buses themselves moving on a 3D map.</p>
-          <div class="gallery" aria-label="SG Bus screenshots"><div class="track">
-            <figure class="tile tall"><figcaption>Tap a bus and ride along in 3D</figcaption>
-              <div class="phone" style="--screen: #f2f1ee"><video src="media/bus.mp4" poster="media/bus.webp" muted loop playsinline preload="none" aria-label="SG Bus: the live map, then a stop's arrivals, then the map flying to bus 143 and following it"></video></div></figure>
-            <figure class="tile" style="--ar: 0.810"><figcaption>AI predicts when it'll really arrive</figcaption>
-              <div class="frame"><img src="media/bus-ai.webp" width="786" height="970" alt="Arrivals at Opp Orchard Stn/ION, with an AI estimate under the official time" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.810"><figcaption>Live cameras at the JB checkpoints</figcaption>
-              <div class="frame"><img src="media/bus-cp.webp" width="786" height="970" alt="Woodlands Checkpoint traffic camera, with buses to the checkpoint" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.639"><figcaption>Free carpark lots, live, near you</figcaption>
-              <div class="frame"><img src="media/bus-park.webp" width="786" height="1230" alt="Carparks around Orchard with how many lots are free right now" decoding="async"></div></figure>
-            <figure class="tile duo" style="--ar: 1.300"><figcaption>Arrivals and the map side by side</figcaption>
-              <div class="frame"><img src="media/bus-duo.webp" width="1400" height="1077" alt="SG Bus on a wide phone: arrivals beside a 3D map" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.691"><figcaption>Know if you'll make it before you run</figcaption>
-              <div class="frame"><img src="media/bus-make-it.webp" width="691" height="1000" alt="Can I make it? Leave in 1:44 to catch bus 12" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.836"><figcaption>See how punctual every bus really is</figcaption>
-              <div class="frame"><img src="media/bus-punct.webp" width="786" height="940" alt="Average delay and on-time rate by route at a stop" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 1.572"><figcaption>Bus, MRT and parking on one map</figcaption>
-              <div class="frame"><img src="media/bus-modes.webp" width="786" height="500" alt="The map switched to MRT stations" decoding="async"></div></figure>
-          </div></div>
-          <div class="progress" aria-hidden="true"><span></span></div>
+          <a class="open" href="/bus/">Open <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="tagline">Live arrivals for every stop in Singapore, sharpened by AI, with the buses themselves moving on a 3D map.</p>
+        <div class="story">
+          <figure class="stage">
+            <div class="phone" style="--screen: #f2f1ee"><video src="media/bus.mp4" poster="media/bus.webp" muted loop playsinline preload="none" aria-label="SG Bus: the live map, then a stop's arrivals, then the map flying to bus 143 and following it"></video></div>
+            <figcaption>Tap a bus and ride along in 3D</figcaption>
+          </figure>
+          <ol class="features">
+            <li class="feat">
+              <div class="feat-text"><h3>AI predicts when it'll really arrive</h3><p>Official LTA times, corrected by a model trained on live traffic and history.</p></div>
+              <div class="shot "><img src="media/bus-ai.webp" width="786" height="970" alt="Arrivals at Opp Orchard Stn/ION, with an AI estimate under the official time" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Live cameras at the JB checkpoints</h3><p>See the Woodlands and Tuas queues before you leave, with the buses that go there.</p></div>
+              <div class="shot "><img src="media/bus-cp.webp" width="786" height="970" alt="Woodlands Checkpoint traffic camera" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Free carpark lots, live, near you</h3><p>Every carpark around you, with how many lots are free right now.</p></div>
+              <div class="shot "><img src="media/bus-park.webp" width="786" height="1230" alt="Carparks around Orchard with free lots" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Arrivals and the map side by side</h3><p>On a wide phone, the stop and the 3D map share the screen.</p></div>
+              <div class="shot duo"><img src="media/bus-duo.webp" width="1400" height="1077" alt="SG Bus on a wide phone: arrivals beside a 3D map" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Know if you'll make it before you run</h3><p>It times your walk against the bus and tells you when to leave.</p></div>
+              <div class="shot "><img src="media/bus-make-it.webp" width="691" height="1000" alt="Can I make it? Leave in 1:44 to catch bus 12" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>See how punctual every bus really is</h3><p>Average delay and on-time rate for each route at your stop.</p></div>
+              <div class="shot "><img src="media/bus-punct.webp" width="786" height="940" alt="Average delay and on-time rate by route" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Bus, MRT and parking on one map</h3><p>Switch between buses, MRT stations and carparks in one tap.</p></div>
+              <div class="shot "><img src="media/bus-modes.webp" width="786" height="500" alt="The map switched to MRT stations" loading="lazy" decoding="async"></div>
+            </li>
+          </ol>
         </div>
       </li>
 
       <li class="app" style="--tint: #2962ff">
-        <div class="pin">
-          <div class="app-head">
-            <img class="icon" src="/trade/icon-192.png" width="192" height="192" alt="" loading="lazy">
-            <div class="title">
-              <p class="num">02 <span>Markets</span></p>
-              <h2>ChartDesk</h2>
-            </div>
-            <div class="actions">
-              <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
-              <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
-              <a class="open" href="/trade/">Open <span aria-hidden="true">→</span></a>
-            </div>
+        <div class="app-head">
+          <img class="icon" src="/trade/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">02 <span>Markets</span></p>
+            <h2>ChartDesk</h2>
           </div>
-          <p class="tagline">The charting tools you'd usually pay for, free: as many indicators, alerts, watchlists and flags as you like.</p>
-          <div class="gallery" aria-label="ChartDesk screenshots"><div class="track">
-            <figure class="tile tall"><figcaption>Stack indicators, draw your lines</figcaption>
-              <div class="phone" style="--screen: #0b0f17"><video src="media/trade.mp4" poster="media/trade.webp" muted loop playsinline preload="none" aria-label="ChartDesk: adding RSI and stochastic to an Apple chart, then drawing a trend line"></video></div></figure>
-            <figure class="tile duo" style="--ar: 1.300"><figcaption>Every indicator at once</figcaption>
-              <div class="frame"><img src="media/trade-duo.webp" width="1400" height="1077" alt="ChartDesk on a wide phone with moving averages, RSI, stochastic and the watchlist" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 1.026"><figcaption>Price alerts straight to your phone</figcaption>
-              <div class="frame"><img src="media/trade-alert.webp" width="786" height="766" alt="Price alerts for Apple above 360 and below 330" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.625"><figcaption>Unlimited watchlists with colour flags</figcaption>
-              <div class="frame"><img src="media/trade-watch.webp" width="564" height="902" alt="A watchlist with tickers flagged in different colours" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.959"><figcaption>Bring your TradingView watchlists</figcaption>
-              <div class="frame"><img src="media/trade-import.webp" width="786" height="820" alt="Importing a watchlist by pasting TradingView symbols" decoding="async"></div></figure>
-            <figure class="tile win" style="--ar: 1.6"><figcaption>Room to think on a big screen</figcaption>
-              <div class="frame"><img src="media/trade-desk.webp" width="1600" height="1000" alt="ChartDesk on a computer" decoding="async"></div></figure>
-          </div></div>
-          <div class="progress" aria-hidden="true"><span></span></div>
+          <a class="open" href="/trade/">Open <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="tagline">The charting tools you'd usually pay for, free: as many indicators, alerts, watchlists and flags as you like.</p>
+        <div class="story">
+          <figure class="stage">
+            <div class="phone" style="--screen: #0b0f17"><video src="media/trade.mp4" poster="media/trade.webp" muted loop playsinline preload="none" aria-label="ChartDesk: adding RSI and stochastic to an Apple chart, then drawing a trend line"></video></div>
+            <figcaption>Stack indicators, draw your lines</figcaption>
+          </figure>
+          <ol class="features">
+            <li class="feat">
+              <div class="feat-text"><h3>Every indicator at once</h3><p>Moving averages, RSI and stochastic together, with no cap on how many.</p></div>
+              <div class="shot duo"><img src="media/trade-duo.webp" width="1400" height="1077" alt="ChartDesk on a wide phone with moving averages, RSI, stochastic and the watchlist" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Price alerts straight to your phone</h3><p>Set as many as you like; a notification arrives when the price gets there.</p></div>
+              <div class="shot "><img src="media/trade-alert.webp" width="786" height="766" alt="Price alerts for Apple above 360 and below 330" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Unlimited watchlists with colour flags</h3><p>Seven flag colours, a note on any ticker, drag to reorder.</p></div>
+              <div class="shot "><img src="media/trade-watch.webp" width="564" height="902" alt="A watchlist with tickers flagged in different colours" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Bring your TradingView watchlists</h3><p>Paste or import a TradingView export and you're set up in seconds.</p></div>
+              <div class="shot "><img src="media/trade-import.webp" width="786" height="820" alt="Importing a watchlist by pasting TradingView symbols" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Room to think on a big screen</h3><p>Chart, drawing tools and watchlist side by side on a computer.</p></div>
+              <div class="shot win"><img src="media/trade-desk.webp" width="1600" height="1000" alt="ChartDesk on a computer" loading="lazy" decoding="async"></div>
+            </li>
+          </ol>
         </div>
       </li>
 
       <li class="app" style="--tint: #ff5a1f">
-        <div class="pin">
-          <div class="app-head">
-            <img class="icon" src="/vinyl/icon-192.png" width="192" height="192" alt="" loading="lazy">
-            <div class="title">
-              <p class="num">03 <span>Collecting</span></p>
-              <h2>Crate</h2>
-            </div>
-            <div class="actions">
-              <button class="arrow" data-dir="-1" aria-label="Previous screenshots">←</button>
-              <button class="arrow" data-dir="1" aria-label="More screenshots">→</button>
-              <a class="open" href="/vinyl/">Open <span aria-hidden="true">→</span></a>
-            </div>
+        <div class="app-head">
+          <img class="icon" src="/vinyl/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">03 <span>Collecting</span></p>
+            <h2>Crate</h2>
           </div>
-          <p class="tagline">Your vinyl collection in a crate you can flip through, in each record's real colours, and what it's worth today.</p>
-          <div class="gallery" aria-label="Crate screenshots"><div class="track">
-            <figure class="tile tall"><figcaption>Flip through your crate in 3D</figcaption>
-              <div class="phone" style="--screen: #f7f6f3"><video src="media/vinyl.mp4" poster="media/vinyl.webp" muted loop playsinline preload="none" aria-label="Crate: flipping through records in 3D and pulling one out"></video></div></figure>
-            <figure class="tile" style="--ar: 1"><figcaption>Every record in its real vinyl colour</figcaption>
-              <div class="frame"><img src="media/vinyl-colour.webp" width="600" height="600" alt="Belle on split blue and pink vinyl" decoding="async"></div></figure>
-            <figure class="tile duo" style="--ar: 1.354"><figcaption>Your whole crate at a glance</figcaption>
-              <div class="frame"><img src="media/vinyl-duo.webp" width="1400" height="1034" alt="Crate on a wide phone: a wide 3D row of records" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.629"><figcaption>Pull one out and hear it</figcaption>
-              <div class="frame"><img src="media/vinyl-pull.webp" width="629" height="1000" alt="Plastic Love pulled out of its sleeve, with its tracklist" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.640"><figcaption>Prices, pressings and every track</figcaption>
-              <div class="frame"><img src="media/vinyl-detail.webp" width="640" height="1000" alt="A record's page: lowest listing, pressing details and tracklist" decoding="async"></div></figure>
-            <figure class="tile" style="--ar: 0.666"><figcaption>See what your collection is worth</figcaption>
-              <div class="frame"><img src="media/vinyl-list.webp" width="666" height="1000" alt="A list of records with today's prices" decoding="async"></div></figure>
-          </div></div>
-          <div class="progress" aria-hidden="true"><span></span></div>
+          <a class="open" href="/vinyl/">Open <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="tagline">Your vinyl collection in a crate you can flip through, in each record's real colours, and what it's worth today.</p>
+        <div class="story">
+          <figure class="stage">
+            <div class="phone" style="--screen: #f7f6f3"><video src="media/vinyl.mp4" poster="media/vinyl.webp" muted loop playsinline preload="none" aria-label="Crate: flipping through records in 3D and pulling one out"></video></div>
+            <figcaption>Flip through your crate in 3D</figcaption>
+          </figure>
+          <ol class="features">
+            <li class="feat">
+              <div class="feat-text"><h3>Every record in its real vinyl colour</h3><p>Splatters, splits and clear pressings, drawn from each release's details.</p></div>
+              <div class="shot "><img src="media/vinyl-colour.webp" width="600" height="600" alt="Belle on split blue and pink vinyl" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Your whole crate at a glance</h3><p>A wide 3D shelf of every record on bigger screens.</p></div>
+              <div class="shot duo"><img src="media/vinyl-duo.webp" width="1400" height="1034" alt="Crate on a wide phone: a wide 3D row of records" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Pull one out and hear it</h3><p>Tap a sleeve to slide the record out and play the tracks.</p></div>
+              <div class="shot "><img src="media/vinyl-pull.webp" width="629" height="1000" alt="Plastic Love pulled out of its sleeve, with its tracklist" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Prices, pressings and every track</h3><p>Today's lowest price, the exact pressing, and where to listen.</p></div>
+              <div class="shot "><img src="media/vinyl-detail.webp" width="640" height="1000" alt="A record's page: lowest listing, pressing details and tracklist" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>See what your collection is worth</h3><p>Your crate's value from live prices, record by record.</p></div>
+              <div class="shot "><img src="media/vinyl-list.webp" width="666" height="1000" alt="A list of records with today's prices" loading="lazy" decoding="async"></div>
+            </li>
+          </ol>
         </div>
       </li>
 
@@ -175,6 +200,6 @@
     </nav>
   </footer>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
