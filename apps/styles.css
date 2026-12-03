@@ -116,9 +116,12 @@ h2 { font: 650 clamp(38px, 5vw, 60px)/1 var(--sans); letter-spacing: -0.045em; m
 .phone::after { content: ''; position: absolute; top: 18px; left: 50%; width: 30%; height: 20px; margin-left: -15%; border-radius: 10px; background: #111; }
 
 .features { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(48px, 9vh, 96px); padding-bottom: 10vh; }
-.feat { display: grid; gap: 18px; opacity: .3; transform: translate3d(0, 24px, 0); transition: opacity .6s var(--ease), transform .8s var(--ease); }
+.feat { display: grid; gap: 18px; opacity: .42; transform: translate3d(0, 24px, 0); transition: opacity .6s var(--ease), transform .8s var(--ease); }
 .feat.seen { transform: none; }
 .feat.on { opacity: 1; }
+/* Scroll into zoom: the screenshot settles to full size as its point reaches the middle of the screen. */
+.feat .shot { transform: scale(.94); transform-origin: 0 50%; transition: transform .9s var(--ease), box-shadow .9s var(--ease); will-change: transform; }
+.feat.on .shot { transform: none; box-shadow: 0 1px 2px rgba(13, 13, 15, .05), 0 28px 60px -24px rgba(13, 13, 15, .28); }
 .feat h3 { font: 650 clamp(22px, 2.4vw, 30px)/1.15 var(--sans); letter-spacing: -0.03em; margin: 0; }
 .feat p { margin: 8px 0 0; color: var(--ink-2); font-size: 17px; max-width: 46ch; }
 .shot { justify-self: start; display: grid; place-items: center; padding: clamp(16px, 2.4vw, 28px); border-radius: 28px; max-width: 100%;
@@ -131,6 +134,29 @@ h2 { font: 650 clamp(38px, 5vw, 60px)/1 var(--sans); letter-spacing: -0.045em; m
 .shot.win img { border-top: 22px solid transparent; border-radius: 10px;
   background: radial-gradient(circle at 14px 11px, #ff5f57 3.5px, transparent 4px), radial-gradient(circle at 28px 11px, #febc2e 3.5px, transparent 4px), radial-gradient(circle at 42px 11px, #28c840 3.5px, transparent 4px);
   background-color: #e8e8e6; background-origin: border-box; background-repeat: no-repeat; }
+
+/* The floating mini player (narrow screens): the app's video keeps playing in the corner while its screenshots scroll past. */
+.mini { display: none; }
+@media (max-width: 900px) {
+  .mini { display: block; position: fixed; z-index: 20; right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 96px; padding: 4px; border: 0;
+    border-radius: 20px; background: #111; box-shadow: 0 16px 40px -12px rgba(13, 13, 15, .55); cursor: pointer;
+    opacity: 0; transform: translate3d(0, 24px, 0) scale(.6); transform-origin: 100% 100%; pointer-events: none; transition: opacity .35s var(--ease), transform .5s var(--ease); }
+  .mini.show { opacity: 1; transform: none; pointer-events: auto; }
+  .mini video { display: block; width: 100%; aspect-ratio: 786 / 1318; object-fit: cover; border-radius: 16px; background: #222; }
+}
+
+/* Narrow screens: the video first, full size, then the points one under another (the mini player takes over the video). */
+@media (max-width: 900px) {
+  .story { --phone-w: min(240px, 60vw); grid-template-columns: 1fr; gap: 0; margin-top: 28px; }
+  .stage { position: relative; top: auto; padding: 28px 20px 22px; border-radius: 28px; }
+  .features { gap: 48px; padding: 48px 0 8px; }
+  .feat { opacity: 0; }
+  .feat.seen { opacity: 1; }
+  .feat .shot, .feat.on .shot { transform: none; }
+  .shot { justify-self: stretch; padding: 16px; border-radius: 24px; }
+  .shot img { max-height: 62svh; }
+  .shot.duo img, .shot.win img { max-height: none; }
+}
 
 /* "More on the way" */
 .soon { text-align: center; padding: clamp(80px, 12vw, 140px) 0; }
@@ -153,21 +179,8 @@ h2 { font: 650 clamp(38px, 5vw, 60px)/1 var(--sans); letter-spacing: -0.045em; m
   .num { margin-bottom: 6px; }
   .open { padding: 12px 18px; }
   .tagline { margin-top: 12px; font-size: 17px; }
-  /* Phones: the video sits small at the top of the screen while the points scroll underneath it. */
-  .story { --phone-w: 128px; grid-template-columns: 1fr; gap: 0; margin-top: 24px; }
-  .stage { top: calc(8px + env(safe-area-inset-top)); z-index: 3; grid-template-columns: auto 1fr; justify-items: start; align-items: center; gap: 16px; padding: 12px; border-radius: 24px; }
-  .stage figcaption { text-align: left; font-size: 15px; color: var(--ink); font-weight: 600; }
-  .phone { padding: 5px; border-radius: 26px; }
-  .phone video { border-top-width: 18px; border-radius: 21px; }
-  .phone::after { top: 10px; height: 10px; border-radius: 5px; }
-  .features { gap: 44px; padding-top: 36px; padding-bottom: 24px; }
-  .feat { opacity: 0; }
-  .feat.seen { opacity: 1; }
   .feat h3 { font-size: 22px; }
   .feat p { font-size: 16px; }
-  .shot { padding: 14px; border-radius: 22px; }
-  .shot img { max-height: 52svh; }
-  .shot.duo img, .shot.win img { max-height: none; }
   .foot { flex-direction: column; align-items: flex-start; gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {

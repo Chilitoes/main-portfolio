@@ -38,6 +38,31 @@
     feats.forEach((f) => { seen.observe(f); on.observe(f); });
   }
 
+  // ---------- narrow screens: once an app's video scrolls away, it carries on in a mini player in the corner ----------
+  const mini = document.querySelector('.mini'), miniVideo = mini && mini.querySelector('video');
+  const narrow = matchMedia('(max-width: 900px)');
+  const stories = [...document.querySelectorAll('.story')].map((el) => ({ el, stage: el.querySelector('.stage'), video: el.querySelector('.stage video') }));
+  let miniFor = null, mq = false;
+  const updateMini = () => {
+    mq = false;
+    if (!mini || !narrow.matches) { if (miniFor) { mini.classList.remove('show'); miniFor = null; } return; }
+    const h = innerHeight;
+    // The app whose screenshots are on screen while its own video has gone off the top.
+    const s = stories.find((x) => { const r = x.el.getBoundingClientRect(), st = x.stage.getBoundingClientRect(); return st.bottom < 60 && r.bottom > h * 0.8; });
+    if (s === miniFor) return;
+    miniFor = s || null;
+    if (!s) { mini.classList.remove('show'); miniVideo.pause(); return; }
+    if (miniVideo.getAttribute('src') !== s.video.getAttribute('src')) {
+      miniVideo.src = s.video.getAttribute('src'); miniVideo.poster = s.video.poster;
+      miniVideo.addEventListener('loadedmetadata', () => { try { miniVideo.currentTime = s.video.currentTime || 0; } catch (e) {} }, { once: true });
+    }
+    mini.classList.add('show');
+    if (!still) miniVideo.play().catch(() => {});
+  };
+  addEventListener('scroll', () => { if (!mq) { mq = true; requestAnimationFrame(updateMini); } }, { passive: true });
+  narrow.addEventListener && narrow.addEventListener('change', updateMini);
+  if (mini) mini.addEventListener('click', () => miniFor && miniFor.stage.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' }));
+
   // ---------- previews: load before they're on screen, start only once the first frame is ready ----------
   const videos = [...document.querySelectorAll('.phone video')];
   const play = (v) => {
