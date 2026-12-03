@@ -74,7 +74,7 @@
       const edge = a.gallery.offsetLeft + a.gallery.clientWidth;
       a.tiles.forEach((t, i) => {
         const left = a.x[i] - shift + a.gallery.offsetLeft;
-        const k = Math.min(1, Math.max(0, (edge - left) / (vw * 0.45)));
+        const k = Math.min(1, Math.max(0, (edge - left) / Math.min(a.w[i], vw * 0.45)));
         t.style.transform = `scale(${0.9 + 0.1 * k})`;
         t.style.opacity = 0.35 + 0.65 * k;
       });

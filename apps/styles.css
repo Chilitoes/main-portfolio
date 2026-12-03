@@ -131,11 +131,13 @@ html.pinned .gallery { overflow: visible; scroll-snap-type: none; }
 /* The video card: a phone running off the bottom of the card. */
 .tile.tall { width: calc((var(--th) - var(--cap)) * 0.6 + 2 * var(--pad)); padding-bottom: 0; }
 .tile.tall .frame { place-items: start center; }
-.phone { width: 100%; padding: 8px 8px 0; border-radius: 40px 40px 0 0; background: #111 center top / calc(100% - 16px) auto no-repeat; background-origin: content-box;
-  box-shadow: 0 18px 40px -16px rgba(13, 13, 15, .45); cursor: pointer; }
-.phone video { display: block; width: 100%; aspect-ratio: 786 / 1318; object-fit: cover; border-radius: 32px 32px 0 0; background: transparent; }
+.phone { position: relative; width: 100%; padding: 8px 8px 0; border-radius: 40px 40px 0 0; background: #111; box-shadow: 0 18px 40px -16px rgba(13, 13, 15, .45); cursor: pointer; }
+/* The screen: a status-bar strip (with the island) above the app, so its top never sits under the rounded corners. */
+.phone video { display: block; width: 100%; aspect-ratio: 786 / 1318; object-fit: cover; border-top: 34px solid var(--screen, #f6f6f4); border-radius: 32px 32px 0 0;
+  background: var(--screen, #f6f6f4); box-sizing: content-box; }
+.phone::after { content: ''; position: absolute; top: 18px; left: 50%; width: 30%; height: 20px; margin-left: -15%; border-radius: 10px; background: #111; }
 
-/* iPhone Duo: a wide phone with its status column on the right (part of the screenshot). */
+/* Wide phone (the Duo): the screenshot fills the screen edge to edge. */
 .tile.duo .frame img { border: 7px solid #111; border-radius: 26px; }
 
 /* Computer screenshots sit in a simple window. */
@@ -174,7 +176,8 @@ html.pinned .progress { display: block; }
   .tile { border-radius: 24px; }
   .tile figcaption { font-size: 17px; }
   .phone { border-radius: 34px 34px 0 0; }
-  .phone video { border-radius: 27px 27px 0 0; }
+  .phone video { border-radius: 27px 27px 0 0; border-top-width: 28px; }
+  .phone::after { top: 15px; height: 16px; }
   .foot { flex-direction: column; align-items: flex-start; gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
