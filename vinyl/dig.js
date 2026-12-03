@@ -174,7 +174,15 @@ const Dig = (() => {
     }
     // Room after the last snap point so the last record can reach the front, whatever the crate's height.
     const tail = root.querySelector('.dig-tail');
-    const sizeTail = () => { tail.style.height = Math.max(0, scroller.clientHeight - STEP) + 'px'; };
+    const stage = root.querySelector('.dig-stage');
+    const sizeTail = () => {
+      tail.style.height = Math.max(0, scroller.clientHeight - STEP) + 'px';
+      // Sleeve size from the crate's size: sleeves stand 15% up from the bottom, and the record can rise
+      // 44% of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the crate's top edge.
+      const h = stage.clientHeight, w = stage.clientWidth;
+      const size = Math.max(150, Math.min(w * 0.62, (h * 0.85 - 44) / 1.5, 420));
+      stage.style.setProperty('--sw', Math.round(size) + 'px');
+    };
     sizeTail();
     const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
     window.addEventListener('resize', sizeTail);
@@ -202,9 +210,15 @@ const Dig = (() => {
 
   function pullOut(r, fromEl, { art, esc, money, pctHtml, pct, onDetails }) {
     const start = fromEl.getBoundingClientRect();
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const S = Math.round(Math.min(vw * 0.58, 340, vh * 0.42));
-    const cx = vw / 2, cy = Math.min(vh * 0.36, vh - 320);
+    // Lay out in the part of the screen that's actually visible (visualViewport if the page is zoomed),
+    // above the details card: cover plus the record sliding out is about 1.46 covers wide.
+    const vv = window.visualViewport;
+    const vw = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight;
+    const ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
+    const panelH = 230, top = 24 + oy;
+    const room = vh - panelH - 48;
+    const S = Math.round(Math.max(140, Math.min((vw - 32) / 1.5, room * 0.92, 380)));
+    const cx = ox + vw / 2, cy = top + Math.max(S / 2, room / 2);
     const box = { left: cx - S * 0.72, top: cy - S / 2 };
     const look = vinylLook(r.colored ? r.color || r.format : '', r.cover);
     const OUT = S * 0.46;

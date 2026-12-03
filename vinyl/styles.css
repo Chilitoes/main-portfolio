@@ -425,3 +425,38 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
   .dig-sleeve { width: min(40vh, 290px); margin-left: calc(min(40vh, 290px) / -2); }
 }
 .dig-crate { z-index: 1500; } /* in front of every sleeve (sleeves use z-index around 1000) */
+
+/* ---------- iPhone Duo: use the whole screen ----------
+   The status area sits only at the top-right, so only the page header keeps clear of it; everything
+   below runs to the edge. In landscape the rail doesn't add the inset either: its buttons are centred
+   vertically, which already keeps them away from the status area. */
+@media (min-width: 761px) {
+  .nav { width: var(--nav-w); padding-right: 0; }
+  .view { padding-right: calc(var(--nav-w) + 24px); }
+  .picker-bar { right: calc(var(--nav-w) + 16px); }
+  .sheet { padding-right: calc(var(--nav-w) + 16px); }
+}
+@media (max-width: 760px) {
+  .view { padding-right: calc(16px + env(safe-area-inset-left)); padding-left: calc(16px + env(safe-area-inset-left)); }
+  .page-head { padding-right: env(safe-area-inset-right); }
+}
+
+/* Slim one-line header on the crate so the crate itself gets the height. */
+.page-head.compact { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.page-head.compact .big-value { font-size: 30px; margin: 0; }
+.page-head.compact .big-value .cur { font-size: 0.5em; vertical-align: 0.5em; }
+
+/* Taller crate. Sleeve size is set from the crate's height in dig.js (--sw), leaving room above for the
+   record rising out of its sleeve. */
+.dig-scroller, .dig-stage { height: max(380px, calc(100dvh - 205px - env(safe-area-inset-top) - env(safe-area-inset-bottom))) !important; }
+.dig-stage { margin-bottom: calc(-1 * max(380px, calc(100dvh - 205px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))) !important; }
+@media (max-width: 760px) {
+  .dig-scroller, .dig-stage { height: max(380px, calc(100dvh - 255px - env(safe-area-inset-top) - env(safe-area-inset-bottom))) !important; }
+  .dig-stage { margin-bottom: calc(-1 * max(380px, calc(100dvh - 255px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))) !important; }
+}
+.dig-sleeve { width: var(--sw, 260px) !important; margin-left: calc(var(--sw, 260px) / -2) !important; bottom: 15% !important; }
+.dig-crate { height: 21%; }
+@media (max-width: 760px) {
+  /* The status area is only at the top, so the bottom bar spreads across the whole width. */
+  .nav { padding-right: calc(8px + env(safe-area-inset-left)); }
+}
