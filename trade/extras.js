@@ -9,6 +9,17 @@
 const Updates = (() => {
   const RELEASES = [
     {
+      id: '2026-12-04',
+      date: '4 Dec 2026',
+      title: 'Smoother on iPhone and foldables',
+      items: [
+        'No more zooming in when you type a drawing price or a ticker.',
+        'Toolbar and top bar line up and stay clear of the status bar on wide phones and foldables.',
+        'Your account shows just your display name to change; your username stays fixed.',
+        "What's new opens by itself when there's something new; the Home Screen guide shows only on phones.",
+      ],
+    },
+    {
       id: '2026-12-03b',
       date: '3 Dec 2026',
       title: 'Drag, rename and install',

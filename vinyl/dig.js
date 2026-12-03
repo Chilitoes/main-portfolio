@@ -86,7 +86,7 @@ const Dig = (() => {
   }
 
   // ---------- the crate ----------
-  function mount(root, records, { art, esc, money, pctHtml, pct, onDetails }) {
+  function mount(root, records, { art, esc, money, pctHtml, pct, onDetails, tracks }) {
     if (!records.length) {
       root.innerHTML = '<div class="empty"><h3>Nothing to dig through</h3><p>Add some records first.</p></div>';
       return;
@@ -97,8 +97,8 @@ const Dig = (() => {
         <div class="dig-scroller" tabindex="0" aria-label="Crate: scroll to flip through records, press Enter to pull one out">
           <span class="dig-hint">Scroll to flip · tap to pull out</span><span class="dig-count"></span>
           <div class="dig-stage">
-            ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(r.hdCover || r.cover || r.thumb, r.title)}</div><div class="shade"></div></div>`).join('')}
-            <div class="dig-crate"><span class="hole"></span></div>
+            ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(r.hdCover || r.cover || r.thumb, r.title)}</div><div class="spine-flat"><span>${esc(r.title)} · ${esc(r.artist)}</span></div><div class="shade"></div></div>`).join('')}
+            <div class="dig-crate"></div>
           </div>
           ${records.map(() => '<div class="dig-snap"></div>').join('')}
           <div class="dig-tail"></div>
@@ -112,7 +112,12 @@ const Dig = (() => {
       const peek = el.querySelector('.peek');
       peek.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
       const url = r.hdCover || r.cover || r.thumb; // the label is big now, so use the sharpest art
-      if (url) peek.querySelector('.peek-label').style.backgroundImage = `url("${String(url).replace(/"/g, '%22')}")`;
+      if (url) {
+        const css = `url("${String(url).replace(/"/g, '%22')}")`;
+        peek.querySelector('.peek-label').style.backgroundImage = css;
+        // Spines take their colour from the cover (stretched and darkened in CSS).
+        el.querySelector('.spine-flat').style.backgroundImage = css;
+      }
       return peek;
     });
     const info = {
@@ -155,23 +160,21 @@ const Dig = (() => {
     }
 
     function placeSideways(el, i, d, w) {
-      // The middle record faces you; neighbours turn edge-on and pack together, like flipping through a row.
+      // The middle record faces you; the others narrow into their spines (a band coloured from the cover,
+      // title running down it), packed side by side like records standing in a row. Plain 2D, so it looks
+      // the same in every browser.
       const ad = Math.abs(d), sgn = Math.sign(d) || 1;
-      let x, rot, z;
-      if (ad < 1) {
-        const e = ad * ad * (3 - 2 * ad);
-        x = sgn * e * w * 0.72;
-        rot = -sgn * e * 70;
-        z = 50 * (1 - e);
-      } else {
-        x = sgn * (w * 0.72 + (ad - 1) * w * 0.17);
-        rot = -sgn * (70 + Math.min(6, (ad - 1) * 1.5));
-        z = -(ad - 1) * 14;
-      }
-      el.style.transform = `translate3d(${x}px, 0, ${z}px) rotateY(${rot}deg)`;
+      const sp = Math.max(18, Math.round(w * 0.085)), gap = 4;
+      const e = ad >= 1 ? 1 : ad * ad * (3 - 2 * ad);
+      const k = sp / w + (1 - sp / w) * (1 - e);
+      const x = ad >= 1 ? sgn * (w / 2 + sp / 2 + gap + (ad - 1) * (sp + gap)) : sgn * e * (w / 2 + sp / 2 + gap);
+      el.style.transform = `translate3d(${x}px, 0, 0) scaleX(${k})`;
       el.style.zIndex = String(1000 - Math.round(ad * 10));
+      const spine = el.querySelector('.spine-flat');
+      spine.style.opacity = e;
+      spine.firstElementChild.style.transform = `scaleX(${1 / k})`;
       const near = Math.max(0, 1 - ad * 1.6);
-      return { shadeA: Math.min(0.5, ad * 0.11), opacity: ad > 8 ? Math.max(0, 9 - ad) : 1, rise: near * near * (3 - 2 * near) };
+      return { shadeA: e * 0.15, opacity: ad > 14 ? 0 : 1, rise: near * near * (3 - 2 * near) };
     }
 
     function layout() {
@@ -180,14 +183,16 @@ const Dig = (() => {
       const w = parseFloat(getComputedStyle(stage).getPropertyValue('--sw')) || 260;
       sleeves.forEach((el, i) => {
         const d = i - f;
-        const hidden = sideways ? Math.abs(d) > 9 : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT;
+        const hidden = sideways ? Math.abs(d) > 14 : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT;
         if (hidden) {
           el.style.display = 'none';
           return;
         }
         el.style.display = '';
+        if (!sideways) el.querySelector('.spine-flat').style.opacity = 0;
         const { shadeA, opacity, rise } = sideways ? placeSideways(el, i, d, w) : placeUpright(el, i, d, f);
         // The front record rises out of its sleeve, turning with the scroll; it tucks back in as it passes.
+        // Sideways the sleeve has thickness, so the record sits halfway into it.
         peeks[i].style.transform = `translateY(${-rise * (sideways ? 34 : 44)}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
         el.style.opacity = opacity;
         el.querySelector('.shade').style.opacity = shadeA;
@@ -235,6 +240,7 @@ const Dig = (() => {
       const h = stage.clientHeight, w = stage.clientWidth;
       const size = Math.max(150, Math.min(sideways ? w * 0.36 : w * 0.62, (h * 0.85 - 44) / (sideways ? 1.36 : 1.5), 520));
       stage.style.setProperty('--sw', Math.round(size) + 'px');
+      stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
       if (wasSideways !== sideways) goTo(keep, false);
     };
     sizeTail();
@@ -249,7 +255,7 @@ const Dig = (() => {
     }, { passive: false });
     layout();
 
-    const open = (i) => pullOut(records[i], sleeves[i], { art, esc, money, pctHtml, pct, onDetails });
+    const open = (i) => pullOut(records[i], sleeves[i], { art, esc, money, pctHtml, pct, onDetails, tracks });
     sleeves.forEach((el) => el.addEventListener('click', () => {
       const i = Number(el.dataset.i);
       if (i === current) open(i);
@@ -268,18 +274,38 @@ const Dig = (() => {
   const SPRING = 'cubic-bezier(.22,1.28,.36,1)'; // a little overshoot, like something light settling
   const EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
 
-  function pullOut(r, fromEl, { art, esc, money, pctHtml, pct, onDetails }) {
+  function pullOut(r, fromEl, { art, esc, money, pctHtml, pct, onDetails, tracks }) {
     const start = fromEl.getBoundingClientRect();
     // Lay out in the part of the screen that's actually visible (visualViewport if the page is zoomed),
     // above the details card: cover plus the record sliding out is about 1.46 covers wide.
     const vv = window.visualViewport;
     const vw = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight;
     const ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
-    const panelH = 230, top = 24 + oy;
-    const room = vh - panelH - 48;
-    const S = Math.round(Math.max(140, Math.min((vw - 32) / 1.5, room * 0.92, 380)));
-    const cx = ox + vw / 2, cy = top + Math.max(S / 2, room / 2);
+    // Landscape: record on the left, details and tracklist in a panel on the right.
+    // Portrait: record on top, details (with a short scrolling tracklist) in a card underneath.
+    const side = vw > vh * 1.15 && vw >= 700;
+    const panelW = side ? Math.round(Math.min(440, vw * 0.4)) : 0;
+    let S, cx, cy;
+    if (side) {
+      const areaW = vw - panelW - 72;
+      S = Math.round(Math.max(160, Math.min(areaW / 1.5, vh - 96, 460)));
+      cx = ox + 24 + areaW / 2;
+      cy = oy + vh / 2;
+    } else {
+      const panelH = 330, top = 24 + oy;
+      const room = vh - panelH - 48;
+      S = Math.round(Math.max(140, Math.min((vw - 32) / 1.5, room * 0.92, 380)));
+      cx = ox + vw / 2;
+      cy = top + Math.max(S / 2, room / 2);
+    }
     const box = { left: cx - S * 0.72, top: cy - S / 2 };
+    const panelIn = side
+      ? [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'translateX(0)' }]
+      : [{ opacity: 0, transform: 'translate(-50%, 28px) scale(.96)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }];
+    const panelOut = side
+      ? [{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(30px)' }]
+      : [{ opacity: 1, transform: 'translate(-50%, 0)' }, { opacity: 0, transform: 'translate(-50%, 20px)' }];
+    let audio = null;
     const look = vinylLook(r.colored ? r.color || r.format : '', r.cover);
     const OUT = S * 0.46;
     const fast = reduced();
@@ -295,11 +321,12 @@ const Dig = (() => {
         <div class="sheen"></div>
       </div>
       <div class="pull-cover" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">${art(r.hdCover || r.cover || r.thumb, r.title)}<div class="gloss"></div></div>
-      <div class="pull-panel">
+      <div class="pull-panel ${side ? 'side' : ''}" ${side ? `style="width:${panelW}px"` : ''}>
         <div class="t">${esc(r.title)}</div>
         <div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div>
         ${r.colored ? `<div class="pull-color"><span class="swatch-disc" style="background:${look.background}"></span>${esc(r.color || 'Coloured vinyl')}</div>` : ''}
         <div class="pull-price"><b>${money(r.value)}</b>${change ? `<span>${change} in 30 days</span>` : ''}</div>
+        <div class="pull-tracks"><div class="pull-tracks-h">Tracklist</div><ol class="tracks"><li class="muted" style="padding:6px 0">Loading…</li></ol></div>
         <div class="row2"><button class="btn primary" data-act="details">Full details</button><button class="btn" data-act="back">Put it back</button></div>
       </div>`;
     document.body.appendChild(overlay);
@@ -330,8 +357,7 @@ const Dig = (() => {
         disc.style.opacity = '1';
         vinyl.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(240deg)' }], { duration: fast ? 1 : 760, easing: EASE_OUT, fill: 'forwards' });
         cover.animate([{ transform: settled }, { transform: nudged }], { duration: fast ? 1 : 720, easing: SPRING, fill: 'forwards' });
-        panel.animate([{ opacity: 0, transform: 'translate(-50%, 28px) scale(.96)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }],
-          { duration: fast ? 1 : 520, delay: fast ? 0 : 160, easing: SPRING, fill: 'forwards' });
+        panel.animate(panelIn, { duration: fast ? 1 : 520, delay: fast ? 0 : 160, easing: SPRING, fill: 'forwards' });
         return disc.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${OUT}px)` }], { duration: fast ? 1 : 720, easing: SPRING, fill: 'forwards' }).finished;
       })
       .then(() => {
@@ -346,7 +372,8 @@ const Dig = (() => {
       if (closing) return;
       closing = true;
       vinyl.classList.remove('spin');
-      panel.animate([{ opacity: 1, transform: 'translate(-50%, 0)' }, { opacity: 0, transform: 'translate(-50%, 20px)' }], { duration: 180, fill: 'forwards', easing: 'ease-in' });
+      if (audio) audio.pause();
+      panel.animate(panelOut, { duration: 180, fill: 'forwards', easing: 'ease-in' });
       vinyl.animate([{ transform: 'rotate(240deg)' }, { transform: 'rotate(40deg)' }], { duration: fast ? 1 : 380, easing: 'ease-in', fill: 'forwards' });
       disc.animate([{ transform: `translateX(${OUT}px)` }, { transform: 'translateX(0px)' }], { duration: fast ? 1 : 380, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' })
         .finished.then(() => {
@@ -371,6 +398,36 @@ const Dig = (() => {
       else if ((act && act.dataset.act === 'back') || e.target === overlay) close();
     });
     panel.querySelector('[data-act="details"]').focus({ preventScroll: true });
+
+    // Tracklist with 30-second previews, loaded while the record slides out.
+    if (tracks) {
+      const list = panel.querySelector('.pull-tracks .tracks');
+      tracks(r).then(({ tracklist, previews }) => {
+        const items = tracklist.filter((t) => !t.heading);
+        if (!items.length) { list.innerHTML = '<li class="muted" style="padding:6px 0">No tracklist on Discogs.</li>'; return; }
+        const norm = (t) => (t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]+/g, '');
+        const byTitle = new Map(previews.map((p) => [norm(p.title), p.preview]));
+        list.innerHTML = tracklist.map((t, i) => t.heading ? `<li class="trk-head">${esc(t.title)}</li>`
+          : `<li class="trk" data-i="${i}"><button class="play" aria-label="Play preview" disabled>▶</button><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></li>`).join('');
+        list.querySelectorAll('.trk').forEach((li) => {
+          const t = tracklist[Number(li.dataset.i)];
+          const url = byTitle.get(norm(t.title)) || (previews.length === items.length ? previews[items.indexOf(t)].preview : null);
+          if (!url) return;
+          const btn = li.querySelector('.play');
+          btn.disabled = false;
+          btn.onclick = () => {
+            const was = li.classList.contains('playing');
+            if (audio) audio.pause();
+            list.querySelectorAll('.trk.playing').forEach((x) => x.classList.remove('playing'));
+            if (was) return;
+            audio = new Audio(url);
+            audio.play().catch(() => {});
+            audio.onended = () => li.classList.remove('playing');
+            li.classList.add('playing');
+          };
+        });
+      }).catch(() => { list.innerHTML = '<li class="muted" style="padding:6px 0">Tracklist unavailable right now.</li>'; });
+    }
   }
 
   return { mount, pullOut, colorFor, vinylLook };

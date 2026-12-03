@@ -126,6 +126,51 @@
   }
   const ownsRelease = (releaseId, list) => !!state.mine && state.mine[list].some((r) => r.releaseId === releaseId);
 
+  function unmarkWished(btn, label) {
+    if (!btn) return;
+    btn.classList.remove('wished');
+    btn.textContent = label;
+    btn.disabled = false;
+  }
+  // Tap -> the heart turns red and pops at once; markWished(btn, record) again records the saved row.
+  async function addToWishlist(btn, releaseId, label) {
+    markWished(btn);
+    try {
+      const added = await api('POST', '/me/records', { releaseId, list: 'wishlist' });
+      markWished(null, added);
+      toast('Added to your wishlist');
+      return added;
+    } catch (e) {
+      unmarkWished(btn, label);
+      throw e;
+    }
+  }
+  // A wishlist add shows straight away: the heart turns red and pops, and the nav's Wishlist bumps.
+  function markWished(btn, record) {
+    if (record) {
+      if (state.mine) state.mine.wishlist.push(record);
+      else loadMine(true).catch(() => {}); // not loaded yet: fetch it, so the heart stays red when you come back
+      return;
+    }
+    if (btn) {
+      btn.classList.add('wished');
+      btn.textContent = '♥ On your wishlist';
+      btn.disabled = true;
+      btn.classList.remove('heart-pop');
+      void btn.offsetWidth;
+      btn.classList.add('heart-pop');
+    }
+    const nav = document.querySelector('.nav-item[data-tab="wishlist"]');
+    if (nav) {
+      nav.classList.remove('bump');
+      void nav.offsetWidth;
+      nav.classList.add('bump');
+      if (!nav.querySelector('.badge-dot')) nav.insertAdjacentHTML('beforeend', '<span class="badge-dot"></span>');
+      setTimeout(() => nav.classList.remove('bump'), 700);
+    }
+  }
+
+
   // ---------- router ----------
   const routes = {
     crate: renderCrate,
@@ -139,6 +184,7 @@
     const [, name = 'crate', arg] = (location.hash || '#/crate').split('/');
     const fn = routes[name] || renderCrate;
     document.querySelectorAll('.nav-item').forEach((a) => a.classList.toggle('active', a.dataset.tab === (name === 'u' ? '' : name)));
+    if (name === 'wishlist') document.querySelectorAll('.badge-dot').forEach((d) => d.remove());
     closeSheet();
     view.className = 'view';
     view.innerHTML = '<div class="spinner"></div>';
@@ -229,7 +275,7 @@
         <div class="eyebrow">${esc(title)}</div>
         <hr class="rule">
         <div class="big-value"><span class="cur">S$</span>${money(total, false)}</div>
-        ${tab === 'dig' && records.length ? '<div class="seg crate-tabs" role="tablist"><button data-v="crate" class="on">Crate</button><button data-v="stats">Stats</button></div>' : ''}
+        ${tab === 'dig' && records.length ? '<div class="seg crate-tabs" role="tablist"><button data-v="crate" class="on">Crate</button><button data-v="list">List</button><button data-v="stats">Stats</button></div>' : ''}
         <p class="sub">${isWish ? 'to buy everything at today\'s lowest prices' : `${records.length} record${records.length === 1 ? '' : 's'}`}${unpriced ? ` · ${unpriced} with no listings, not counted` : ''}</p>
         ${owner && !isWish ? `<div class="chip-row"><span class="chip solid">${paidOnes.length
           ? `Paid ${money(paidTotal)} · ${pctHtml(pct(paidValue, paidTotal))}`
@@ -265,6 +311,10 @@
               .map(([v, l]) => `<option value="${v}" ${state.prefs.sort === v ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select>
           </div>
           <div id="digBox"></div>
+          <div id="listBox" class="list-view">
+            <div class="searchbar"><span class="muted">⌕</span><input id="listQ" type="search" placeholder="Search this crate" value="${esc(state.prefs.q)}"></div>
+            <ul class="records" id="recList"></ul>
+          </div>
           <aside class="crate-side"><div class="section-title">Your crate in numbers</div><div id="statsBox"></div></aside>
         </div>`;
       // Phones: Crate and Stats are separate views, so scrolling the crate never scrolls the page.
@@ -274,12 +324,35 @@
         $('.crate-layout').dataset.view = b.dataset.v;
         window.scrollTo(0, 0);
         if (b.dataset.v === 'crate') window.dispatchEvent(new Event('resize'));
+        else if (b.dataset.v === 'list') drawList();
         else revealOnScroll($('#statsBox'));
       }));
-      const mountDig = () => {
+      // List: every record, with search, the same filters and sort as the crate.
+      const drawList = () => {
         const rows = filtered(records);
+        $('#recList').innerHTML = rows.length ? rows.map(recordRow).join('') : '<li class="empty">No records match.</li>';
+      };
+      $('#listQ').oninput = (e) => { state.prefs.q = e.target.value; drawList(); };
+      $('#recList').onclick = (e) => {
+        const li = e.target.closest('.rec');
+        if (li) openRecord(records.find((r) => r.id === Number(li.dataset.id)), { owner, onChange: rerender || route });
+      };
+      const mountDig = () => {
+        drawList();
+        // The crate ignores the List search box; filters and sort apply to both.
+        const q = state.prefs.q;
+        state.prefs.q = '';
+        const rows = filtered(records);
+        state.prefs.q = q;
         if (!rows.length) { $('#digBox').innerHTML = '<div class="empty">No records match.</div>'; return; }
-        Dig.mount($('#digBox'), rows, { art, esc, money, pctHtml, pct, onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }) });
+        Dig.mount($('#digBox'), rows, {
+          art, esc, money, pctHtml, pct,
+          onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }),
+          tracks: async (r) => {
+            const [rel, pv] = await Promise.all([api('GET', '/releases/' + r.releaseId), api('GET', `/releases/${r.releaseId}/previews`).catch(() => ({ tracks: [] }))]);
+            return { tracklist: rel.tracklist || [], previews: pv.tracks || [] };
+          },
+        });
       };
       const savePrefs = () => save(PREFS_KEY, state.prefs);
       $('#fColored').onclick = (e) => { state.prefs.colored = !state.prefs.colored; e.currentTarget.classList.toggle('on', state.prefs.colored); savePrefs(); mountDig(); };
@@ -459,7 +532,7 @@
         </div>` : `
         <div class="row2">
           <button class="btn primary" id="addMine" ${ownsRelease(r.releaseId, 'collection') ? 'disabled' : ''}>${ownsRelease(r.releaseId, 'collection') ? 'In your crate' : 'I have this too'}</button>
-          <button class="btn" id="wantMine" ${ownsRelease(r.releaseId, 'wishlist') ? 'disabled' : ''}>${ownsRelease(r.releaseId, 'wishlist') ? 'On your wishlist' : 'Add to wishlist'}</button>
+          <button class="btn ${ownsRelease(r.releaseId, 'wishlist') ? 'wished' : ''}" id="wantMine" ${ownsRelease(r.releaseId, 'wishlist') ? 'disabled' : ''}>${ownsRelease(r.releaseId, 'wishlist') ? '♥ On your wishlist' : '♡ Add to wishlist'}</button>
         </div>`}
       <p style="margin:16px 0 0;font-size:13px"><a href="https://www.discogs.com/release/${r.releaseId}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">View on Discogs ↗</a></p>
       <p id="recErr" class="error"></p>`, (root) => {
@@ -591,10 +664,11 @@
       } else {
         const add = async (list) => {
           if (!state.session) return openSignIn();
+          if (list === 'wishlist') return addToWishlist($('#wantMine', root), r.releaseId, '♡ Add to wishlist').catch(err);
           try {
             await api('POST', '/me/records', { releaseId: r.releaseId, list });
             state.mine = null;
-            toast(list === 'collection' ? 'Added to your crate' : 'Added to your wishlist');
+            toast('Added to your crate');
             closeSheet();
           } catch (e) { err(e); }
         };
@@ -802,16 +876,15 @@
       const inCrate = sel && ownsRelease(sel.id, 'collection');
       $('#pAdd').textContent = inCrate ? 'Already in your crate' : '＋ Add to crate';
       if (inCrate) $('#pAdd').disabled = true;
+      // The heart shows whether this pressing is already on your wishlist.
+      const wished = sel && ownsRelease(sel.id, 'wishlist');
+      $('#pWish').classList.toggle('wished', !!wished);
+      $('#pWish').textContent = wished ? '♥ On your wishlist' : '♡ Wishlist';
+      if (wished) $('#pWish').disabled = true;
     };
     const pressing = () => ({ ...st.all[st.selected], artist: album.artist, title: st.all[st.selected].title || album.title });
     $('#pAdd').onclick = () => openAdd(pressing(), { collectionOnly: true });
-    $('#pWish').onclick = async () => {
-      try {
-        await api('POST', '/me/records', { releaseId: pressing().id, list: 'wishlist' });
-        state.mine = null;
-        toast('Added to your wishlist');
-      } catch (e) { toast(e.message); }
-    };
+    $('#pWish').onclick = () => addToWishlist($('#pWish'), pressing().id, '♡ Wishlist').catch((e) => toast(e.message));
 
     async function load(p) {
       try {
@@ -844,12 +917,19 @@
         <label class="field">What you paid (S$, optional)<input class="input" id="addPaid" type="text" inputmode="decimal" placeholder="e.g. 45"></label>
         <div class="row2">${gradeSelect('addMedia', '', 'Vinyl condition')}${gradeSelect('addSleeve', '', 'Sleeve condition')}</div>
         <button class="btn primary wide" id="addCrate" ${inCrate ? 'disabled' : ''}>${inCrate ? 'Already in your crate' : 'Add to my crate'}</button>
-        ${collectionOnly ? '' : '<button class="btn wide" id="addWish">Add to wishlist</button>'}
+        ${collectionOnly ? '' : `<button class="btn wide ${ownsRelease(r.id, 'wishlist') ? 'wished' : ''}" id="addWish" ${ownsRelease(r.id, 'wishlist') ? 'disabled' : ''}>${ownsRelease(r.id, 'wishlist') ? '♥ On your wishlist' : '♡ Add to wishlist'}</button>`}
         <p id="addErr" class="error"></p>
       </div>`, (root) => {
       const add = async (list, btn) => {
         btn.disabled = true;
         $('#addErr', root).textContent = '';
+        if (list === 'wishlist') {
+          try {
+            await addToWishlist(btn, r.id, '♡ Add to wishlist');
+            setTimeout(closeSheet, 700); // let the heart pop before the sheet goes
+          } catch (e) { $('#addErr', root).textContent = e.message; }
+          return;
+        }
         try {
           const raw = $('#addPaid', root).value.replace(/[^\d.]/g, '');
           const body = { releaseId: r.id, list, paid: list === 'collection' && raw ? parseFloat(raw) : null };
@@ -857,7 +937,7 @@
           const added = await api('POST', '/me/records', body);
           state.mine = null;
           closeSheet();
-          toast(`${list === 'collection' ? 'Added to your crate' : 'Added to your wishlist'}${added.value != null ? ' · worth ' + money(added.value) : ''}`);
+          toast(`Added to your crate${added.value != null ? ' · worth ' + money(added.value) : ''}`);
         } catch (e) {
           $('#addErr', root).textContent = e.message;
           btn.disabled = false;

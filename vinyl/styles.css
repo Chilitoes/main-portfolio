@@ -473,3 +473,29 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .dig-scroller.sideways .dig-tail { flex: 0 0 auto; height: auto; }
 .dig-scroller.sideways .dig-sleeve { transform-origin: 50% 100%; }
 
+
+/* ---------- crate page views: Crate · List · Stats ---------- */
+.list-view { display: none; }
+.crate-layout[data-view="list"] .list-view { display: block; }
+.crate-layout[data-view="list"] #digBox, .crate-layout[data-view="list"] .crate-side { display: none; }
+.crate-layout[data-view="stats"] .list-view { display: none; }
+.view.fit:has(.crate-layout[data-view="list"]) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+@media (min-width: 761px) { .view.fit:has(.crate-layout[data-view="list"]) { padding-bottom: 40px; } }
+.list-view .records { margin-top: 4px; }
+.rec-value.none .na { color: var(--faint); }
+
+/* ---------- pull-out: tracklist ---------- */
+.pull-tracks { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; max-height: 24vh; overflow-y: auto; scrollbar-width: thin; }
+.pull-tracks-h { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+/* Landscape: a panel on the right running the full height, the tracklist taking the space. */
+.pull-panel.side { left: auto; right: calc(24px + env(safe-area-inset-right)); top: calc(24px + env(safe-area-inset-top)); bottom: calc(24px + env(safe-area-inset-bottom)); transform: none; display: flex; flex-direction: column; }
+.pull-panel.side .pull-tracks { flex: 1; max-height: none; min-height: 0; }
+
+/* ---------- sideways: side records narrow into spines ---------- */
+.dig-sleeve .spine-flat { position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; border-radius: 2px; overflow: hidden;
+  background: #222 center / 2400% 140% no-repeat; display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 2px 0 0 rgba(255,255,255,.14), inset -2px 0 0 rgba(0,0,0,.45); }
+.dig-sleeve .spine-flat::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.4), rgba(0,0,0,.12) 50%, rgba(0,0,0,.45)); }
+.dig-sleeve .spine-flat span { position: relative; writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 92%;
+  font-size: 11px; font-weight: 600; letter-spacing: .03em; color: rgba(255,255,255,.95); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.dig-scroller.sideways .dig-sleeve { transform-origin: 50% 100%; }
