@@ -99,6 +99,7 @@
     if (mount) mount($('#sheetBody'));
   }
   function closeSheet() {
+    stopPreview();
     sheet.classList.add('hidden');
     $('#sheetBody').innerHTML = '';
   }
@@ -328,7 +329,9 @@
         <div class="card"><h4>Decades</h4>${bars(count((r) => (r.year ? Math.floor(r.year / 10) * 10 + 's' : 'Unknown')))}</div>
         <div class="card"><h4>Pressings</h4>${bars({ Coloured: records.filter((r) => r.colored).length, Black: records.filter((r) => !r.colored).length })}</div>
         <div class="card"><h4>Top artists</h4>${bars(count((r) => r.artist))}</div>
+        ${owner ? `<div class="card"><h4>Insurance &amp; backup</h4><p class="muted" style="margin:0 0 10px;font-size:14px">A spreadsheet of every record with condition, what you paid and today's value.</p><button class="btn" id="csvBtn">Download CSV</button></div>` : ''}
       </div>`;
+    if (owner) $('#csvBtn').onclick = () => exportCsv(records, username);
     body.querySelectorAll('.mini li[data-id]').forEach((li) => (li.onclick = () => openRecord(records.find((r) => r.id === Number(li.dataset.id)), { owner, onChange: () => route() })));
     try {
       const h = await api('GET', `/users/${encodeURIComponent(username)}/history`);
@@ -339,26 +342,67 @@
   }
 
   // ---------- record details ----------
+  let previewAudio = null;
+  function stopPreview() {
+    if (previewAudio) { previewAudio.pause(); previewAudio = null; }
+    document.querySelectorAll('.trk.playing').forEach((t) => t.classList.remove('playing'));
+  }
+
+  // Phone photos are shrunk to 1280px JPEG before upload, so they're small and quick.
+  function shrinkPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => reject(new Error("That photo couldn't be opened."));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  const normTitle = (t) => (t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^0-9a-z぀-ヿ一-鿿]+/g, '');
+
   async function openRecord(r, { owner, onChange }) {
     if (!r) return;
     const change = pct(r.value, r.value30);
     const facts = [[r.label, r.catno].filter(Boolean).join(' · '), [r.country, r.year].filter(Boolean).join(' · '), r.format, r.genres.concat(r.styles).slice(0, 4).join(', ')].filter(Boolean);
     const gain = owner && r.paid != null && r.value != null ? pct(r.value, r.paid) : null;
+    const photoUrl = (p) => API + '/' + p.url;
+    const photosHtml = (photos) => photos.map((p) => `<div class="photo"><a href="${esc(photoUrl(p))}" target="_blank" rel="noopener"><img src="${esc(photoUrl(p))}" alt="Condition photo" loading="lazy"></a>${owner ? `<button class="photo-x" data-photo="${p.id}" aria-label="Delete photo">×</button>` : ''}</div>`).join('');
     openSheet(`
       <div class="detail-top">${art(r.cover || r.thumb, r.title)}
         <div><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
         <div class="facts">${facts.map(esc).join('<br>')}</div></div></div>
       <div class="money">
-        <div><span>Worth now</span><b>${money(r.value)}</b></div>
+        <div><span>Lowest listing</span><b>${money(r.value)}</b></div>
         <div><span>30 days</span><b>${pctHtml(change) || '—'}</b></div>
         ${owner && r.list === 'collection' ? `<div><span>Your return</span><b>${pctHtml(gain) || '—'}</b></div>` : `<div><span>For sale</span><b>${r.forSale ?? '—'}</b></div>`}
       </div>
-      <p class="muted" style="font-size:12px;margin:-4px 0 14px">Worth = lowest price on the Discogs marketplace right now, in SGD.${r.priceAt ? ' Updated ' + ago(r.priceAt) + '.' : ''}</p>
-      <div id="relChart" style="margin-bottom:14px"></div>
+      <p class="muted" style="font-size:12px;margin:-4px 0 12px">Lowest price someone is asking on Discogs right now, in SGD.${r.priceAt ? ' Updated ' + ago(r.priceAt) + '.' : ''}</p>
+      <div id="salesBox"></div>
+      <div id="relChart" style="margin-bottom:12px"></div>
+
+      <div class="card" style="margin-bottom:12px"><h4>Condition</h4>
+        ${owner && r.list === 'collection'
+          ? `<div class="row2">${gradeSelect('media', r.media, 'Vinyl')}${gradeSelect('sleeve', r.sleeve, 'Sleeve')}</div>`
+          : `<p style="margin:0">${r.media || r.sleeve ? `Vinyl <b>${esc(gradeShort(r.media) || '—')}</b> · Sleeve <b>${esc(gradeShort(r.sleeve) || '—')}</b>` : '<span class="muted">Not graded</span>'}</p>`}
+        <div class="photos" id="photos">${photosHtml(r.photos || [])}</div>
+        ${owner && r.list === 'collection' ? `<label class="btn" style="margin-top:10px;cursor:pointer">📷 Add photo<input type="file" accept="image/*" id="photoIn" hidden></label>` : ''}
+      </div>
+
+      <div class="card" style="margin-bottom:12px"><h4>Tracklist</h4><div id="tracks"><div class="spinner" style="margin:10px auto"></div></div>
+        <div class="row2" id="listenLinks" style="margin-top:10px"></div></div>
+
       ${owner ? `
         <div class="stack">
           ${r.list === 'collection' ? `<label class="field">What you paid (S$)<input class="input" id="paid" type="text" inputmode="decimal" value="${r.paid ?? ''}" placeholder="e.g. 45"></label>` : ''}
-          <label class="field">Notes<textarea class="input" id="notes" maxlength="500" placeholder="Condition, where you got it…">${esc(r.notes)}</textarea></label>
+          <label class="field">Notes<textarea class="input" id="notes" maxlength="500" placeholder="Where you got it, signed copy…">${esc(r.notes)}</textarea></label>
           <button class="btn primary wide" id="saveRec">Save</button>
           <div class="row2">
             ${r.list === 'wishlist' ? '<button class="btn" id="moveRec">I got it · move to crate</button>' : '<button class="btn" id="moveRec">Move to wishlist</button>'}
@@ -369,13 +413,88 @@
           <button class="btn primary" id="addMine" ${ownsRelease(r.releaseId, 'collection') ? 'disabled' : ''}>${ownsRelease(r.releaseId, 'collection') ? 'In your crate' : 'I have this too'}</button>
           <button class="btn" id="wantMine" ${ownsRelease(r.releaseId, 'wishlist') ? 'disabled' : ''}>${ownsRelease(r.releaseId, 'wishlist') ? 'On your wishlist' : 'Add to wishlist'}</button>
         </div>`}
-      <p style="margin:16px 0 0;font-size:13px"><a href="https://www.discogs.com/release/${r.releaseId}" target="_blank" rel="noopener" style="color:var(--accent)">View on Discogs ↗</a></p>
+      <p style="margin:16px 0 0;font-size:13px"><a href="https://www.discogs.com/release/${r.releaseId}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">View on Discogs ↗</a></p>
       <p id="recErr" class="error"></p>`, (root) => {
       const err = (e) => ($('#recErr', root).textContent = e.message);
-      api('GET', '/releases/' + r.releaseId).then((rel) => {
+      const releaseP = api('GET', '/releases/' + r.releaseId);
+
+      // Price history, have/want and tracklist come from the release.
+      releaseP.then((rel) => {
         if (rel.history.length > 1) $('#relChart', root).innerHTML = `<div class="card"><h4>Price history</h4>${lineChart(rel.history)}</div>`;
+        const tracks = rel.tracklist || [];
+        $('#tracks', root).innerHTML = tracks.length
+          ? `<ol class="tracks">${tracks.map((t, i) => t.heading ? `<li class="trk-head">${esc(t.title)}</li>`
+              : `<li class="trk" data-i="${i}"><button class="play" aria-label="Play preview" disabled>▶</button><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></li>`).join('')}</ol>`
+          : '<p class="muted" style="margin:0">Discogs has no tracklist for this pressing.</p>';
+        const q = encodeURIComponent(`${r.artist} ${r.title}`);
+        const yt = (rel.videos || [])[0];
+        $('#listenLinks', root).innerHTML = `<a class="btn" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Spotify ↗</a>
+          <a class="btn" id="appleLink" href="https://music.apple.com/search?term=${q}" target="_blank" rel="noopener">Apple Music ↗</a>
+          ${yt ? `<a class="btn" href="${esc(yt.uri)}" target="_blank" rel="noopener">YouTube ↗</a>` : ''}`;
+        const facts = $('.facts', root);
+        if (rel.have != null) facts.insertAdjacentHTML('beforeend', `<br>${rel.have.toLocaleString()} own it · ${rel.want.toLocaleString()} want it on Discogs`);
+
+        // 30-second previews from Apple, matched to tracks by title (falling back to track order).
+        api('GET', `/releases/${r.releaseId}/previews`).then((pv) => {
+          if (pv.appleUrl && $('#appleLink', root)) $('#appleLink', root).href = pv.appleUrl;
+          if (!pv.tracks.length) return;
+          const byTitle = new Map(pv.tracks.map((t) => [normTitle(t.title), t.preview]));
+          const playable = tracks.filter((t) => !t.heading);
+          root.querySelectorAll('.trk').forEach((li) => {
+            const t = tracks[Number(li.dataset.i)];
+            const url = byTitle.get(normTitle(t.title)) || (pv.tracks.length === playable.length ? pv.tracks[playable.indexOf(t)].preview : null);
+            if (!url) return;
+            const btn = li.querySelector('.play');
+            btn.disabled = false;
+            btn.onclick = () => {
+              const wasPlaying = li.classList.contains('playing');
+              stopPreview();
+              if (wasPlaying) return;
+              previewAudio = new Audio(url);
+              previewAudio.play().catch(() => toast("Couldn't play the preview."));
+              previewAudio.onended = stopPreview;
+              li.classList.add('playing');
+            };
+          });
+        }).catch(() => {});
+      }).catch(() => { $('#tracks', root).innerHTML = '<p class="muted" style="margin:0">Tracklist unavailable right now.</p>'; });
+
+      // Recent sales by condition (Discogs price suggestions), when the server's Discogs account allows it.
+      api('GET', `/releases/${r.releaseId}/sales`).then((sl) => {
+        if (!sl.available || !Object.keys(sl.byGrade || {}).length) return;
+        const mine = r.media && sl.byGrade[r.media];
+        $('#salesBox', root).innerHTML = `<div class="card" style="margin-bottom:12px"><h4>Recent sales by condition</h4>
+          ${mine ? `<p style="margin:0 0 8px">Your copy (${esc(gradeShort(r.media))}) sells for about <b>${money(mine)}</b>.</p>` : ''}
+          <div class="grades">${GRADES.filter((g) => sl.byGrade[g]).map((g) => `<div class="${g === r.media ? 'on' : ''}"><span>${esc(gradeShort(g))}</span><b>${money(sl.byGrade[g])}</b></div>`).join('')}</div>
+          <p class="muted" style="font-size:12px;margin:8px 0 0">Discogs' suggested prices, based on recent sales of this pressing.</p></div>`;
       }).catch(() => {});
+
       if (owner) {
+        const bindPhotoX = () => root.querySelectorAll('.photo-x').forEach((b) => (b.onclick = async () => {
+          if (!confirm('Delete this photo?')) return;
+          try {
+            const res = await api('DELETE', '/me/photos/' + b.dataset.photo);
+            r.photos = res.photos;
+            $('#photos', root).innerHTML = photosHtml(r.photos);
+            bindPhotoX();
+            state.mine = null;
+          } catch (e) { err(e); }
+        }));
+        bindPhotoX();
+        if ($('#photoIn', root)) $('#photoIn', root).onchange = async (e) => {
+          const file = e.target.files[0];
+          e.target.value = '';
+          if (!file) return;
+          try {
+            toast('Uploading photo…');
+            const res = await api('POST', `/me/records/${r.id}/photos`, { data: await shrinkPhoto(file) });
+            r.photos = res.photos;
+            $('#photos', root).innerHTML = photosHtml(r.photos);
+            bindPhotoX();
+            state.mine = null;
+            toast('Photo added');
+          } catch (e2) { err(e2); }
+        };
         $('#saveRec', root).onclick = async () => {
           try {
             const body = { notes: $('#notes', root).value };
@@ -383,6 +502,7 @@
               const raw = $('#paid', root).value.replace(/[^\d.]/g, '');
               if (raw) body.paid = parseFloat(raw); else body.clearPaid = true;
             }
+            if ($('#media', root)) { body.media = $('#media', root).value; body.sleeve = $('#sleeve', root).value; }
             await api('PATCH', '/me/records/' + r.id, body);
             state.mine = null;
             toast('Saved');
@@ -425,6 +545,19 @@
     });
   }
 
+  // Insurance / backup export: one row per record, opens in Excel or Numbers.
+  function exportCsv(records, name) {
+    const cols = ['Artist', 'Title', 'Label', 'Catalogue no.', 'Year', 'Country', 'Format', 'Vinyl condition', 'Sleeve condition', 'Paid (SGD)', 'Lowest listing (SGD)', 'Notes', 'Discogs link'];
+    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = records.map((r) => [r.artist, r.title, r.label, r.catno, r.year, r.country, r.format, r.media, r.sleeve, r.paid, r.value, r.notes, `https://www.discogs.com/release/${r.releaseId}`].map(cell).join(','));
+    const blob = new Blob(['﻿' + [cols.map(cell).join(','), ...rows].join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}-crate-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
   // ---------- pages ----------
   async function renderCrate() {
     if (!state.session) return landing();
@@ -447,7 +580,7 @@
         <input id="searchQ" type="search" placeholder="Album, artist or catalogue number" enterkeyhint="search">
         <button type="button" class="btn" id="scanBtn" title="Scan a barcode">▥ Scan</button>
       </form>
-      <p class="sub center">Pick the exact pressing. Coloured and limited editions are listed separately.</p>
+      <p class="sub">Search artist + album, pick the album, then choose your exact pressing: year, country, colour.</p>
       <ul class="results" id="results"></ul>`;
     const q = $('#searchQ');
     q.focus();
@@ -458,30 +591,91 @@
     $('#scanBtn').onclick = startScan;
   }
 
+  const GRADES = ['Mint (M)', 'Near Mint (NM or M-)', 'Very Good Plus (VG+)', 'Very Good (VG)', 'Good Plus (G+)', 'Good (G)', 'Fair (F)', 'Poor (P)'];
+  const gradeShort = (g) => (g ? (g.match(/\(([^)]+)\)/) || [, g])[1] : '');
+  const gradeSelect = (id, value, label) => `<label class="field">${label}<select class="input" id="${id}"><option value="">Not graded</option>${GRADES.map((g) => `<option ${g === value ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>`;
+  const swatch = (r) => (r.colored ? `<span class="swatch" style="background:${Dig.colorFor(r.color || r.format) || 'conic-gradient(#ff5a1f,#ffd23f,#3fcf8e,#2f5bff,#c45bff,#ff5a1f)'}"></span>` : '');
+
+  function resultRow(r, i, kind) {
+    return `<li class="result" data-i="${i}" data-kind="${kind}">${art(r.thumb, r.title)}
+      <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
+      <div class="m">${esc([r.year, r.country, r.label, r.catno].filter(Boolean).join(' · '))}</div>
+      ${r.colored ? `<div class="color-tag">${swatch(r)}${esc(r.color || 'Coloured')}</div>` : r.format ? `<div class="m">${esc(r.format)}</div>` : ''}</div>
+      <span class="go">${kind === 'album' ? '›' : '＋'}</span></li>`;
+  }
+
+  // Search: albums first (pick one to see every pressing), plus vinyl releases that have no album page.
   async function runSearch(params) {
     const list = $('#results');
     if (!list || (!params.q && !params.barcode)) return;
     list.innerHTML = '<div class="spinner"></div>';
     try {
-      const qs = new URLSearchParams(params).toString();
-      const res = await api('GET', '/search?' + qs);
-      if (!res.results.length) {
-        list.innerHTML = `<li class="empty">${params.barcode ? `No vinyl found for barcode ${esc(params.barcode)}. Try searching by name.` : 'No vinyl found. Try fewer words or the catalogue number.'}</li>`;
+      const res = await api('GET', '/search?' + new URLSearchParams(params).toString());
+      if (!res.albums.length && !res.results.length) {
+        list.innerHTML = `<li class="empty">${params.barcode ? `No vinyl found for barcode ${esc(params.barcode)}. Try searching by name.` : 'No vinyl found. Try artist + album, or the catalogue number.'}</li>`;
         return;
       }
-      list.innerHTML = res.results.map((r, i) => `
-        <li class="result" data-i="${i}">${art(r.thumb, r.title)}
-          <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
-          <div class="m">${esc([r.year, r.country, r.label, r.catno].filter(Boolean).join(' · '))}</div>
-          <div class="m">${r.colored ? '<span class="dot colored"></span> ' : ''}${esc(r.format)}</div></div>
-          <span class="go">＋</span></li>`).join('');
+      list.innerHTML =
+        (params.barcode ? '<li class="section-title">Pressings with this barcode</li>' : '') +
+        (res.albums.length ? '<li class="section-title">Albums · pick one to choose your pressing</li>' + res.albums.map((r, i) => resultRow(r, i, 'album')).join('') : '') +
+        (res.results.length ? `<li class="section-title">${params.barcode ? '' : 'Other vinyl releases'}</li>` + res.results.map((r, i) => resultRow(r, i, 'release')).join('') : '');
       list.onclick = (e) => {
         const li = e.target.closest('.result');
-        if (li) openAdd(res.results[Number(li.dataset.i)]);
+        if (!li) return;
+        const i = Number(li.dataset.i);
+        if (li.dataset.kind === 'album') openVersions(res.albums[i]);
+        else openAdd(res.results[i]);
       };
     } catch (e) {
       list.innerHTML = `<li class="empty">${esc(e.message)}</li>`;
     }
+  }
+
+  // Every vinyl version of one album, newest first, with filters for colour and country.
+  async function openVersions(album) {
+    const box = $('#results');
+    box.innerHTML = '<div class="spinner"></div>';
+    window.scrollTo(0, 0);
+    const all = [];
+    let page = 1, pages = 1, total = 0;
+    const filters = { colored: false, country: '', q: '' };
+    const draw = () => {
+      const q = filters.q.toLowerCase();
+      const shown = all.filter((v) => (!filters.colored || v.colored) && (!filters.country || v.country === filters.country) &&
+        (!q || `${v.color || ''} ${v.format} ${v.label || ''} ${v.catno || ''} ${v.year || ''}`.toLowerCase().includes(q)));
+      const countries = [...new Set(all.map((v) => v.country).filter(Boolean))].sort();
+      box.innerHTML = `
+        <li class="versions-head"><button class="btn" id="vBack">‹ Back to results</button>
+          <div class="vh">${art(album.thumb, album.title)}<div><div class="t">${esc(album.title)}</div><div class="a">${esc(album.artist)}</div>
+          <div class="m">${total} vinyl version${total === 1 ? '' : 's'} on Discogs · newest first</div></div></div>
+          <div class="searchbar" style="margin:12px 0 0"><span class="muted">⌕</span><input id="vQ" type="search" placeholder="Filter: colour, label, catalogue no., year" value="${esc(filters.q)}"></div>
+          <div class="chip-row"><button class="chip ${filters.colored ? 'on' : ''}" id="vCol"><span class="dot colored"></span>Coloured only <span class="n">${all.filter((v) => v.colored).length}</span></button>
+          ${countries.length > 1 ? `<select class="chip" id="vCountry"><option value="">All countries</option>${countries.map((c) => `<option ${c === filters.country ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}</div></li>
+        ${shown.map((v) => resultRow({ ...v, artist: [v.label, v.catno].filter(Boolean).join(' · '), label: '', catno: '' }, all.indexOf(v), 'release')).join('') || '<li class="empty">No versions match.</li>'}
+        ${page < pages ? `<li class="center"><button class="btn" id="vMore">Show more versions (${all.length} of ${total})</button></li>` : ''}`;
+      $('#vBack').onclick = () => runSearch({ q: $('#searchQ').value.trim() });
+      $('#vQ').oninput = (e) => { filters.q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('#vQ'); n.focus(); n.setSelectionRange(pos, pos); };
+      $('#vCol').onclick = () => { filters.colored = !filters.colored; draw(); };
+      if ($('#vCountry')) $('#vCountry').onchange = (e) => { filters.country = e.target.value; draw(); };
+      if ($('#vMore')) $('#vMore').onclick = () => load(page + 1);
+      box.onclick = (e) => {
+        const li = e.target.closest('.result');
+        if (li) openAdd({ ...all[Number(li.dataset.i)], artist: album.artist, title: all[Number(li.dataset.i)].title || album.title });
+      };
+    };
+    async function load(p) {
+      try {
+        const res = await api('GET', `/masters/${album.id}/versions?page=${p}`);
+        all.push(...res.versions);
+        page = p;
+        pages = res.pages;
+        total = res.total;
+        draw();
+      } catch (e) {
+        box.innerHTML = `<li class="empty">${esc(e.message)}</li>`;
+      }
+    }
+    load(1);
   }
 
   function openAdd(r) {
@@ -489,9 +683,11 @@
     openSheet(`
       <div class="detail-top">${art(r.thumb, r.title)}
         <div><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
+        ${r.colored ? `<div class="color-tag">${swatch(r)}${esc(r.color || 'Coloured')}</div>` : ''}
         <div class="facts">${esc([r.year, r.country].filter(Boolean).join(' · '))}<br>${esc([r.label, r.catno].filter(Boolean).join(' · '))}<br>${esc(r.format)}</div></div></div>
       <div class="stack">
         <label class="field">What you paid (S$, optional)<input class="input" id="addPaid" type="text" inputmode="decimal" placeholder="e.g. 45"></label>
+        <div class="row2">${gradeSelect('addMedia', '', 'Vinyl condition')}${gradeSelect('addSleeve', '', 'Sleeve condition')}</div>
         <button class="btn primary wide" id="addCrate" ${inCrate ? 'disabled' : ''}>${inCrate ? 'Already in your crate' : 'Add to my crate'}</button>
         <button class="btn wide" id="addWish">Add to wishlist</button>
         <p id="addErr" class="error"></p>
@@ -501,7 +697,9 @@
         $('#addErr', root).textContent = '';
         try {
           const raw = $('#addPaid', root).value.replace(/[^\d.]/g, '');
-          const added = await api('POST', '/me/records', { releaseId: r.id, list, paid: list === 'collection' && raw ? parseFloat(raw) : null });
+          const body = { releaseId: r.id, list, paid: list === 'collection' && raw ? parseFloat(raw) : null };
+          if (list === 'collection') { body.media = $('#addMedia', root).value || null; body.sleeve = $('#addSleeve', root).value || null; }
+          const added = await api('POST', '/me/records', body);
           state.mine = null;
           closeSheet();
           toast(`${list === 'collection' ? 'Added to your crate' : 'Added to your wishlist'}${added.value != null ? ' · worth ' + money(added.value) : ''}`);

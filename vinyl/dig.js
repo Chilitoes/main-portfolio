@@ -17,11 +17,12 @@ const Dig = (() => {
     magenta: '#d63ca6', white: '#ece8e0', cream: '#efe2c4', bone: '#e6dcc6', clear: '#cfd8dc', transparent: '#cfd8dc',
     silver: '#b9bec4', grey: '#8d9196', gray: '#8d9196', brown: '#7a4a2a', tan: '#c49a6c', teal: '#1f9e9a', aqua: '#4fd1d9',
   };
-  const discColor = (r) => {
-    if (!r.colored) return null;
-    const m = (r.format || '').toLowerCase().match(new RegExp(`\\b(${Object.keys(COLORS).join('|')})\\b`));
-    return m ? COLORS[m[1]] : '#ff5a1f';
+  // Swatch colour for a Discogs colour description ("Light Blue Translucent" -> blue), or null.
+  const colorFor = (text) => {
+    const m = (text || '').toLowerCase().match(new RegExp(`\\b(${Object.keys(COLORS).join('|')})\\b`));
+    return m ? COLORS[m[1]] : null;
   };
+  const discColor = (r) => (r.colored ? colorFor(r.format) || '#ff5a1f' : null);
 
   // ---------- the crate ----------
   function mount(root, records, { art, esc, money, pctHtml, pct, onDetails }) {
@@ -197,5 +198,5 @@ const Dig = (() => {
     panel.querySelector('[data-act="details"]').focus({ preventScroll: true });
   }
 
-  return { mount, pullOut };
+  return { mount, pullOut, colorFor };
 })();
