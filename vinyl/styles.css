@@ -511,3 +511,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .dig-scroller.sideways .dig-sleeve .face { box-shadow: 0 20px 40px -14px rgba(0,0,0,.6); }
 .dig-scroller:not(.sideways) .dig-sleeve { bottom: 20% !important; }
 .dig-scroller.sideways .dig-sleeve { bottom: 12% !important; }
+/* Side rail sits at the bottom: the Duo's status area and Dynamic Island / live activity take the top of the right edge. */
+@media (min-width: 761px) {
+  .nav { justify-content: flex-end; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+}
