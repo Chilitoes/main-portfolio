@@ -310,40 +310,55 @@ const Dig = (() => {
     if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
     scroller.addEventListener('scroll', schedule, { passive: true });
-    // Mouse wheel / trackpad on a computer: glide instead of jumping a notch at a time. Each wheel tick moves
-    // a target; the crate eases toward it every frame and settles on the nearest record once the wheel stops.
-    let wheelTarget = null, wheelFrame = null, wheelIdle = null;
+    // Mouse wheel / trackpad on a computer: momentum, not one record per notch. A wheel notch adds speed and
+    // the crate coasts, slowing down, through several records; a trackpad (lots of small deltas, already
+    // smoothed by the OS) moves it directly. Only once it has almost stopped does it ease onto a record.
     const axis = () => (sideways ? 'scrollLeft' : 'scrollTop');
     const maxScroll = () => (sideways ? scroller.scrollWidth - scroller.clientWidth : scroller.scrollHeight - scroller.clientHeight);
-    const glide = () => {
-      const cur = scroller[axis()], diff = wheelTarget - cur;
-      if (Math.abs(diff) < 0.5) {
-        scroller[axis()] = wheelTarget;
-        wheelFrame = null;
-        if (!wheelIdle) { wheelTarget = null; scroller.style.scrollSnapType = ''; }
-        return;
+    let wpos = 0, vel = 0, wheelFrame = null, lastWheel = 0;
+    const FRICTION = 0.92;
+    const coast = (now) => {
+      const max = maxScroll();
+      if (Math.abs(vel) > 0.4) {
+        wpos += vel;
+        vel *= FRICTION;
+        if (wpos <= 0 || wpos >= max) { wpos = Math.max(0, Math.min(max, wpos)); vel = 0; }
+      } else if (now - lastWheel > 90) {
+        // Nearly stopped and no more input: glide onto the closest record.
+        vel = 0;
+        const rest = Math.max(0, Math.min(max, Math.round(wpos / step()) * step()));
+        wpos += (rest - wpos) * 0.18;
+        if (Math.abs(rest - wpos) < 0.5) {
+          scroller[axis()] = rest;
+          wheelFrame = null;
+          scroller.style.scrollSnapType = '';
+          return;
+        }
       }
-      scroller[axis()] = cur + diff * 0.16;
-      wheelFrame = requestAnimationFrame(glide);
+      scroller[axis()] = wpos;
+      wheelFrame = requestAnimationFrame(coast);
     };
     scroller.addEventListener('wheel', (e) => {
-      const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      let d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       if (!d || e.ctrlKey) return; // pinch-zoom on a trackpad comes through as ctrl+wheel
-      // Past either end, let the page scroll on.
-      const at = wheelTarget ?? scroller[axis()];
-      if ((d < 0 && at <= 0) || (d > 0 && at >= maxScroll() - 1)) return;
+      if (e.deltaMode === 1) d *= 40; else if (e.deltaMode === 2) d *= scroller.clientWidth;
+      const max = maxScroll();
+      const from = wheelFrame ? wpos : scroller[axis()];
+      if ((d < 0 && from <= 0) || (d > 0 && from >= max - 1)) return; // past either end, the page scrolls on
       e.preventDefault();
       picking++; // the wheel takes over from a shuffle that's still going
-      scroller.style.scrollSnapType = 'none'; // snapping would fight the glide
-      const px = e.deltaMode === 1 ? d * 40 : e.deltaMode === 2 ? d * scroller.clientWidth : d;
-      wheelTarget = Math.max(0, Math.min(maxScroll(), at + px * 0.9));
-      clearTimeout(wheelIdle);
-      wheelIdle = setTimeout(() => {
-        wheelIdle = null;
-        wheelTarget = Math.round(wheelTarget / step()) * step(); // come to rest on a record
-        if (!wheelFrame) wheelFrame = requestAnimationFrame(glide);
-      }, 140);
-      if (!wheelFrame) wheelFrame = requestAnimationFrame(glide);
+      if (!wheelFrame) { wpos = from; vel = 0; }
+      scroller.style.scrollSnapType = 'none'; // snapping would fight the coast
+      lastWheel = performance.now();
+      if (Math.abs(d) < 40) {
+        // Trackpad: follow the fingers.
+        vel = 0;
+        wpos = Math.max(0, Math.min(max, wpos + d));
+      } else {
+        // Mouse wheel notch (~100px): about 3 records of travel, adding up if you keep rolling.
+        vel = Math.max(-90, Math.min(90, vel + d * 0.15));
+      }
+      if (!wheelFrame) wheelFrame = requestAnimationFrame(coast);
     }, { passive: false });
     layout();
 
