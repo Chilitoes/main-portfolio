@@ -1466,20 +1466,33 @@
     const res = await api('GET', `/users/${encodeURIComponent(username)}/records?list=${list}`);
     res.records.forEach(fixUrls);
     if (state.session) loadMine().catch(() => {});
+    // One compact header: who they are and their numbers on the left, the friend button on the right, then
+    // one row with Crate | Wishlist and the Flip | List | Stats view switch. Their crate's own title and total
+    // aren't repeated underneath.
     const head = `
-      <section class="profile-head">
+      <section class="profile-head compact">
         <div class="avatar">${initial(profile.displayName)}</div>
-        <h2>${esc(profile.displayName)}</h2><div class="handle">@${esc(profile.username)}</div>
+        <div class="ph-id"><h2>${esc(profile.displayName)}</h2>
+          <div class="handle">@${esc(profile.username)}</div>
+          <div class="ph-stats"><b>${profile.records}</b> records · <b>${money(profile.value)}</b> · <b>${profile.friends}</b> friend${profile.friends === 1 ? '' : 's'}</div></div>
+        <div class="ph-actions"><button class="btn ${(FRIEND[profile.relation] || FRIEND.none).cls}" id="friendBtn">${(FRIEND[profile.relation] || FRIEND.none).label}</button>
+          ${profile.relation === 'incoming' ? '<button class="btn" id="rejectBtn">Reject</button>' : ''}</div>
         ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
-        <div class="counts"><div><b>${profile.records}</b><span>Records</span></div><div><b>${money(profile.value)}</b><span>Worth</span></div><div><b>${profile.friends}</b><span>Friends</span></div></div>
-        <button class="btn ${(FRIEND[profile.relation] || FRIEND.none).cls}" id="friendBtn">${(FRIEND[profile.relation] || FRIEND.none).label}</button>
-        ${profile.relation === 'incoming' ? '<button class="btn" id="rejectBtn" style="margin-left:8px">Reject</button>' : ''}
-        <div class="chip-row"><div class="seg"><button data-list="collection" class="${list === 'collection' ? 'on' : ''}">Crate</button><button data-list="wishlist" class="${list === 'wishlist' ? 'on' : ''}">Wishlist · ${profile.wants}</button></div></div>
+        <div class="ph-tabs"><div class="seg ph-list"><button data-list="collection" class="${list === 'collection' ? 'on' : ''}">Crate</button><button data-list="wishlist" class="${list === 'wishlist' ? 'on' : ''}">Wishlist · ${profile.wants}</button></div></div>
       </section>`;
     const wrap = document.createElement('div');
     await collectionPage(res.records, { owner: false, username, list, title: list === 'wishlist' ? `${profile.displayName}'s wishlist` : `${profile.displayName}'s crate`, rerender: route });
     wrap.innerHTML = head;
     view.prepend(...wrap.childNodes);
+    view.classList.add('profile');
+    // The crate's Crate | List | Stats switch moves up next to Crate | Wishlist (its buttons keep their handlers).
+    const viewTabs = view.querySelector('.page-head .crate-tabs');
+    if (viewTabs) {
+      viewTabs.querySelector('[data-v="crate"]').textContent = 'Flip';
+      $('.ph-tabs').appendChild(viewTabs);
+    }
+    const bar = view.querySelector('.crate-bar .crate-tabs [data-v="crate"]');
+    if (bar) bar.textContent = 'Flip';
     $('#friendBtn').onclick = async () => {
       if (!state.session) return openSignIn();
       try { if (await friendAction(username, profile.relation)) route(); } catch (err) { toast(err.message); }
@@ -1487,7 +1500,7 @@
     if ($('#rejectBtn')) $('#rejectBtn').onclick = async () => {
       try { await api('DELETE', `/users/${encodeURIComponent(username)}/pal`); toast('Request rejected'); refreshBadge(); route(); } catch (err) { toast(err.message); }
     };
-    view.querySelectorAll('.profile-head .seg button').forEach((b) => (b.onclick = () => {
+    view.querySelectorAll('.profile-head .ph-list button').forEach((b) => (b.onclick = () => {
       const url = new URL(location.href);
       if (b.dataset.list === 'wishlist') url.search = '?wishlist'; else url.search = '';
       history.replaceState(null, '', url.toString());

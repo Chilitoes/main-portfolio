@@ -719,4 +719,31 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
   .dig-scroller.dragging, .dig-scroller.dragging * { cursor: grabbing !important; }
   .dig-scroller img { -webkit-user-drag: none; user-drag: none; }
 }
-.dig-scroller.sideways.tall .dig-sleeve { bottom: 5% !important; } /* portrait phones: sit low, more room for a bigger record */
+.dig-scroller.sideways.tall .dig-sleeve { bottom: var(--tall-bottom, 5%) !important; } /* portrait phones: centred, set in dig.js */
+
+/* ---------- Friend's profile: one compact header ---------- */
+.profile-head.compact { display: grid; grid-template-columns: auto 1fr auto; column-gap: 14px; row-gap: 12px; align-items: center; text-align: left; margin: 0 auto 16px; }
+.profile-head.compact .avatar { width: 52px; height: 52px; font-size: 21px; margin: 0; }
+.profile-head.compact h2 { font-size: 20px; line-height: 1.2; }
+.profile-head.compact .handle { margin: 0; font-size: 13px; }
+.profile-head.compact .ph-stats { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.profile-head.compact .ph-stats b { color: var(--text); font-weight: 600; }
+.profile-head.compact .ph-actions { display: flex; gap: 8px; }
+.profile-head.compact .ph-actions .btn { padding: 8px 14px; font-size: 13px; white-space: nowrap; }
+.profile-head.compact .bio { grid-column: 1 / -1; margin: 0; max-width: none; }
+.profile-head.compact .ph-tabs { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.profile-head.compact .ph-tabs .seg { margin: 0; }
+.profile-head.compact .ph-tabs .seg button { padding: 7px 13px; font-size: 13px; }
+/* Their crate's title and total would repeat the header (the slim bar still shows them once scrolled). */
+.view.profile .page-head { display: none; }
+@media (max-width: 760px) {
+  .profile-head.compact { margin-right: env(safe-area-inset-right); }
+}
+
+/* Phones: the filter chips run to the screen edge and fade out there, so it reads as a row you can swipe,
+   not something cut off. (The Duo upright keeps clear of its status area.) */
+@media (max-width: 760px) {
+  .dig-filters { margin-left: -16px; margin-right: calc(env(safe-area-inset-right) - 16px); padding: 0 16px 2px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .dig-filters::after { content: ''; flex: 0 0 8px; }
+}

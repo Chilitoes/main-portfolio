@@ -300,9 +300,11 @@ const Dig = (() => {
       // Portrait phones: records sit lower and the vinyl rises a bit less, so the front record can be bigger.
       tall = w / h < 1.15; // the crate on a portrait phone is about square
       scroller.classList.toggle('tall', tall);
-      const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : tall ? w * 0.72 : w * 0.6, tall ? (h * 0.95 - 30) / 1.24 : (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
+      const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : tall ? w * 0.72 : w * 0.6, tall ? (h - 80) / 1.24 : (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
       sw = Math.round(size);
       stage.style.setProperty('--sw', sw + 'px');
+      // Portrait phones: centre the record (sleeve plus the vinyl rising out of it) in the crate.
+      if (tall) stage.style.setProperty('--tall-bottom', Math.max(10, Math.round((h - size * 1.24) / 2)) + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
       if (wasSideways !== sideways) goTo(keep, false);
     };
