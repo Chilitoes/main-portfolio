@@ -360,6 +360,55 @@ const Dig = (() => {
       }
       if (!wheelFrame) wheelFrame = requestAnimationFrame(coast);
     }, { passive: false });
+    // Mouse: grab the crate and drag it. It follows the pointer exactly, and on release carries on with the
+    // speed of the flick, then eases onto a record. A click that didn't move still pulls a record out.
+    let drag = null;
+    scroller.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      picking++;
+      wpos = wheelFrame ? wpos : scroller[axis()];
+      vel = 0;
+      drag = { start: sideways ? e.clientX : e.clientY, from: wpos, moved: false, trail: [[performance.now(), wpos]] };
+    });
+    scroller.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerType !== 'mouse') return;
+      const delta = drag.start - (sideways ? e.clientX : e.clientY);
+      if (!drag.moved) {
+        if (Math.abs(delta) < 5) return; // still a click
+        drag.moved = true;
+        scroller.setPointerCapture(e.pointerId);
+        scroller.classList.add('dragging');
+        scroller.style.scrollSnapType = 'none';
+      }
+      wpos = Math.max(0, Math.min(maxScroll(), drag.from + delta));
+      lastWheel = performance.now();
+      drag.trail.push([lastWheel, wpos]);
+      if (drag.trail.length > 6) drag.trail.shift();
+      if (!wheelFrame) wheelFrame = requestAnimationFrame(coast);
+    });
+    const endDrag = (e) => {
+      if (!drag) return;
+      if (drag.moved) {
+        // Release speed from the last ~100ms of movement, in px per frame.
+        const now = performance.now();
+        const recent = drag.trail.filter(([t]) => now - t < 100);
+        if (recent.length > 1) {
+          const [t0, p0] = recent[0], [t1, p1] = recent[recent.length - 1];
+          vel = t1 > t0 ? Math.max(-90, Math.min(90, ((p1 - p0) / (t1 - t0)) * 16.7)) : 0;
+        }
+        scroller.classList.remove('dragging');
+        if (scroller.hasPointerCapture(e.pointerId)) scroller.releasePointerCapture(e.pointerId);
+        // The click that follows a drag isn't a tap on a record.
+        scroller.addEventListener('click', (c) => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });
+        setTimeout(() => { drag = null; }, 0);
+        if (!wheelFrame) wheelFrame = requestAnimationFrame(coast);
+        return;
+      }
+      drag = null;
+    };
+    scroller.addEventListener('dragstart', (e) => e.preventDefault()); // covers are images: no ghost-image drag
+    scroller.addEventListener('pointerup', endDrag);
+    scroller.addEventListener('pointercancel', endDrag);
     layout();
 
     const open = (i) => pullOut(records[i], sleeves[i], { art, esc, money, pctHtml, pct, onDetails, tracks });

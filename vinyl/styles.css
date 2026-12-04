@@ -711,3 +711,11 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
   .picker-bar { right: 16px; }
   .friend-strip.friend-bar { top: var(--top-h); right: 0; padding-top: 8px; }
 }
+
+/* Computers: the crate can be grabbed and dragged with the mouse. */
+@media (hover: hover) and (pointer: fine) {
+  .dig-scroller { cursor: grab; user-select: none; -webkit-user-select: none; }
+  .dig-scroller .dig-sleeve { cursor: inherit; }
+  .dig-scroller.dragging, .dig-scroller.dragging * { cursor: grabbing !important; }
+  .dig-scroller img { -webkit-user-drag: none; user-drag: none; }
+}
