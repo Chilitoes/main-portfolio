@@ -1073,7 +1073,7 @@
         } catch (e) { toast(e.message); $('#pUse').disabled = false; }
       };
     }
-    $('#pAdd').onclick = () => openAdd(pressing(), { collectionOnly: true });
+    $('#pAdd').onclick = () => openAdd(pressing(), { collectionOnly: true, onAdded: draw });
     if ($('#pListen')) $('#pListen').onclick = () => openListen(pressing());
     $('#pWish').onclick = () => addToWishlist($('#pWish'), pressing().id, '♡ Wishlist').catch((e) => toast(e.message));
 
@@ -1156,7 +1156,7 @@
     });
   }
 
-  function openAdd(r, { collectionOnly = false } = {}) {
+  function openAdd(r, { collectionOnly = false, onAdded } = {}) {
     const inCrate = ownsRelease(r.id, 'collection');
     openSheet(`
       <div class="detail-top">${art(r.thumb, r.title)}
@@ -1189,6 +1189,8 @@
           const added = await api('POST', '/me/records', body);
           state.mine = null;
           closeSheet();
+          // The pressing list behind the sheet then shows "Already in your crate".
+          if (onAdded) loadMine().then(onAdded).catch(() => {});
           toast(`Added to your crate${added.value != null ? ' · worth ' + money(added.value) : ''}`);
         } catch (e) {
           $('#addErr', root).textContent = e.message;
