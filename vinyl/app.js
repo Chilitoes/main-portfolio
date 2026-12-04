@@ -899,7 +899,17 @@
     const q = $('#searchQ');
     $('#searchForm').onsubmit = (e) => {
       e.preventDefault();
+      clearTimeout(typing);
+      q.blur(); // Enter still searches at once, and puts the keyboard away
       runSearch({ q: q.value.trim() });
+    };
+    // Results appear while you type, once you pause for a moment.
+    let typing = null;
+    q.oninput = () => {
+      clearTimeout(typing);
+      const text = q.value.trim();
+      if (text.length < 3) return;
+      typing = setTimeout(() => runSearch({ q: text }), 450);
     };
     $('#fmtChips').onclick = (e) => {
       const b = e.target.closest('[data-fmt]');
@@ -932,18 +942,25 @@
   }
 
   // Search: records you already own first, then albums (pick one to choose your pressing), then loose releases.
+  let searchRun = 0;
   async function runSearch(params) {
     const list = $('#results');
     if (!list || (!params.q && !params.barcode)) return;
-    list.innerHTML = '<div class="spinner"></div>';
+    const run = ++searchRun;
+    if (!list.children.length || list.querySelector('.empty')) list.innerHTML = '<div class="spinner"></div>';
+    else list.classList.add('stale'); // while typing, keep the last results up (dimmed) instead of flashing a spinner
     try {
       const qs = new URLSearchParams({ ...params, ...(addState.format ? { format: addState.format } : {}) });
       const [res] = await Promise.all([api('GET', '/search?' + qs.toString()), loadMine().catch(() => null)]);
+      if (run !== searchRun || !$('#results')) return; // a newer search (or another page) took over
+      list.classList.remove('stale');
       addState.last = { params, res };
       showResults(params, res);
       // A scan that matches one pressing opens it straight away, tracklist and previews included.
       if (params.barcode && res.results.length === 1) openAdd(res.results[0]);
     } catch (e) {
+      if (run !== searchRun) return;
+      list.classList.remove('stale');
       list.innerHTML = `<li class="empty">${esc(e.message)}</li>`;
     }
   }
@@ -991,8 +1008,9 @@
       <div class="m view-p">${r.vinyl === false ? 'No vinyl yet · ' : ''}View pressings ›</div></div><span class="go">›</span></li>`;
   }
 
-  // Pick your pressing: every version of an album in one format, newest first. The most-owned
-  // pressing is marked "Most likely" and pre-selected; the bar at the bottom adds the selected one.
+  // Pick your pressing: every version of an album in one format, newest first, the most-owned marked
+  // "Most likely". The + on a row adds that pressing straight to your crate; tapping the rest of the row
+  // opens it (tracklist and previews, what you paid, wishlist).
   // replace: a record you own; picking a pressing switches that record to it (paid, notes, condition kept).
   async function openPicker(album, format = 'Vinyl', replace = null) {
     window.scrollTo(0, 0);
@@ -1004,8 +1022,7 @@
           <div style="min-width:0"><div class="eyebrow small">${replace ? 'Change pressing' : 'Pick your pressing'}</div><div class="t">${esc(album.title)}</div><div class="a">${esc(album.artist)}</div></div></header>
         <div id="pBody"><div class="spinner"></div></div>
       </section>
-      <div class="picker-bar">${replace ? '<button class="btn primary" id="pUse" disabled>Use this pressing</button><span id="pAdd" hidden></span><span id="pWish" hidden></span>'
-        : '<button class="btn" id="pListen" disabled aria-label="Listen">▶ Listen</button><button class="btn primary" id="pAdd" disabled>＋ Add to crate</button><button class="btn" id="pWish" disabled>♡ Wishlist</button>'}</div>`;
+      ${replace ? '<div class="picker-bar"><button class="btn primary" id="pUse" disabled>Use this pressing</button></div>' : ''}`;
     $('#pBack').onclick = () => route(); // redraws the page you came from (search results, or your crate)
     const body = $('#pBody');
     const colorLabel = (v) => (v.colored ? v.color || 'Coloured' : format === 'Vinyl' ? 'Standard black' : '');
@@ -1031,7 +1048,8 @@
           const i = st.all.indexOf(v);
           const meta = [v.label, v.catno].filter(Boolean).join(' · ');
           const descr = v.format.replace(/^(Vinyl|CD|Cassette)\s*/, '').replace(new RegExp(`\\s*${(v.color || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '');
-          return `<li class="pressing ${st.selected === i ? 'on' : ''}" data-i="${i}" role="radio" aria-checked="${st.selected === i}" tabindex="0">
+          const owned = !replace && ownsRelease(v.id, 'collection');
+          return `<li class="pressing ${replace && st.selected === i ? 'on' : ''}" data-i="${i}" ${replace ? `role="radio" aria-checked="${st.selected === i}"` : 'role="button"'} tabindex="0">
             <div class="sleeve sm">${art(v.thumb, v.title)}</div>
             <div style="min-width:0">
               <div class="py"><b>${esc(v.year || 'Year unknown')}</b> ${esc(v.country || '')}${st.likely === i ? ' <span class="likely">Most likely</span>' : ''}</div>
@@ -1040,7 +1058,8 @@
               ${colorLabel(v) ? `<span class="color-tag ${v.colored ? '' : 'black'}">${v.colored ? swatch(v) : '<span class="swatch" style="background:#111"></span>'}${esc(colorLabel(v))}</span>` : ''}
               ${v.have ? `<div class="pm" style="margin-top:4px">${v.have.toLocaleString()} own this on Discogs</div>` : ''}
             </div>
-            <span class="radio" aria-hidden="true"></span></li>`;
+            ${replace ? '<span class="radio" aria-hidden="true"></span>'
+              : `<button class="quick-add ${owned ? 'done' : ''}" data-add aria-label="${owned ? 'In your crate' : 'Add this pressing to your crate'}" ${owned ? 'disabled' : ''}>${owned ? '✓' : '＋'}</button>`}</li>`;
         }).join('') || '<li class="empty">No pressings match.</li>'}</ul>
         ${st.page < st.pages ? `<div class="center" style="margin:14px 0"><button class="btn" id="pMore">Show more (${st.all.length} of ${st.total})</button></div>` : ''}`;
       body.querySelectorAll('.fmt-tab').forEach((b) => (b.onclick = () => b.dataset.f !== format && openPicker(album, b.dataset.f, replace)));
@@ -1049,28 +1068,38 @@
       if ($('#pQ')) $('#pQ').oninput = (e) => { st.q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('#pQ'); n.focus(); n.setSelectionRange(pos, pos); };
       if ($('#pMore')) $('#pMore').onclick = () => load(st.page + 1);
       body.querySelectorAll('.pressing').forEach((li) => {
-        const pick = () => { st.selected = Number(li.dataset.i); draw(); };
-        li.onclick = pick;
-        li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+        const i = Number(li.dataset.i);
+        const pick = replace ? () => { st.selected = i; draw(); } : () => openAdd(pressing(i), { onAdded: draw });
+        li.onclick = (e) => { if (!e.target.closest('[data-add]')) pick(); };
+        li.onkeydown = (e) => { if (e.target === li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(); } };
+        const plus = li.querySelector('[data-add]');
+        if (plus) plus.onclick = () => quickAdd(plus, pressing(i));
       });
-      const sel = st.all[st.selected];
       if (replace) {
+        const sel = st.all[st.selected];
         const same = sel && sel.id === replace.releaseId;
         $('#pUse').disabled = !sel || same;
         $('#pUse').textContent = same ? 'This is your current pressing' : 'Use this pressing';
-        return;
       }
-      $('#pAdd').disabled = $('#pWish').disabled = $('#pListen').disabled = !sel;
-      const inCrate = sel && ownsRelease(sel.id, 'collection');
-      $('#pAdd').textContent = inCrate ? 'Already in your crate' : '＋ Add to crate';
-      if (inCrate) $('#pAdd').disabled = true;
-      // The heart shows whether this pressing is already on your wishlist.
-      const wished = sel && ownsRelease(sel.id, 'wishlist');
-      $('#pWish').classList.toggle('wished', !!wished);
-      $('#pWish').textContent = wished ? '♥ On your wishlist' : '♡ Wishlist';
-      if (wished) $('#pWish').disabled = true;
     };
-    const pressing = () => ({ ...st.all[st.selected], artist: album.artist, title: st.all[st.selected].title || album.title });
+    const pressing = (i = st.selected) => ({ ...st.all[i], artist: album.artist, title: st.all[i].title || album.title });
+    // You know which one you have: + adds it at once, no sheet. The tick shows straight away.
+    async function quickAdd(btn, r) {
+      btn.disabled = true;
+      btn.classList.add('done');
+      btn.textContent = '✓';
+      try {
+        const added = await api('POST', '/me/records', { releaseId: r.id, list: 'collection' });
+        state.mine = null;
+        loadMine().catch(() => {});
+        toast(`Added ${r.title} to your crate${added.value != null ? ' · worth ' + money(added.value) : ''}`);
+      } catch (e) {
+        btn.disabled = false;
+        btn.classList.remove('done');
+        btn.textContent = '＋';
+        toast(e.message);
+      }
+    }
     if (replace) {
       $('#pUse').onclick = async () => {
         try {
@@ -1082,9 +1111,6 @@
         } catch (e) { toast(e.message); $('#pUse').disabled = false; }
       };
     }
-    $('#pAdd').onclick = () => openAdd(pressing(), { collectionOnly: true, onAdded: draw });
-    if ($('#pListen')) $('#pListen').onclick = () => openListen(pressing());
-    $('#pWish').onclick = () => addToWishlist($('#pWish'), pressing().id, '♡ Wishlist').catch((e) => toast(e.message));
 
     async function load(p) {
       try {
@@ -1149,20 +1175,6 @@
     } catch (e) {
       box.innerHTML = '<p class="muted" style="margin:0">Tracklist unavailable right now.</p>';
     }
-  }
-
-  // Just the tracklist and previews: for checking a record out (e.g. in a shop) without adding it anywhere.
-  function openListen(r) {
-    openSheet(`
-      <div class="detail-top">${art(r.thumb, r.title)}
-        <div><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
-        <div class="facts">${esc([r.year, r.country, r.color].filter(Boolean).join(' · '))}</div>
-        <div class="add-price" id="lsPrice"></div></div></div>
-      <div class="card"><h4>Tracklist</h4><div id="lsTracks"><div class="spinner" style="margin:10px auto"></div></div></div>
-      <button class="btn primary wide" id="lsAdd" style="margin-top:12px">＋ Add to crate or wishlist</button>`, (root) => {
-      loadTracks($('#lsTracks', root), r.id, $('#lsPrice', root));
-      $('#lsAdd', root).onclick = () => { stopPreview(); closeSheet(); setTimeout(() => openAdd(r), 250); };
-    });
   }
 
   function openAdd(r, { collectionOnly = false, onAdded } = {}) {
@@ -1335,7 +1347,7 @@
     ]);
     const recent = notes.items.filter((n) => n.kind === 'accepted').slice(0, 5);
     view.innerHTML = `
-      <header class="page-head"><div class="eyebrow">Friends</div></header>
+      ${friends.users.length ? '' : '<header class="page-head"><div class="eyebrow">Friends</div></header>'}
       ${friends.users.length ? `<nav class="friend-strip" aria-label="Your friends"><div class="fs-h">Friends · ${friends.users.length}</div><div class="fs-row">${friends.users.map((u) =>
         `<a class="fs" href="#/u/${encodeURIComponent(u.username)}"><span class="avatar">${initial(u.displayName)}</span><span>${esc(u.displayName.split(' ')[0])}</span></a>`).join('')}</div></nav>` : ''}
       ${requests.incoming.length ? `<div class="section-title">Friend requests · ${requests.incoming.length}</div>

@@ -640,3 +640,24 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 .friend-strip .fs .avatar { width: 52px; height: 52px; font-size: 20px; margin: 0; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--line-2); }
 .friend-strip .fs span:last-child { max-width: 100%; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) { .friend-strip { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; } }
+
+/* Pressings: + adds that pressing at once; the rest of the row opens it. */
+.quick-add { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 0; background: var(--accent); color: #fff; font-size: 22px; font-weight: 600; line-height: 1; cursor: pointer; transition: transform .15s, background .2s; }
+.quick-add:active { transform: scale(.9); }
+.quick-add.done { background: var(--panel-2); color: var(--accent); font-size: 18px; animation: addPop .35s cubic-bezier(.22,1.28,.36,1); }
+@keyframes addPop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+.pressing[role="button"] { grid-template-columns: 72px 1fr 40px; }
+.picker:not(:has(+ .picker-bar)) { padding-bottom: 24px; }
+
+/* Live search: last results stay up, dimmed, while the next ones load. */
+.results.stale { opacity: .55; transition: opacity .2s; }
+
+/* Friends row: room for the avatar rings (an overflow row clips anything outside it). */
+.friend-strip .fs-row { padding: 4px 4px 2px; margin: -4px -4px 0; }
+
+/* iPhone Duo held upright: the status area covers the top-right corner, about 330pt down. Keep the
+   first rows under the header clear of it; further down the page runs to the edge. */
+@media (max-width: 760px) {
+  .dig-filters, .dig-info, .friend-strip, .view > .searchbar:first-of-type, #fmtChips { padding-right: calc(env(safe-area-inset-right) + 4px); }
+  .friend-strip { margin-right: -18px; padding-right: calc(18px + env(safe-area-inset-right)); }
+}

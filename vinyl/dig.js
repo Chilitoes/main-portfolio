@@ -121,6 +121,10 @@ const Dig = (() => {
   }
 
   // ---------- the crate ----------
+  // Apple artwork comes at 1200px; a sleeve in the crate is at most ~290pt, so 800px is plenty on a 3x
+  // screen and a third of the memory per record. The pulled-out record still uses the full size.
+  const sleeveArt = (url) => (url ? String(url).replace(/\/\d{3,4}x\d{3,4}bb\.(jpg|png|webp)$/, '/800x800bb.$1') : url);
+
   function mount(root, records, { art, esc, money, pctHtml, pct, onDetails, tracks, maxHeight }) {
     if (!records.length) {
       root.innerHTML = '<div class="empty"><h3>Nothing to dig through</h3><p>Add some records first.</p></div>';
@@ -133,7 +137,7 @@ const Dig = (() => {
         <span class="dig-hint">Scroll to flip · tap to pull out</span><span class="dig-count"></span>
         <div class="dig-scroller" tabindex="0" aria-label="Crate: scroll to flip through records, press Enter to pull one out">
           <div class="dig-stage">
-            ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(r.hdCover || r.cover || r.thumb, r.title)}</div><div class="spine-flat"><span>${esc(r.title)} · ${esc(r.artist)}</span></div><div class="shade"></div></div>`).join('')}
+            ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title)}</div><div class="spine-flat"><span>${esc(r.title)} · ${esc(r.artist)}</span></div><div class="shade"></div></div>`).join('')}
             <div class="dig-crate"></div>
           </div>
           ${records.map(() => '<div class="dig-snap"></div>').join('')}
@@ -148,7 +152,7 @@ const Dig = (() => {
       const r = records[i];
       const peek = el.querySelector('.peek');
       peek.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
-      const url = r.hdCover || r.cover || r.thumb;
+      const url = sleeveArt(r.hdCover) || r.cover || r.thumb;
       if (url) {
         const css = `url("${String(url).replace(/"/g, '%22')}")`;
         // The centre shows the record's real label photo (from Discogs) when there is one.
@@ -229,7 +233,7 @@ const Dig = (() => {
       const f = pos();
       sleeves.forEach((el, i) => {
         const d = i - f;
-        const hidden = sideways ? Math.abs(d) > 14 : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT;
+        const hidden = sideways ? Math.abs(d) > 7.5 : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT;
         if (hidden === shown[i]) { el.style.display = hidden ? 'none' : ''; shown[i] = !hidden; }
         if (hidden) return;
         const { shadeA, opacity, rise } = sideways ? placeSideways(el, i, d, sw) : placeUpright(el, i, d, f);
@@ -318,24 +322,36 @@ const Dig = (() => {
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(current - 1); }
       if (e.key === 'Enter') open(current);
     });
-    // Shuffle: flip through the crate to a record picked at random and pull it out.
+    // Shuffle: riffle through the crate to a record picked at random, slowing down like a wheel coming
+    // to rest, then pull it out. With a big enough crate the pick is at least a few records away.
     let picking = 0;
+    const endShuffle = () => { picking++; scroller.style.scrollSnapType = ''; };
     function shuffle() {
       if (!records.length) return;
-      let i = Math.floor(Math.random() * records.length);
-      if (records.length > 1 && i === current) i = (i + 1 + Math.floor(Math.random() * (records.length - 1))) % records.length;
-      const run = ++picking, started = performance.now();
-      goTo(i);
-      // Wait until the crate has stopped on it (scrollend isn't in every Safari), then open it.
-      const wait = () => {
+      const from = Math.max(0, current);
+      const far = records.map((_, k) => k).filter((k) => k !== from && (records.length < 7 || Math.abs(k - from) >= 3));
+      const i = far.length ? far[Math.floor(Math.random() * far.length)] : from;
+      const run = ++picking;
+      const start = sideways ? scroller.scrollLeft : scroller.scrollTop, end = i * step();
+      const dist = Math.abs(i - from);
+      const dur = fast() ? 1 : Math.min(3400, 1700 + dist * 110);
+      const ease = (t) => 1 - Math.pow(1 - t, 4); // quick off the mark, long gentle stop
+      const t0 = performance.now();
+      scroller.style.scrollSnapType = 'none'; // snapping would fight the animation
+      const tick = (now) => {
         if (run !== picking) return;
-        if (Math.abs(pos() - i) < 0.02 || performance.now() - started > 3000) { goTo(i, false); open(i); return; }
-        requestAnimationFrame(wait);
+        const t = Math.min(1, (now - t0) / dur);
+        scroller[sideways ? 'scrollLeft' : 'scrollTop'] = start + (end - start) * ease(t);
+        if (t < 1) return requestAnimationFrame(tick);
+        endShuffle();
+        setTimeout(() => open(i), fast() ? 0 : 180);
       };
-      requestAnimationFrame(wait);
+      requestAnimationFrame(tick);
     }
-    // A finger on the crate cancels a shuffle that's still flipping.
-    scroller.addEventListener('pointerdown', () => { picking++; }, { passive: true });
+    const fast = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // A finger on the crate (or the wheel) stops a shuffle that's still going.
+    scroller.addEventListener('pointerdown', () => { if (scroller.style.scrollSnapType) endShuffle(); }, { passive: true });
+    scroller.addEventListener('wheel', () => { if (scroller.style.scrollSnapType) endShuffle(); }, { passive: true });
     return { records, sleeves, goTo, current: () => current, open, shuffle };
   }
 
