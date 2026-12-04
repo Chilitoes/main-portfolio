@@ -712,3 +712,17 @@ input:focus { border-color: var(--accent); }
 
 /* Price placeholder while a new symbol loads. */
 .last-price.loading { opacity: .45; }
+
+/* Ticker search list: wider than the box so company names fit. */
+.symbol-form { position: relative; }
+.sym-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 60;
+  width: min(340px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35); padding: 4px;
+}
+.sym-menu.hidden { display: none; }
+.sym-item { display: flex; align-items: baseline; gap: 10px; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.sym-item b { color: var(--strong); font-weight: 600; flex-shrink: 0; }
+.sym-item span { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sym-item:hover, .sym-item.on { background: var(--hover); }

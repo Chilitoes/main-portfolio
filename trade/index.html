@@ -12,15 +12,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">ChartDesk</div>
       <form id="symbolForm" class="symbol-form" autocomplete="off">
-        <input id="symbolInput" list="symbolSuggest" type="text" placeholder="Ticker, e.g. AAPL" maxlength="20" spellcheck="false" title="Stocks: AAPL. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
-        <button type="submit">Open</button>      <datalist id="symbolSuggest"></datalist></form>
+        <input id="symbolInput" type="text" placeholder="Ticker or company" maxlength="40" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="symbolMenu" title="Stocks: AAPL or Apple. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
+        <button type="submit">Open</button>
+        <div id="symbolMenu" class="sym-menu hidden" role="listbox"></div></form>
       <div class="symbol-info">
         <span id="symbolName" class="symbol-name">AAPL</span>
         <span id="lastPrice" class="last-price">—</span>
@@ -373,6 +374,6 @@
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

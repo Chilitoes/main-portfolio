@@ -557,16 +557,92 @@
     refreshWatchlist();
   }
 
-  // ---------- ticker suggestions in the search box: your watchlist first, then popular names ----------
+  // ---------- ticker search: your watchlist and popular names at once, then the server's matches by symbol or company ----------
   const POPULAR = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AVGO', 'BRK.B', 'JPM', 'V', 'MA', 'LLY', 'UNH', 'XOM', 'COST', 'NFLX', 'AMD',
     'ORCL', 'CRM', 'ADBE', 'INTC', 'QCOM', 'PLTR', 'UBER', 'SHOP', 'PYPL', 'DIS', 'KO', 'PEP', 'WMT', 'BAC', 'NKE', 'SBUX', 'BA', 'SPY', 'QQQ', 'DIA', 'IWM',
     'VOO', 'VTI', 'TLT', 'GLD', 'COIN', 'MSTR', 'ARM', 'SMCI', 'TSM', 'ASML', 'BABA', 'CRYPTO:BTCUSD', 'CRYPTO:ETHUSD', 'FX:EURUSD', 'FX:USDJPY', 'FX:GBPUSD'];
-  function fillSuggestions() {
-    const list = document.getElementById('symbolSuggest');
-    if (!list) return;
-    const mine = Watchlists.symbols();
-    list.innerHTML = [...new Set([...mine, ...POPULAR])].map((s) => `<option value="${s}">`).join('');
-  }
+  const SymbolSearch = (() => {
+    const names = {}; // symbol -> company name, filled from server answers
+    let items = [], active = -1, seq = 0, timer = 0, answered = ''; // answered: the query the server's matches are for
+    const menu = () => document.getElementById('symbolMenu');
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const bare = (s) => s.replace(/^(FX|CRYPTO):/, '');
+
+    function local(q) {
+      const all = [...new Set([...Watchlists.symbols(), ...POPULAR])];
+      if (!q) return all.slice(0, 8);
+      const Q = q.toUpperCase();
+      return all.filter((s) => bare(s).startsWith(Q) || s.startsWith(Q) || (names[s] || '').toUpperCase().includes(Q)).slice(0, 8);
+    }
+    function render(list) {
+      const m = menu();
+      items = list; active = -1;
+      if (!m) return;
+      m.innerHTML = list.map((s, i) => `<div class="sym-item" role="option" data-i="${i}"><b>${esc(s)}</b><span>${esc(names[s] || '')}</span></div>`).join('');
+      m.classList.toggle('hidden', !list.length);
+      el.symbolInput.setAttribute('aria-expanded', String(!!list.length));
+    }
+    function close() { seq++; clearTimeout(timer); render([]); }
+    function highlight(i) {
+      active = i;
+      [...menu().children].forEach((c, j) => c.classList.toggle('on', j === i));
+    }
+    function pick(sym) {
+      close();
+      el.symbolInput.value = '';
+      el.symbolInput.blur();
+      setSymbol(sym);
+    }
+    function update() {
+      const q = el.symbolInput.value.trim();
+      render(local(q));
+      clearTimeout(timer);
+      if (!q) return;
+      const mine = ++seq;
+      timer = setTimeout(async () => {
+        let res;
+        try { res = await Account.api('GET', `/symbols?q=${encodeURIComponent(q)}&limit=8`, undefined, 6000); } catch (e) { return; }
+        if (mine !== seq) return;
+        answered = q;
+        (res.results || []).forEach((r) => { names[r.symbol] = r.name; });
+        // Your own symbols that match stay on top; the server's ranking fills the rest.
+        const own = local(q).filter((s) => Watchlists.symbols().includes(s));
+        render([...new Set([...own, ...(res.results || []).map((r) => r.symbol), ...local(q)])].slice(0, 8));
+      }, 160);
+    }
+    function init() {
+      const input = el.symbolInput, m = menu();
+      if (!input || !m) return;
+      input.addEventListener('focus', update);
+      input.addEventListener('input', update);
+      input.addEventListener('blur', () => setTimeout(close, 120));
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { close(); return; }
+        if (!items.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const n = items.length;
+          highlight(e.key === 'ArrowDown' ? (active + 1) % n : active <= 0 ? n - 1 : active - 1);
+        } else if (e.key === 'Enter' && active >= 0 && active < items.length) {
+          e.preventDefault();
+          pick(items[active]);
+        }
+      });
+      // mousedown, not click: picking happens before the input loses focus and closes the list.
+      m.addEventListener('mousedown', (e) => {
+        const it = e.target.closest('.sym-item');
+        if (!it) return;
+        e.preventDefault();
+        pick(items[+it.dataset.i]);
+      });
+    }
+    // Enter: a listed exact ticker wins; otherwise "apple" opens the server's top match instead of failing as a ticker.
+    function best(q) {
+      const Q = q.trim().toUpperCase();
+      return items.find((s) => s === Q || bare(s) === Q) || (Q && answered.toUpperCase() === Q && items[0]) || null;
+    }
+    return { init, close, best };
+  })();
 
   // ---------- header, OHLC readout, watchlist ----------
   function updateHeader() {
@@ -835,7 +911,8 @@
   function bindUI() {
     el.symbolForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const sym = normalizeSymbol(el.symbolInput.value);
+      const sym = SymbolSearch.best(el.symbolInput.value) || normalizeSymbol(el.symbolInput.value);
+      SymbolSearch.close();
       if (!sym) {
         showStatus('Enter a valid ticker, e.g. AAPL', true);
         return;
@@ -1117,7 +1194,7 @@
     el.wlToggle.addEventListener('click', () => setWatchlistOpen(el.main.classList.contains('wl-collapsed')));
     setWatchlistOpen(loadJSON(PREF.watchlistOpen, true) !== false);
     Updates.init();
-    el.symbolInput && el.symbolInput.addEventListener('focus', fillSuggestions);
+    SymbolSearch.init();
     InstallGuide.init();
     Account.init({
       onServerReady: () => {
