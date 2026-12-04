@@ -763,9 +763,10 @@
     window.addEventListener('resize', () => setIndMenu(false));
   }
 
+  let serverChecked = false; // until the server answers (or fails to), "demo" would be a guess
   function updateBadge() {
     const live = MarketData.isLive();
-    el.sourceBadge.textContent = MarketData.providerLabel();
+    el.sourceBadge.textContent = live || serverChecked ? MarketData.providerLabel() : 'Connecting…';
     el.sourceBadge.className = 'badge' + (live ? ' live' : '');
   }
 
@@ -1198,6 +1199,7 @@
     InstallGuide.init();
     Account.init({
       onServerReady: () => {
+        serverChecked = true;
         updateBadge();
         resetQuotes();
         loadData(true);

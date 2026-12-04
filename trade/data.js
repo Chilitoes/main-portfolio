@@ -563,11 +563,12 @@ const MarketData = (() => {
 
   const isoOf = (ms) => new Date(ms).toISOString();
 
-  // Raw bars for one stock over the window.
+  // Raw bars for one stock over the window. Split-adjusted only (like TradingView's default and Polygon's
+  // adjusted=true), so past prices match the closes people quote; 'all' also shaved dividends off them.
   function alpacaStockRows(symbol, timeframe, fromMs, toMs, high, feed = 'sip') {
     return alpacaPaged(
       `${alpacaBase()}/stocks/${encodeURIComponent(symbol)}/bars`,
-      { timeframe, start: isoOf(fromMs), end: isoOf(toMs), adjustment: 'all', feed, limit: '10000', sort: 'asc' },
+      { timeframe, start: isoOf(fromMs), end: isoOf(toMs), adjustment: 'split', feed, limit: '10000', sort: 'asc' },
       (json) => (Array.isArray(json.bars) ? json.bars : []),
       high
     );
