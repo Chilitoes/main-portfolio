@@ -279,8 +279,7 @@ const Dig = (() => {
       const barH = bar && getComputedStyle(bar).display !== 'none' ? bar.offsetHeight : 0;
       let h = rest >= 340 ? rest : Math.max(300, Math.round(screenH - bottomGap - barH - 16));
       if (maxHeight) h = Math.min(h, maxHeight); // a crate embedded in a page (the signed-out sample)
-      scroller.style.height = h + 'px';
-      stage.style.height = h + 'px';
+      if (scroller.style.height !== h + 'px') { scroller.style.height = h + 'px'; stage.style.height = h + 'px'; }
       stage.style.marginBottom = sideways ? '0' : -h + 'px';
     };
     const sizeTail = () => {
@@ -301,8 +300,7 @@ const Dig = (() => {
       tall = w / h < 1.15; // the crate on a portrait phone is about square
       scroller.classList.toggle('tall', tall);
       const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : tall ? w * 0.72 : w * 0.6, tall ? (h - 80) / 1.24 : (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
-      sw = Math.round(size);
-      stage.style.setProperty('--sw', sw + 'px');
+      if (Math.round(size) !== sw || !stage.style.getPropertyValue('--sw')) { sw = Math.round(size); stage.style.setProperty('--sw', sw + 'px'); }
       // Portrait phones: centre the record (sleeve plus the vinyl rising out of it) in the crate.
       if (tall) stage.style.setProperty('--tall-bottom', Math.max(10, Math.round((h - size * 1.24) / 2)) + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
@@ -311,8 +309,19 @@ const Dig = (() => {
     sizeTail();
     const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
     // Rotating (the Duo) fires resize before the bottom bar has moved: measure again once it has settled.
-    let settle = null;
-    const refit = () => { sizeTail(); schedule(); clearTimeout(settle); settle = setTimeout(() => { sizeTail(); schedule(); }, 350); };
+    // Only when the screen really changed size: iOS fires these while its toolbars slide during scrolling,
+    // and re-sizing the crate then redraws every record (that was the lag).
+    let settle = null, lastSize = '';
+    const screenKey = () => `${window.innerWidth}x${Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight)}`;
+    const refit = () => {
+      const key = screenKey();
+      if (key === lastSize) return;
+      lastSize = key;
+      sizeTail(); schedule();
+      clearTimeout(settle);
+      settle = setTimeout(() => { sizeTail(); schedule(); }, 350);
+    };
+    lastSize = screenKey();
     window.addEventListener('resize', refit);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
