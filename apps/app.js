@@ -61,7 +61,49 @@
   };
   addEventListener('scroll', () => { if (!mq) { mq = true; requestAnimationFrame(updateMini); } }, { passive: true });
   narrow.addEventListener && narrow.addEventListener('change', updateMini);
-  if (mini) mini.addEventListener('click', () => miniFor && miniFor.stage.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' }));
+  // Drag it anywhere; on release it glides to the nearest corner (remembered). A tap still jumps back to the video.
+  let dragged = false;
+  if (mini) {
+    const CORNER_KEY = 'apps-mini-corner';
+    const setCorner = (c) => { mini.classList.toggle('at-left', c.includes('l')); mini.classList.toggle('at-top', c.includes('t')); };
+    try { setCorner(localStorage.getItem(CORNER_KEY) || 'br'); } catch (e) {}
+    let start = null;
+    mini.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      dragged = false;
+    });
+    mini.addEventListener('pointermove', (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!dragged && Math.hypot(dx, dy) < 6) return;
+      if (!dragged) { dragged = true; mini.setPointerCapture(e.pointerId); mini.classList.remove('snapping'); mini.classList.add('dragging'); }
+      mini.style.translate = `${dx}px ${dy}px`;
+    });
+    const end = (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      start = null;
+      if (!dragged) return;
+      // FLIP: note where it is, move it to the new corner, then animate the gap away.
+      const before = mini.getBoundingClientRect();
+      const c = (before.top + before.height / 2 < innerHeight / 2 ? 't' : 'b') + (before.left + before.width / 2 < innerWidth / 2 ? 'l' : 'r');
+      mini.classList.remove('dragging');
+      mini.style.translate = '';
+      setCorner(c);
+      const after = mini.getBoundingClientRect();
+      mini.style.translate = `${before.left - after.left}px ${before.top - after.top}px`;
+      void mini.offsetWidth;
+      mini.classList.add('snapping');
+      mini.style.translate = '';
+      try { localStorage.setItem(CORNER_KEY, c); } catch (err) {}
+    };
+    mini.addEventListener('pointerup', end);
+    mini.addEventListener('pointercancel', end);
+    mini.addEventListener('click', (e) => {
+      if (dragged) { e.preventDefault(); dragged = false; return; }
+      if (miniFor) miniFor.stage.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    });
+  }
 
   // ---------- previews: load before they're on screen, start only once the first frame is ready ----------
   const videos = [...document.querySelectorAll('.phone video')];
