@@ -295,7 +295,7 @@ const Dig = (() => {
       // of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the top edge. Sideways, leave
       // room for the neighbours fanned out on each side.
       const h = stage.clientHeight, w = stage.clientWidth;
-      const size = Math.max(140, Math.min(w / h > 1.25 ? w * 0.36 : w * 0.52, (h * 0.8 - 40) / (sideways ? 1.36 : 1.5), 480));
+      const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : w * 0.6, (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
       sw = Math.round(size);
       stage.style.setProperty('--sw', sw + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
