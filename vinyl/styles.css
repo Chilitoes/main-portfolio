@@ -94,7 +94,7 @@ img { display: block; }
 }
 
 /* ---------- type, totals, controls ---------- */
-.page-head { margin: 0 0 24px; }
+.page-head { margin: 0 auto 24px; } /* auto: centred with the content under it on wide screens */
 .eyebrow { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .eyebrow.small { font-size: 11px; }
 .rule { display: none; }
@@ -688,4 +688,26 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
   #sheetBody > .add-tracks { grid-area: tracks; margin: 0 !important; }
   #sheetBody > .add-tracks #addTracks { max-height: calc(100dvh - 150px); }
   #sheetBody > .stack { grid-area: form; }
+}
+
+/* ---------- Computers: a top bar instead of the side rail ----------
+   Mouse/trackpad screens only, so the Duo (touch) keeps its rail by the status area. */
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) {
+  :root { --nav-w: 0px; --top-h: 64px; }
+  .nav { top: 0; left: 0; right: 0; bottom: auto; width: auto; height: var(--top-h); padding: 0 32px;
+    flex-direction: row; justify-content: center; align-items: center; gap: 4px;
+    border-left: 0; border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(18px); -webkit-backdrop-filter: saturate(1.4) blur(18px); }
+  .nav-brand { display: flex; align-items: center; gap: 10px; position: absolute; left: 32px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em; color: var(--text); }
+  .nav-brand .disc-mark { width: 24px; height: 24px; }
+  .nav-item:not(.nav-add) { width: auto; flex-direction: row; gap: 8px; padding: 8px 14px; border-radius: 999px; font-size: 14px; letter-spacing: 0; }
+  .nav-item:not(.nav-add) .ni { font-size: 16px; }
+  .nav-item.active::after { display: none; }
+  .nav-add { position: absolute; right: 32px; width: auto; height: 40px; margin: 0; padding: 0 18px 0 14px; border-radius: 999px; flex-direction: row; gap: 6px; }
+  .nav-add::after { content: 'Add a record'; font-size: 14px; font-weight: 600; }
+  .nav-add .ni { font-size: 20px; }
+  .view { padding-top: calc(var(--top-h) + 28px); padding-right: 32px; }
+  .sheet { padding-right: 16px; padding-top: calc(var(--top-h) + 12px); }
+  .picker-bar { right: 16px; }
+  .friend-strip.friend-bar { top: var(--top-h); right: 0; padding-top: 8px; }
 }

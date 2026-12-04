@@ -310,11 +310,40 @@ const Dig = (() => {
     if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
     scroller.addEventListener('scroll', schedule, { passive: true });
-    // Sideways on a computer: the mouse wheel scrolls up/down, so turn that into flipping through the row.
+    // Mouse wheel / trackpad on a computer: glide instead of jumping a notch at a time. Each wheel tick moves
+    // a target; the crate eases toward it every frame and settles on the nearest record once the wheel stops.
+    let wheelTarget = null, wheelFrame = null, wheelIdle = null;
+    const axis = () => (sideways ? 'scrollLeft' : 'scrollTop');
+    const maxScroll = () => (sideways ? scroller.scrollWidth - scroller.clientWidth : scroller.scrollHeight - scroller.clientHeight);
+    const glide = () => {
+      const cur = scroller[axis()], diff = wheelTarget - cur;
+      if (Math.abs(diff) < 0.5) {
+        scroller[axis()] = wheelTarget;
+        wheelFrame = null;
+        if (!wheelIdle) { wheelTarget = null; scroller.style.scrollSnapType = ''; }
+        return;
+      }
+      scroller[axis()] = cur + diff * 0.16;
+      wheelFrame = requestAnimationFrame(glide);
+    };
     scroller.addEventListener('wheel', (e) => {
-      if (!sideways || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (!d || e.ctrlKey) return; // pinch-zoom on a trackpad comes through as ctrl+wheel
+      // Past either end, let the page scroll on.
+      const at = wheelTarget ?? scroller[axis()];
+      if ((d < 0 && at <= 0) || (d > 0 && at >= maxScroll() - 1)) return;
       e.preventDefault();
-      scroller.scrollLeft += e.deltaY;
+      picking++; // the wheel takes over from a shuffle that's still going
+      scroller.style.scrollSnapType = 'none'; // snapping would fight the glide
+      const px = e.deltaMode === 1 ? d * 40 : e.deltaMode === 2 ? d * scroller.clientWidth : d;
+      wheelTarget = Math.max(0, Math.min(maxScroll(), at + px * 0.9));
+      clearTimeout(wheelIdle);
+      wheelIdle = setTimeout(() => {
+        wheelIdle = null;
+        wheelTarget = Math.round(wheelTarget / step()) * step(); // come to rest on a record
+        if (!wheelFrame) wheelFrame = requestAnimationFrame(glide);
+      }, 140);
+      if (!wheelFrame) wheelFrame = requestAnimationFrame(glide);
     }, { passive: false });
     layout();
 
@@ -363,7 +392,6 @@ const Dig = (() => {
     const fast = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // A finger on the crate (or the wheel) stops a shuffle that's still going.
     scroller.addEventListener('pointerdown', () => { if (scroller.style.scrollSnapType) endShuffle(); }, { passive: true });
-    scroller.addEventListener('wheel', () => { if (scroller.style.scrollSnapType) endShuffle(); }, { passive: true });
     return { records, sleeves, goTo, current: () => current, open, shuffle };
   }
 

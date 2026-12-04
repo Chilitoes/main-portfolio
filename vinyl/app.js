@@ -1345,7 +1345,7 @@
   async function friendAction(username, relation) {
     const f = FRIEND[relation];
     if (f.confirm && !confirm(f.confirm)) return null;
-    const profile = await api(f.method, `/users/${encodeURIComponent(username)}/friend`);
+    const profile = await api(f.method, `/users/${encodeURIComponent(username)}/pal`);
     toast({ none: 'Friend request sent', incoming: "You're now friends", requested: 'Request cancelled', friends: 'Friend removed' }[relation]);
     refreshBadge();
     return profile;
@@ -1355,7 +1355,7 @@
     if (!state.session) return landing('feed');
     const me = encodeURIComponent(state.session.username);
     const [feed, friends, requests, notes] = await Promise.all([
-      api('GET', '/me/feed'), api('GET', `/users/${me}/friends`), api('GET', '/me/requests'), api('GET', '/me/notifications'),
+      api('GET', '/me/latest'), api('GET', `/users/${me}/pals`), api('GET', '/me/pending'), api('GET', '/me/notifications'),
     ]);
     const recent = notes.items.filter((n) => n.kind === 'accepted').slice(0, 5);
     view.innerHTML = `
@@ -1392,7 +1392,7 @@
       li.querySelector('[data-open]').onclick = () => (location.hash = '#/u/' + encodeURIComponent(name));
       li.querySelector('[data-accept]').onclick = async () => { try { await friendAction(name, 'incoming'); route(); } catch (e) { toast(e.message); } };
       li.querySelector('[data-reject]').onclick = async () => {
-        try { await api('DELETE', `/users/${encodeURIComponent(name)}/friend`); toast('Request rejected'); refreshBadge(); route(); } catch (e) { toast(e.message); }
+        try { await api('DELETE', `/users/${encodeURIComponent(name)}/pal`); toast('Request rejected'); refreshBadge(); route(); } catch (e) { toast(e.message); }
       };
     });
     bindPeople(view);
@@ -1485,7 +1485,7 @@
       try { if (await friendAction(username, profile.relation)) route(); } catch (err) { toast(err.message); }
     };
     if ($('#rejectBtn')) $('#rejectBtn').onclick = async () => {
-      try { await api('DELETE', `/users/${encodeURIComponent(username)}/friend`); toast('Request rejected'); refreshBadge(); route(); } catch (err) { toast(err.message); }
+      try { await api('DELETE', `/users/${encodeURIComponent(username)}/pal`); toast('Request rejected'); refreshBadge(); route(); } catch (err) { toast(err.message); }
     };
     view.querySelectorAll('.profile-head .seg button').forEach((b) => (b.onclick = () => {
       const url = new URL(location.href);
@@ -1519,7 +1519,7 @@
       try { if (await friendAction(profile.username, profile.relation)) route(); } catch (err) { toast(err.message); }
     };
     if ($('#rejectBtn')) $('#rejectBtn').onclick = async () => {
-      try { await api('DELETE', `/users/${encodeURIComponent(profile.username)}/friend`); toast('Request rejected'); refreshBadge(); route(); } catch (err) { toast(err.message); }
+      try { await api('DELETE', `/users/${encodeURIComponent(profile.username)}/pal`); toast('Request rejected'); refreshBadge(); route(); } catch (err) { toast(err.message); }
     };
   }
 
@@ -1592,7 +1592,7 @@
       try { await api('DELETE', '/me'); setSession(null); go('#/crate'); } catch (e) { toast(e.message); }
     };
     view.querySelectorAll('.counts [data-k]').forEach((d) => (d.onclick = async () => {
-      const res = await api('GET', `/users/${encodeURIComponent(profile.username)}/friends`);
+      const res = await api('GET', `/users/${encodeURIComponent(profile.username)}/pals`);
       $('#friendList').innerHTML = `<div class="section-title">Friends</div><ul class="people">${res.users.map(personRow).join('') || '<li class="empty" style="padding:16px">No friends yet.</li>'}</ul>`;
       bindPeople($('#friendList'));
     }));
