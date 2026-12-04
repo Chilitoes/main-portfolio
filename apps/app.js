@@ -16,7 +16,7 @@
       intro.classList.add('gone'); root.classList.remove('intro-on'); ready();
       setTimeout(() => intro.remove(), 1000);
     };
-    setTimeout(finish, 2450);
+    setTimeout(finish, 1900);
     // Any tap, key or scroll skips it.
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => addEventListener(t, finish, { once: true, passive: true }));
   }

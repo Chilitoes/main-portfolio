@@ -34,15 +34,15 @@ html.intro-seen .intro { display: none; }
 @keyframes open-up { to { transform: translate3d(0, -100%, 0); } }
 @keyframes open-down { to { transform: translate3d(0, 100%, 0); } }
 .i-line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; margin-top: -.5px; background: var(--ink); transform: scaleX(0);
-  animation: line 1s cubic-bezier(.7, 0, .2, 1) .2s forwards; }
+  animation: line .7s cubic-bezier(.7, 0, .2, 1) forwards; }
 @keyframes line { to { transform: scaleX(1); } }
 .intro.gone .i-line { animation: line-out .3s ease forwards; transform: scaleX(1); }
 @keyframes line-out { to { opacity: 0; } }
 .i-word { display: flex; margin: 0 0 clamp(12px, 2vw, 20px); overflow: hidden; font: 600 clamp(44px, 9vw, 92px)/1.06 var(--sans); letter-spacing: -.045em; }
-.i-word span { display: inline-block; transform: translate3d(0, 105%, 0); animation: letter .9s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(.75s + var(--l) * 40ms); }
+.i-word span { display: inline-block; transform: translate3d(0, 105%, 0); animation: letter .75s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(.2s + var(--l) * 35ms); }
 @keyframes letter { to { transform: none; } }
 .i-apps { margin: clamp(14px, 2.2vw, 22px) 0 0; font: 500 13px/1 var(--sans); text-transform: uppercase; color: var(--ink-2); letter-spacing: .8em; opacity: 0;
-  animation: apps 1s cubic-bezier(.2, .8, .2, 1) 1.25s forwards; }
+  animation: apps .9s cubic-bezier(.2, .8, .2, 1) .55s forwards; }
 @keyframes apps { to { opacity: 1; letter-spacing: .35em; } }
 
 /* ---------- header / footer ---------- */
