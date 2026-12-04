@@ -631,8 +631,17 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 .chip.shuffle-chip:hover { border-color: transparent; filter: brightness(1.05); }
 
 /* Friends: a row of everyone you follow that stays at the top while the feed scrolls under it. */
-.friend-strip { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; margin: 6px auto 0; padding: 10px 2px 12px;
-  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.friend-strip { margin: 6px auto 0; padding: 10px 2px 12px; border-bottom: 1px solid var(--line); }
+/* Copy of the row pinned to the top; slides in once the real one has scrolled away. Solid background:
+   a second blurred layer next to the blurred bottom bar is what upsets iOS while scrolling. */
+.friend-strip.friend-bar { position: fixed; z-index: 25; top: 0; left: 0; right: var(--nav-w); max-width: none; margin: 0;
+  padding: calc(8px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 10px calc(18px + env(safe-area-inset-left));
+  background: var(--bg); box-shadow: 0 8px 20px -14px rgba(0,0,0,.5);
+  transform: translateY(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+.friend-strip.friend-bar.show { transform: none; visibility: visible; transition: transform .22s ease; }
+.friend-strip.friend-bar .fs-h { display: none; }
+.friend-strip.friend-bar .fs .avatar { width: 40px; height: 40px; font-size: 16px; }
+.friend-strip.friend-bar .fs { width: 52px; }
 .friend-strip .fs-h { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
 .friend-strip .fs-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .friend-strip .fs-row::-webkit-scrollbar { display: none; }
@@ -644,7 +653,7 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 /* Pressings: + adds that pressing at once; the rest of the row opens it. */
 .quick-add { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 0; background: var(--accent); color: #fff; font-size: 22px; font-weight: 600; line-height: 1; cursor: pointer; transition: transform .15s, background .2s; }
 .quick-add:active { transform: scale(.9); }
-.quick-add.done { background: var(--panel-2); color: var(--accent); font-size: 18px; animation: addPop .35s cubic-bezier(.22,1.28,.36,1); }
+.quick-add.done { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); font-size: 24px; animation: addPop .35s cubic-bezier(.22,1.28,.36,1); }
 @keyframes addPop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
 .pressing[role="button"] { grid-template-columns: 72px 1fr 40px; }
 .picker:not(:has(+ .picker-bar)) { padding-bottom: 24px; }
@@ -658,6 +667,25 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 /* iPhone Duo held upright: the status area covers the top-right corner, about 330pt down. Keep the
    first rows under the header clear of it; further down the page runs to the edge. */
 @media (max-width: 760px) {
-  .dig-filters, .dig-info, .friend-strip, .view > .searchbar:first-of-type, #fmtChips { padding-right: calc(env(safe-area-inset-right) + 4px); }
-  .friend-strip { margin-right: -18px; padding-right: calc(18px + env(safe-area-inset-right)); }
+  /* margin, not padding: the filter row scrolls sideways, and padding wouldn't stop it running under */
+  .dig-filters, .dig-info, .view > .searchbar, #fmtChips { margin-right: env(safe-area-inset-right); }
+  .friend-strip:not(.friend-bar) { margin-right: -18px; padding-right: calc(18px + env(safe-area-inset-right)); }
+  /* Crate header: total on the first line, Crate | List | Stats on its own line underneath, left-aligned */
+  .page-head.compact { row-gap: 10px; }
+  .page-head.compact .crate-tabs { margin: 0; flex-basis: 100%; width: fit-content; max-width: max-content; }
+  .page-head.compact .sub { display: none; }
+}
+
+/* Add sheet: smaller cover and a tracklist that scrolls inside its card, so the buttons stay in reach. */
+.detail-top.compact { grid-template-columns: 104px 1fr; gap: 16px; }
+.detail-top.compact img, .detail-top.compact .noart { width: 104px; height: 104px; }
+.sheet-card .add-tracks #addTracks { max-height: min(260px, 32dvh); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-height: 760px) and (min-width: 761px) {
+  /* Short wide screens (Duo on its side): details and form on the left, tracklist on the right. */
+  .sheet-card:has(.add-tracks) { width: min(860px, 100%); }
+  #sheetBody:has(> .add-tracks) { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "top tracks" "form tracks"; column-gap: 22px; align-items: start; }
+  #sheetBody > .detail-top.compact { grid-area: top; }
+  #sheetBody > .add-tracks { grid-area: tracks; margin: 0 !important; }
+  #sheetBody > .add-tracks #addTracks { max-height: calc(100dvh - 150px); }
+  #sheetBody > .stack { grid-area: form; }
 }

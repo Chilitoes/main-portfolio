@@ -266,15 +266,17 @@ const Dig = (() => {
     // It only takes sideways swipes, so swiping up or down over it still scrolls the page.
     const fit = () => {
       const nav = document.querySelector('.nav').getBoundingClientRect();
-      const bottomGap = nav.top > window.innerHeight / 2 ? window.innerHeight - nav.top + 10 : 16;
+      // The visible height (an iPhone Home Screen app can report innerHeight taller than what's on screen).
+      const screenH = Math.min(window.innerHeight, window.visualViewport ? window.visualViewport.height : Infinity);
+      const bottomGap = nav.top > screenH / 2 && nav.top < screenH ? screenH - nav.top + 12 : 16;
       const top = scroller.getBoundingClientRect().top + window.scrollY;
       // Fill the rest of the screen when there's room; on pages with more above the crate (a friend's
       // profile on a phone), make it a screen-high crate instead, so it's never cut off by the nav.
-      const rest = Math.round(window.innerHeight - top - bottomGap);
+      const rest = Math.round(screenH - top - bottomGap);
       // (Under the slim bar that slides in at the top once the header has scrolled away.)
       const bar = document.querySelector('.crate-bar');
       const barH = bar && getComputedStyle(bar).display !== 'none' ? bar.offsetHeight : 0;
-      let h = rest >= 380 ? rest : Math.max(300, Math.round(window.innerHeight - bottomGap - barH - 16));
+      let h = rest >= 340 ? rest : Math.max(300, Math.round(screenH - bottomGap - barH - 16));
       if (maxHeight) h = Math.min(h, maxHeight); // a crate embedded in a page (the signed-out sample)
       scroller.style.height = h + 'px';
       stage.style.height = h + 'px';
@@ -293,7 +295,7 @@ const Dig = (() => {
       // of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the top edge. Sideways, leave
       // room for the neighbours fanned out on each side.
       const h = stage.clientHeight, w = stage.clientWidth;
-      const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : w * 0.6, (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
+      const size = Math.max(140, Math.min(w / h > 1.25 ? w * 0.36 : w * 0.52, (h * 0.8 - 40) / (sideways ? 1.36 : 1.5), 480));
       sw = Math.round(size);
       stage.style.setProperty('--sw', sw + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
@@ -301,7 +303,12 @@ const Dig = (() => {
     };
     sizeTail();
     const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
-    window.addEventListener('resize', () => { sizeTail(); schedule(); });
+    // Rotating (the Duo) fires resize before the bottom bar has moved: measure again once it has settled.
+    let settle = null;
+    const refit = () => { sizeTail(); schedule(); clearTimeout(settle); settle = setTimeout(() => { sizeTail(); schedule(); }, 350); };
+    window.addEventListener('resize', refit);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
     scroller.addEventListener('scroll', schedule, { passive: true });
     // Sideways on a computer: the mouse wheel scrolls up/down, so turn that into flipping through the row.
     scroller.addEventListener('wheel', (e) => {
@@ -332,16 +339,21 @@ const Dig = (() => {
       const far = records.map((_, k) => k).filter((k) => k !== from && (records.length < 7 || Math.abs(k - from) >= 3));
       const i = far.length ? far[Math.floor(Math.random() * far.length)] : from;
       const run = ++picking;
-      const start = sideways ? scroller.scrollLeft : scroller.scrollTop, end = i * step();
-      const dist = Math.abs(i - from);
-      const dur = fast() ? 1 : Math.min(3400, 1700 + dist * 110);
-      const ease = (t) => 1 - Math.pow(1 - t, 4); // quick off the mark, long gentle stop
+      const start = (sideways ? scroller.scrollLeft : scroller.scrollTop) / step();
+      // Out to the far end of the crate and back to the pick, so plenty of records fly past.
+      const last = records.length - 1;
+      const turn = Math.abs(last - start) + Math.abs(last - i) >= Math.abs(start) + Math.abs(i) ? last : 0;
+      const leg1 = Math.abs(turn - start), total = leg1 + Math.abs(turn - i) || 1;
+      const at = (d) => (d <= leg1 ? start + Math.sign(turn - start) * d : turn + Math.sign(i - turn) * (d - leg1));
+      const dur = fast() ? 1 : 2800;
+      // Speeds up over the first quarter, then a long glide in; the two halves meet at the same speed.
+      const ease = (t) => (t < 0.25 ? (16 / 3) * t * t : 1 - (1 / (0.5625 * 1.125)) * Math.pow(1 - t, 3));
       const t0 = performance.now();
       scroller.style.scrollSnapType = 'none'; // snapping would fight the animation
       const tick = (now) => {
         if (run !== picking) return;
         const t = Math.min(1, (now - t0) / dur);
-        scroller[sideways ? 'scrollLeft' : 'scrollTop'] = start + (end - start) * ease(t);
+        scroller[sideways ? 'scrollLeft' : 'scrollTop'] = at(total * ease(t)) * step();
         if (t < 1) return requestAnimationFrame(tick);
         endShuffle();
         setTimeout(() => open(i), fast() ? 0 : 180);

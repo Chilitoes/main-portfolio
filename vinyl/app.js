@@ -1059,7 +1059,7 @@
               ${v.have ? `<div class="pm" style="margin-top:4px">${v.have.toLocaleString()} own this on Discogs</div>` : ''}
             </div>
             ${replace ? '<span class="radio" aria-hidden="true"></span>'
-              : `<button class="quick-add ${owned ? 'done' : ''}" data-add aria-label="${owned ? 'In your crate' : 'Add this pressing to your crate'}" ${owned ? 'disabled' : ''}>${owned ? '✓' : '＋'}</button>`}</li>`;
+              : `<button class="quick-add ${owned ? 'done' : ''}" data-add aria-label="${owned ? 'Remove from your crate' : 'Add this pressing to your crate'}">${owned ? '−' : '＋'}</button>`}</li>`;
         }).join('') || '<li class="empty">No pressings match.</li>'}</ul>
         ${st.page < st.pages ? `<div class="center" style="margin:14px 0"><button class="btn" id="pMore">Show more (${st.all.length} of ${st.total})</button></div>` : ''}`;
       body.querySelectorAll('.fmt-tab').forEach((b) => (b.onclick = () => b.dataset.f !== format && openPicker(album, b.dataset.f, replace)));
@@ -1083,22 +1083,34 @@
       }
     };
     const pressing = (i = st.selected) => ({ ...st.all[i], artist: album.artist, title: st.all[i].title || album.title });
-    // You know which one you have: + adds it at once, no sheet. The tick shows straight away.
+    // You know which one you have: + adds it at once, no sheet, and turns into − to take it back out.
     async function quickAdd(btn, r) {
+      if (btn.disabled) return;
+      const adding = !btn.classList.contains('done');
+      const show = (inCrate) => {
+        btn.classList.toggle('done', inCrate);
+        btn.textContent = inCrate ? '−' : '＋';
+        btn.setAttribute('aria-label', inCrate ? 'Remove from your crate' : 'Add this pressing to your crate');
+      };
       btn.disabled = true;
-      btn.classList.add('done');
-      btn.textContent = '✓';
+      show(adding); // flips at once; put back if the server says no
       try {
-        const added = await api('POST', '/me/records', { releaseId: r.id, list: 'collection' });
+        if (adding) {
+          const added = await api('POST', '/me/records', { releaseId: r.id, list: 'collection' });
+          toast(`Added ${r.title} to your crate${added.value != null ? ' · worth ' + money(added.value) : ''}`);
+        } else {
+          const mine = await loadMine();
+          const rec = mine.collection.find((x) => x.releaseId === r.id);
+          if (rec) await api('DELETE', '/me/records/' + rec.id);
+          toast(`Removed ${r.title} from your crate`);
+        }
         state.mine = null;
-        loadMine().catch(() => {});
-        toast(`Added ${r.title} to your crate${added.value != null ? ' · worth ' + money(added.value) : ''}`);
+        await loadMine().catch(() => {});
       } catch (e) {
-        btn.disabled = false;
-        btn.classList.remove('done');
-        btn.textContent = '＋';
+        show(!adding);
         toast(e.message);
       }
+      btn.disabled = false;
     }
     if (replace) {
       $('#pUse').onclick = async () => {
@@ -1180,12 +1192,12 @@
   function openAdd(r, { collectionOnly = false, onAdded } = {}) {
     const inCrate = ownsRelease(r.id, 'collection');
     openSheet(`
-      <div class="detail-top">${art(r.thumb, r.title)}
+      <div class="detail-top compact">${art(r.thumb, r.title)}
         <div><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
         ${r.colored ? `<div class="color-tag">${swatch(r)}${esc(r.color || 'Coloured')}</div>` : ''}
         <div class="facts">${esc([r.year, r.country].filter(Boolean).join(' · '))}<br>${esc([r.label, r.catno].filter(Boolean).join(' · '))}<br>${esc(r.format)}</div>
         <div class="add-price" id="addPrice"></div></div></div>
-      <div class="card" style="margin-bottom:12px"><h4>Listen before you buy</h4><div id="addTracks"><div class="spinner" style="margin:10px auto"></div></div></div>
+      <div class="card add-tracks" style="margin-bottom:12px"><h4>Listen before you buy</h4><div id="addTracks"><div class="spinner" style="margin:10px auto"></div></div></div>
       <div class="stack">
         <label class="field">What you paid (S$, optional)<input class="input" id="addPaid" type="text" inputmode="decimal" placeholder="e.g. 45"></label>
         <div class="row2">${gradeSelect('addMedia', '', 'Vinyl condition')}${gradeSelect('addSleeve', '', 'Sleeve condition')}</div>
@@ -1365,6 +1377,15 @@
           ${f.value != null ? `<div class="muted" style="font-size:12px;margin-top:2px">${money(f.value)}</div>` : ''}</div></li>`).join('')}</ul>`
         : `<div class="empty"><h3>${friends.users.length ? 'Quiet for now' : 'Add some friends'}</h3><p>${friends.users.length ? "When your friends add records, they'll show up here." : 'Search for people above, or send them your profile link from the You tab.'}</p></div>`}
       ${requests.outgoing.length ? `<div class="section-title">Waiting for them to accept</div><ul class="people">${requests.outgoing.map(personRow).join('')}</ul>` : ''}`;
+    const strip = view.querySelector('.friend-strip');
+    if (strip && 'IntersectionObserver' in window) {
+      const bar = strip.cloneNode(true);
+      bar.classList.add('friend-bar');
+      bar.removeAttribute('aria-label');
+      bar.setAttribute('aria-hidden', 'true');
+      view.appendChild(bar);
+      new IntersectionObserver(([e]) => bar.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 0)).observe(strip);
+    }
     view.querySelectorAll('.feed-item').forEach((li) => (li.onclick = () => (location.hash = '#/u/' + encodeURIComponent(li.dataset.user))));
     view.querySelectorAll('.person.request').forEach((li) => {
       const name = li.dataset.user;
@@ -1643,7 +1664,12 @@
         $('#authErr', root).textContent = '';
         finishSignIn(api('POST', mode === 'login' ? '/auth/login' : '/auth/register', { username: $('#aUser', root).value.trim(), password: $('#aPass', root).value }));
       };
-      loadGoogle().then(() => {
+      const config = state.config ? Promise.resolve() : api('GET', '/config').then((c) => { state.config = c; });
+      config.catch(() => {
+        // Chrome/Edge on a computer that's on the same Tailscale network see the server as a "local network"
+        // device and block it unless the site is allowed to use the local network.
+        $('#authErr', root).innerHTML = "Can't reach Crate's server. If your browser asked about <b>local network access</b>, allow it for alstonshi.com (click the icon left of the address), then reload.";
+      }).then(() => loadGoogle()).then(() => {
         $('#gWrap', root).classList.remove('hidden');
         window.google.accounts.id.renderButton($('#gBtn', root), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(340, $('#gBtn', root).clientWidth || 300) });
       }).catch(() => {});
