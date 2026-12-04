@@ -1,8 +1,14 @@
 # ─── Custom 404 ─────────────────────────────────────────────────────────
 ErrorDocument 404 /404.html
 
-# ─── Force HTTPS ────────────────────────────────────────────────────────
+# ─── www → alstonshi.com ────────────────────────────────────────────────
+# One origin only: the app backends (CORS) and Google sign-in accept https://alstonshi.com, so a page
+# opened on www could load but never reach its server or show the Google button.
 RewriteEngine On
+RewriteCond %{HTTP_HOST} ^www\.alstonshi\.com$ [NC]
+RewriteRule ^ https://alstonshi.com%{REQUEST_URI} [L,R=301]
+
+# ─── Force HTTPS ────────────────────────────────────────────────────────
 RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !=https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
