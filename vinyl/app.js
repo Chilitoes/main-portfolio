@@ -180,6 +180,26 @@
   }
 
 
+  // ---------- dropdown chips ----------
+  // A <select> must be 16px on a phone or iOS zooms in when it's tapped, which made Genre and Sort bigger
+  // than the other chips. Draw them as normal chips and lay the real <select>, invisible, over the top:
+  // tapping still opens the native picker, with no zoom.
+  function upgradeSelects(root) {
+    root.querySelectorAll('select.chip').forEach((sel) => {
+      const wrap = document.createElement('span');
+      wrap.className = 'chip chip-select';
+      const label = document.createElement('span');
+      const show = () => { label.textContent = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : ''; };
+      sel.classList.remove('chip');
+      sel.classList.add('chip-native');
+      sel.replaceWith(wrap);
+      wrap.append(label, sel);
+      sel.addEventListener('change', show);
+      show();
+    });
+  }
+  new MutationObserver(() => upgradeSelects(view)).observe(view, { childList: true, subtree: true });
+
   // ---------- router ----------
   const routes = {
     crate: renderCrate,
