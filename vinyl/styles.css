@@ -752,3 +752,7 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 .chip.chip-select { position: relative; padding-right: 28px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 54%, calc(100% - 11px) 54%; background-size: 4px 4px; background-repeat: no-repeat; white-space: nowrap; cursor: pointer; }
 .chip.chip-select:focus-within { border-color: var(--line-2); }
 .chip-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; margin: 0; padding: 0; appearance: none; -webkit-appearance: none; font-size: 16px; }
+
+/* The now-showing row changes text as records pass; keep that from re-laying out the rest of the page. */
+.dig-info { contain: layout paint; height: 52px; }
+.dig-info .mini-disc { will-change: transform; }

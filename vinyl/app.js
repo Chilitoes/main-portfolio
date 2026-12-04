@@ -198,7 +198,13 @@
       show();
     });
   }
-  new MutationObserver(() => upgradeSelects(view)).observe(view, { childList: true, subtree: true });
+  // At most once a frame, and only when a dropdown chip is actually waiting (the crate rewrites text constantly).
+  let upgradePending = false;
+  new MutationObserver(() => {
+    if (upgradePending) return;
+    upgradePending = true;
+    requestAnimationFrame(() => { upgradePending = false; if (view.querySelector('select.chip')) upgradeSelects(view); });
+  }).observe(view, { childList: true, subtree: true });
 
   // ---------- router ----------
   const routes = {

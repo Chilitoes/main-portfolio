@@ -226,7 +226,7 @@ const Dig = (() => {
       el.style.transform = `translateX(${x}px) perspective(900px) translateZ(${z}px) rotateY(${rot}deg)`;
       el.style.zIndex = String(1000 - Math.round(ad * 10));
       const near = Math.max(0, 1 - ad * 1.6);
-      return { shadeA: Math.min(0.55, ad * 0.16), opacity: ad > 6 ? Math.max(0, 7 - ad) : 1, rise: near * near * (3 - 2 * near) };
+      return { shadeA: Math.min(0.55, ad * 0.16), opacity: tall ? (ad > 3.5 ? Math.max(0, 4.5 - ad) : 1) : ad > 6 ? Math.max(0, 7 - ad) : 1, rise: near * near * (3 - 2 * near) };
     }
 
     function layout() {
@@ -234,7 +234,7 @@ const Dig = (() => {
       const f = pos();
       sleeves.forEach((el, i) => {
         const d = i - f;
-        const hidden = sideways ? Math.abs(d) > 7.5 : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT;
+        const hidden = sideways ? Math.abs(d) > (tall ? 4.5 : 7.5) : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT; // phones show ~4 each side
         if (hidden === shown[i]) { el.style.display = hidden ? 'none' : ''; shown[i] = !hidden; }
         if (hidden) return;
         const { shadeA, opacity, rise } = sideways ? placeSideways(el, i, d, sw) : placeUpright(el, i, d, f);
@@ -255,9 +255,9 @@ const Dig = (() => {
         info.v.innerHTML = r.value != null ? money(r.value) : 'No listings';
         info.n.textContent = `${idx + 1} / ${records.length}`;
         info.disc.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
-        info.disc.classList.remove('pop');
-        void info.disc.offsetWidth; // restart the little pop animation
-        info.disc.classList.add('pop');
+        // Little pop on the mini disc. Web Animations, not a class toggle: restarting a CSS animation needs a
+        // forced layout of the whole page, every time a record passes the front.
+        if (info.disc.animate) info.disc.animate([{ transform: 'scale(.7) rotate(-120deg)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.22,1.28,.36,1)' });
       }
     }
     // Room after the last snap point so the last record can reach the front, whatever the crate's size.
