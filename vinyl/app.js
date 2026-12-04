@@ -374,6 +374,7 @@
           <div class="crate-total"><div class="eyebrow">${esc(title)}</div><div class="big-value"><span class="cur">S$</span>${money(total, false)}</div>
             <p class="sub">${records.length} record${records.length === 1 ? '' : 's'}${unpriced ? ` · ${unpriced} with no listings` : ''}</p></div>
           <div class="chip-row dig-filters">
+            ${records.length >= 2 ? '<button class="chip shuffle-chip" id="shuffleBtn" title="Let Crate pick a record to play">⤨ Shuffle</button>' : ''}
             <button class="chip ${state.prefs.colored ? 'on' : ''}" id="fColored"><span class="dot colored"></span>Coloured <span class="n">${colored}</span></button>
             ${genres.length > 1 ? `<select class="chip" id="fGenre"><option value="">All genres</option>${genres.map((g) => `<option ${g === state.prefs.genre ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}
             <select class="chip" id="fSort">${[['value', 'Value'], ['added', 'Recently added'], ['change', '30-day change'], ['artist', 'Artist A–Z'], ['year', 'Newest']]
@@ -460,8 +461,8 @@
         state.prefs.q = '';
         const rows = filtered(records);
         state.prefs.q = q;
-        if (!rows.length) { $('#digBox').innerHTML = '<div class="empty">No records match.</div>'; return; }
-        Dig.mount($('#digBox'), rows, {
+        if (!rows.length) { dig = null; $('#digBox').innerHTML = '<div class="empty">No records match.</div>'; return; }
+        dig = Dig.mount($('#digBox'), rows, {
           art, esc, money, pctHtml, pct,
           onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }),
           tracks: async (r) => {
@@ -469,6 +470,14 @@
             return { tracklist: rel.tracklist || [], previews: pv.tracks || [] };
           },
         });
+      };
+      let dig = null;
+      if ($('#shuffleBtn')) $('#shuffleBtn').onclick = () => {
+        if (!dig) return;
+        // From List view, go back to the crate first so you see it flip to the pick.
+        const tabBtn = view.querySelector('.page-head .crate-tabs button[data-v="crate"]');
+        if ($('.crate-layout').dataset.view !== 'crate' && tabBtn) tabBtn.click();
+        requestAnimationFrame(() => dig.shuffle());
       };
       const savePrefs = () => save(PREFS_KEY, state.prefs);
       $('#fColored').onclick = (e) => { state.prefs.colored = !state.prefs.colored; e.currentTarget.classList.toggle('on', state.prefs.colored); savePrefs(); mountDig(); };
@@ -1327,6 +1336,8 @@
     const recent = notes.items.filter((n) => n.kind === 'accepted').slice(0, 5);
     view.innerHTML = `
       <header class="page-head"><div class="eyebrow">Friends</div></header>
+      ${friends.users.length ? `<nav class="friend-strip" aria-label="Your friends"><div class="fs-h">Friends · ${friends.users.length}</div><div class="fs-row">${friends.users.map((u) =>
+        `<a class="fs" href="#/u/${encodeURIComponent(u.username)}"><span class="avatar">${initial(u.displayName)}</span><span>${esc(u.displayName.split(' ')[0])}</span></a>`).join('')}</div></nav>` : ''}
       ${requests.incoming.length ? `<div class="section-title">Friend requests · ${requests.incoming.length}</div>
         <ul class="people">${requests.incoming.map((u) => `<li class="person request" data-user="${esc(u.username)}"><div class="avatar">${initial(u.displayName)}</div>
           <div style="min-width:0;cursor:pointer" data-open><div class="n">${esc(u.displayName)}</div><div class="s">@${esc(u.username)} wants to be friends · ${u.records} records</div></div>
@@ -1341,7 +1352,6 @@
           <div class="t">${esc(f.title)}</div><div class="a">${esc(f.artist)}${f.year ? ' · ' + f.year : ''}</div>
           ${f.value != null ? `<div class="muted" style="font-size:12px;margin-top:2px">${money(f.value)}</div>` : ''}</div></li>`).join('')}</ul>`
         : `<div class="empty"><h3>${friends.users.length ? 'Quiet for now' : 'Add some friends'}</h3><p>${friends.users.length ? "When your friends add records, they'll show up here." : 'Search for people above, or send them your profile link from the You tab.'}</p></div>`}
-      ${friends.users.length ? `<div class="section-title">Friends · ${friends.users.length}</div><ul class="people">${friends.users.map(personRow).join('')}</ul>` : ''}
       ${requests.outgoing.length ? `<div class="section-title">Waiting for them to accept</div><ul class="people">${requests.outgoing.map(personRow).join('')}</ul>` : ''}`;
     view.querySelectorAll('.feed-item').forEach((li) => (li.onclick = () => (location.hash = '#/u/' + encodeURIComponent(li.dataset.user))));
     view.querySelectorAll('.person.request').forEach((li) => {

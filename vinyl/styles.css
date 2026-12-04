@@ -362,11 +362,11 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .dig-scroller::-webkit-scrollbar { display: none; }
 .dig-snap { height: 110px; scroll-snap-align: start; }
 .dig-stage { position: sticky; top: 0; height: 70vh; height: 70dvh; margin-bottom: -70vh; margin-bottom: -70dvh; perspective: 1200px; perspective-origin: 50% 8%; overflow: hidden; pointer-events: none; }
-.dig-sleeve { position: absolute; left: 50%; bottom: 16%; width: min(58vw, 290px); aspect-ratio: 1; margin-left: calc(min(58vw, 290px) / -2); transform-origin: 50% 100%; will-change: transform; pointer-events: auto; cursor: pointer; }
+.dig-sleeve { position: absolute; left: 50%; bottom: 16%; width: min(58vw, 290px); aspect-ratio: 1; margin-left: calc(min(58vw, 290px) / -2); transform-origin: 50% 100%; will-change: transform, opacity; backface-visibility: hidden; pointer-events: auto; cursor: pointer; }
 .dig-sleeve .face { position: absolute; inset: 0; z-index: 1; border-radius: 4px; overflow: hidden; background: var(--panel); box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.12), 0 10px 24px rgba(0, 0, 0, 0.18); }
 .dig-sleeve .face img { width: 100%; height: 100%; object-fit: cover; }
 .dig-sleeve .face .noart { width: 100%; height: 100%; font-size: 56px; }
-.dig-sleeve .shade { position: absolute; inset: 0; z-index: 2; border-radius: 4px; background: #000; opacity: 0; pointer-events: none; }
+.dig-sleeve .shade { position: absolute; inset: 0; z-index: 2; border-radius: 4px; background: #000; opacity: 0; pointer-events: none; will-change: opacity; }
 /* The record inside: rises out of the top of the sleeve as it reaches the front, turning with the scroll. */
 .dig-sleeve .peek { position: absolute; z-index: 0; left: 5%; top: 2%; width: 90%; aspect-ratio: 1; border-radius: 50%; will-change: transform; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.25); }
 .dig-sleeve .peek .peek-label { position: absolute; inset: 33%; border-radius: 50%; background: var(--accent) center / cover; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.3); }
@@ -625,3 +625,18 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 .demo-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0 2px 14px; }
 .demo-head b { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
 .demo-head span { color: var(--muted); font-size: 14px; }
+
+/* Shuffle: the app picks a record from the crate. */
+.chip.shuffle-chip { background: var(--accent); color: #fff; font-weight: 600; }
+.chip.shuffle-chip:hover { border-color: transparent; filter: brightness(1.05); }
+
+/* Friends: a row of everyone you follow that stays at the top while the feed scrolls under it. */
+.friend-strip { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; margin: 6px auto 0; padding: 10px 2px 12px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.friend-strip .fs-h { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.friend-strip .fs-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.friend-strip .fs-row::-webkit-scrollbar { display: none; }
+.friend-strip .fs { flex: 0 0 auto; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--text); text-decoration: none; }
+.friend-strip .fs .avatar { width: 52px; height: 52px; font-size: 20px; margin: 0; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--line-2); }
+.friend-strip .fs span:last-child { max-width: 100%; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { .friend-strip { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; } }

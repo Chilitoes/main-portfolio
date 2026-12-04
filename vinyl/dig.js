@@ -158,6 +158,11 @@ const Dig = (() => {
       }
       return peek;
     });
+    // Looked up once: layout() runs every frame while scrolling, so it only writes styles.
+    const shades = sleeves.map((el) => el.querySelector('.shade'));
+    const shown = sleeves.map(() => true);
+    const risen = sleeves.map(() => true);
+    let sw = 260; // sleeve width, read from CSS on resize (reading it per frame forces a style recalc)
     const info = {
       t: root.querySelector('.dig-info .t'), a: root.querySelector('.dig-info .a'), v: root.querySelector('.dig-info .v'),
       n: root.querySelector('.dig-count'), disc: root.querySelector('.mini-disc'),
@@ -215,7 +220,6 @@ const Dig = (() => {
       // perspective() on the element itself: Safari ignores the stage's shared perspective here.
       el.style.transform = `translateX(${x}px) perspective(900px) translateZ(${z}px) rotateY(${rot}deg)`;
       el.style.zIndex = String(1000 - Math.round(ad * 10));
-      el.querySelector('.spine-flat').style.opacity = 0;
       const near = Math.max(0, 1 - ad * 1.6);
       return { shadeA: Math.min(0.55, ad * 0.16), opacity: ad > 6 ? Math.max(0, 7 - ad) : 1, rise: near * near * (3 - 2 * near) };
     }
@@ -223,22 +227,19 @@ const Dig = (() => {
     function layout() {
       frame = null;
       const f = pos();
-      const w = parseFloat(getComputedStyle(stage).getPropertyValue('--sw')) || 260;
       sleeves.forEach((el, i) => {
         const d = i - f;
         const hidden = sideways ? Math.abs(d) > 14 : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT;
-        if (hidden) {
-          el.style.display = 'none';
-          return;
-        }
-        el.style.display = '';
-        if (!sideways) el.querySelector('.spine-flat').style.opacity = 0;
-        const { shadeA, opacity, rise } = sideways ? placeSideways(el, i, d, w) : placeUpright(el, i, d, f);
+        if (hidden === shown[i]) { el.style.display = hidden ? 'none' : ''; shown[i] = !hidden; }
+        if (hidden) return;
+        const { shadeA, opacity, rise } = sideways ? placeSideways(el, i, d, sw) : placeUpright(el, i, d, f);
         // The front record rises out of its sleeve, turning with the scroll; it tucks back in as it passes.
-        // Sideways the sleeve has thickness, so the record sits halfway into it.
-        peeks[i].style.transform = `translateY(${-rise * (sideways ? 34 : 44)}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
+        // Sideways the sleeve has thickness, so the record sits halfway into it. A record fully inside its
+        // sleeve can't be seen, so it isn't touched.
+        if (rise > 0 || risen[i]) peeks[i].style.transform = `translateY(${-rise * (sideways ? 34 : 44)}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
+        risen[i] = rise > 0;
         el.style.opacity = opacity;
-        el.querySelector('.shade').style.opacity = shadeA;
+        shades[i].style.opacity = shadeA;
       });
       const idx = Math.max(0, Math.min(records.length - 1, Math.round(f)));
       if (idx !== current) {
@@ -289,7 +290,8 @@ const Dig = (() => {
       // room for the neighbours fanned out on each side.
       const h = stage.clientHeight, w = stage.clientWidth;
       const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : w * 0.6, (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
-      stage.style.setProperty('--sw', Math.round(size) + 'px');
+      sw = Math.round(size);
+      stage.style.setProperty('--sw', sw + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
       if (wasSideways !== sideways) goTo(keep, false);
     };
@@ -316,7 +318,25 @@ const Dig = (() => {
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(current - 1); }
       if (e.key === 'Enter') open(current);
     });
-    return { records, sleeves, goTo, current: () => current, open };
+    // Shuffle: flip through the crate to a record picked at random and pull it out.
+    let picking = 0;
+    function shuffle() {
+      if (!records.length) return;
+      let i = Math.floor(Math.random() * records.length);
+      if (records.length > 1 && i === current) i = (i + 1 + Math.floor(Math.random() * (records.length - 1))) % records.length;
+      const run = ++picking, started = performance.now();
+      goTo(i);
+      // Wait until the crate has stopped on it (scrollend isn't in every Safari), then open it.
+      const wait = () => {
+        if (run !== picking) return;
+        if (Math.abs(pos() - i) < 0.02 || performance.now() - started > 3000) { goTo(i, false); open(i); return; }
+        requestAnimationFrame(wait);
+      };
+      requestAnimationFrame(wait);
+    }
+    // A finger on the crate cancels a shuffle that's still flipping.
+    scroller.addEventListener('pointerdown', () => { picking++; }, { passive: true });
+    return { records, sleeves, goTo, current: () => current, open, shuffle };
   }
 
   // ---------- pull it out ----------
