@@ -176,6 +176,7 @@ const Dig = (() => {
     // Sideways when the crate is clearly wider than tall (Duo landscape, desktop): records stand side by
     // side, edge-on, and the one in the middle turns to face you. Otherwise front-to-back.
     let sideways = false;
+    let tall = false; // portrait phone layout, set in sizeTail
     const step = () => (sideways ? STEP_X : STEP);
     const pos = () => (sideways ? scroller.scrollLeft : scroller.scrollTop) / step();
     const goTo = (i, smooth = true) => scroller.scrollTo({ [sideways ? 'left' : 'top']: i * step(), behavior: smooth ? 'smooth' : 'auto' });
@@ -240,7 +241,7 @@ const Dig = (() => {
         // The front record rises out of its sleeve, turning with the scroll; it tucks back in as it passes.
         // Sideways the sleeve has thickness, so the record sits halfway into it. A record fully inside its
         // sleeve can't be seen, so it isn't touched.
-        if (rise > 0 || risen[i]) peeks[i].style.transform = `translateY(${-rise * (sideways ? 34 : 44)}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
+        if (rise > 0 || risen[i]) peeks[i].style.transform = `translateY(${-rise * (tall ? 24 : sideways ? 34 : 44)}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
         risen[i] = rise > 0;
         el.style.opacity = opacity;
         shades[i].style.opacity = shadeA;
@@ -295,7 +296,11 @@ const Dig = (() => {
       // of a sleeve out of the top, so keep 1.5 sleeves (plus a margin) under the top edge. Sideways, leave
       // room for the neighbours fanned out on each side.
       const h = stage.clientHeight, w = stage.clientWidth;
-      const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : w * 0.6, (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
+      // Portrait phones get a bigger front record (70% of the width); wider screens keep room for the neighbours.
+      // Portrait phones: records sit lower and the vinyl rises a bit less, so the front record can be bigger.
+      tall = w / h < 1.15; // the crate on a portrait phone is about square
+      scroller.classList.toggle('tall', tall);
+      const size = Math.max(150, Math.min(w / h > 1.25 ? w * 0.4 : tall ? w * 0.72 : w * 0.6, tall ? (h * 0.95 - 30) / 1.24 : (h * 0.9 - 40) / (sideways ? 1.36 : 1.5), 540));
       sw = Math.round(size);
       stage.style.setProperty('--sw', sw + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
