@@ -12,14 +12,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="description" content="Live Singapore bus arrival times with machine-learning adjusted predictions." />
-  <title>SG Bus — live arrivals</title>
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <title>Kerbside — live bus arrivals</title>
+  <meta name="apple-mobile-web-app-title" content="Kerbside" />
+  <meta name="application-name" content="Kerbside" />
+  <link rel="manifest" href="manifest.webmanifest?v=1.2.76" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2" />
   <!-- The 3D map: open the tile server and fetch MapLibre + its style while the page loads, not after app.js asks. -->
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin="anonymous" />
   <link rel="preload" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" as="script" crossorigin="anonymous" integrity="sha384-5+cfbwT0iiub6VsQAdn6yz16nr6sDiQoHx6tm4O8OVYXHYOxcffFmCJBL0dgdvGp" />
   <link rel="preload" href="https://tiles.openfreemap.org/styles/liberty" as="fetch" crossorigin="anonymous" />
-  <link rel="stylesheet" href="styles.css?v=1.2.75" />
+  <link rel="stylesheet" href="styles.css?v=1.2.76" />
   <link rel="preconnect" href="https://unpkg.com" />
   <link rel="preload" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" as="script" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" />
@@ -34,13 +36,13 @@
       <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6M16 6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2V8a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v6c0 .4.1.8.2 1.2C2.5 16.3 3 18 3 18h3"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>
     </div>
     <h1 id="maintenance-title" class="maintenance-title">We'll be right back</h1>
-    <p class="maintenance-msg">SG Bus can't reach the live-data service right now — it may be restarting for maintenance, or your connection dropped. This page reconnects on its own, so there's no need to refresh.</p>
+    <p class="maintenance-msg">Kerbside can't reach the live-data service right now — it may be restarting for maintenance, or your connection dropped. This page reconnects on its own, so there's no need to refresh.</p>
     <div class="maintenance-status">
       <span class="maintenance-spinner" aria-hidden="true"></span>
       <span id="maintenance-status-txt">Reconnecting…</span>
     </div>
     <button id="maintenance-retry" class="maintenance-retry" type="button">Try again now</button>
-    <div class="maintenance-foot">SG Bus · live arrivals &amp; AI-adjusted predictions</div>
+    <div class="maintenance-foot">Kerbside · live arrivals &amp; AI-adjusted predictions</div>
   </div>
 </div>
 
@@ -55,9 +57,9 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
     <div class="a2hs-head">
-      <div class="a2hs-app-icon"><img src="icons/icon-192.png" alt="" width="46" height="46" /></div>
+      <div class="a2hs-app-icon"><img src="icons/icon-192.png?v=2" alt="" width="46" height="46" /></div>
       <div>
-        <div id="a2hs-title" class="a2hs-title">Add SG Bus to your Home Screen</div>
+        <div id="a2hs-title" class="a2hs-title">Add Kerbside to your Home Screen</div>
         <div class="a2hs-sub">It opens full-screen like a normal app, faster and one tap away.</div>
       </div>
     </div>
@@ -709,7 +711,7 @@
     <div class="stg-wrap">
 
       <div class="stg-app-header">
-        <div class="stg-app-name">SG Bus</div>
+        <div class="stg-app-name">Kerbside</div>
         <div class="stg-app-sub">Live arrivals · AI-adjusted predictions</div>
       </div>
 
@@ -834,7 +836,7 @@
           </button>
           <div class="stg-row stg-row-sep">
             <span class="stg-row-label">Version</span>
-            <span class="stg-row-val" id="stg-version-val">1.2.75</span>
+            <span class="stg-row-val" id="stg-version-val">1.2.76</span>
           </div>
           <a class="stg-row stg-row-sep stg-row-btn stg-link" href="privacy.html">
             <span class="stg-row-label">Privacy policy</span>
@@ -949,7 +951,7 @@
   <!-- logged out -->
   <div id="auth-forms">
     <div class="sheet-header">
-      <div class="sheet-title">Sign in to SG Bus</div>
+      <div class="sheet-title">Sign in to Kerbside</div>
       <div class="sheet-sub">Save stops, sync across devices, sharper predictions</div>
     </div>
     <div id="google-signin-wrap" class="google-signin-wrap hidden">
@@ -1174,9 +1176,9 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"></script>
-<script src="app.js?v=1.2.75"></script>
-<script src="live-buses.js?v=1.2.75"></script>
-<script src="trees.js?v=1.2.75"></script>
-<script src="weather.js?v=1.2.75"></script>
+<script src="app.js?v=1.2.76"></script>
+<script src="live-buses.js?v=1.2.76"></script>
+<script src="trees.js?v=1.2.76"></script>
+<script src="weather.js?v=1.2.76"></script>
 </body>
 </html>

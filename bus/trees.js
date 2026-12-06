@@ -1,4 +1,4 @@
-/* SG Bus — 3D trees on the live maps.
+/* Kerbside — 3D trees on the live maps.
 
    OpenMapTiles has woods, parks and grass areas but no individual trees, so
    trees are scattered inside those polygons: a jittered grid, dense in woods

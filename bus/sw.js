@@ -1,4 +1,4 @@
-/* SG Bus AI — service worker.
+/* Kerbside — service worker.
    Strategy: never touch API calls (live data must stay live); network-first
    for everything same-origin (HTML, JS, CSS) so deploys ALWAYS take effect the
    moment you're online. Versioned files (?v=) are cache-first since a new
@@ -6,7 +6,7 @@
    3 s on a slow connection. (An old cache-first strategy for unversioned
    files served stale app.js after a version bump — don't do that.) */
 
-const CACHE = "sgbus-shell-v1.2.75";
+const CACHE = "sgbus-shell-v1.2.76";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -97,12 +97,12 @@ self.addEventListener("notificationclick", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data?.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "SG Bus", {
+  e.waitUntil(self.registration.showNotification(d.title || "Kerbside", {
     body: d.body || "",
     tag: d.tag || "sgbus",
     renotify: true,
-    icon: "icons/icon-192.png",
-    badge: "icons/icon-192.png",
+    icon: "icons/icon-192.png?v=2",
+    badge: "icons/icon-192.png?v=2",
     vibrate: [300, 120, 300],
   }));
 });

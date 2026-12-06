@@ -1,4 +1,4 @@
-/* SG Bus — live 3D buses on the Bus map.
+/* Kerbside — live 3D buses on the Bus map.
 
    When a stop is open, every bus coming to it within ~30 min is drawn on the
    map: a 3D Singapore bus (single-decker, double-decker or bendy, as LTA

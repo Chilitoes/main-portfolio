@@ -1,6 +1,6 @@
 "use strict";
 
-/* SG Bus — app logic
+/* Kerbside — app logic
    Views: arrivals / saved / data. Favourites live in localStorage and sync
    to the account (bearer token) when logged in. */
 
@@ -29,7 +29,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.2.75";
+const APP_VERSION = "1.2.76";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -2067,7 +2067,7 @@ function _fireArrivalAlert(stop, svc, secs) {
 // fall back to the constructor (desktop browsers).
 async function _systemNotify(title, opts) {
   if (!("Notification" in window) || Notification.permission !== "granted") return false;
-  const o = { icon: "icons/icon-192.png", badge: "icons/icon-192.png", renotify: true, vibrate: [200, 100, 200], ...opts };
+  const o = { icon: "icons/icon-192.png?v=2", badge: "icons/icon-192.png?v=2", renotify: true, vibrate: [200, 100, 200], ...opts };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) { await reg.showNotification(title, o); return true; }
@@ -2977,7 +2977,7 @@ $("share-stop-btn")?.addEventListener("click", async () => {
   const url  = `${location.origin}${location.pathname}?stop=${S.stop}`;
   const name = S.stopInfo?.description || `stop ${S.stop}`;
   if (navigator.share) {
-    try { await navigator.share({ title: `SG Bus — ${name}`, text: `Live bus arrivals for ${name}`, url }); return; }
+    try { await navigator.share({ title: `Kerbside — ${name}`, text: `Live bus arrivals for ${name}`, url }); return; }
     catch (e) { if (e && e.name === "AbortError") return; }  // user dismissed — fall through to copy
   }
   try {
@@ -3575,7 +3575,7 @@ async function loadData() {
               ${f.context ? `<span class="fb-admin-ctx">${esc(f.context)}</span>` : ""}
               <span class="fb-admin-time">${esc(fmtDate(f.submitted_at))}</span>
               <div class="fb-admin-actions">
-                ${f.email ? `<a class="fb-admin-reply" href="mailto:${esc(f.email)}?subject=${encodeURIComponent("Re: Your SG Bus feedback")}" title="Reply by email">
+                ${f.email ? `<a class="fb-admin-reply" href="mailto:${esc(f.email)}?subject=${encodeURIComponent("Re: Your Kerbside feedback")}" title="Reply by email">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l7.89 5.26a2 2 0 0 0 2.22 0L21 8M5 19h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2z"/></svg>
                 </a>` : ""}
                 <button class="fb-admin-del" data-del-fb="${f.id}" aria-label="Delete">
@@ -6988,8 +6988,8 @@ const _home = `
   ${[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3].map((c) => (r === 2 && c === 1) ? "" :
     `<rect x="${17 + c * 24}" y="${30 + r * 34}" width="16" height="16" rx="4.5" class="m-app"/>`)).join("")}
   <circle cx="49" cy="106" r="15" class="m-glow"/>
-  <image href="icons/icon-192.png" x="41" y="98" width="16" height="16" style="clip-path: inset(0 round 4.5px)"/>
-  <text x="49" y="124" class="m-lbl" text-anchor="middle">SG Bus</text>`;
+  <image href="icons/icon-192.png?v=2" x="41" y="98" width="16" height="16" style="clip-path: inset(0 round 4.5px)"/>
+  <text x="49" y="124" class="m-lbl" text-anchor="middle">Kerbside</text>`;
 // A menu row; `wide` rows span the share sheet, others sit in a small popover.
 const _row = (y, label, hl = false, wide = false) => `
   <rect x="${wide ? 12 : 48}" y="${y}" width="${wide ? 96 : 62}" height="16" rx="4" class="${hl ? "m-hl" : "m-row"}"/>
@@ -7029,8 +7029,8 @@ const A2HS_ART = {
     `${_page}<rect x="6" y="6" width="108" height="208" class="m-dim"/>
      <rect x="14" y="78" width="92" height="62" rx="8" class="m-sheet"/>
      <text x="21" y="92" class="m-txt on">Add to home screen</text>
-     <image href="icons/icon-192.png" x="21" y="99" width="13" height="13"/>
-     <text x="39" y="108.5" class="m-txt">SG Bus</text>
+     <image href="icons/icon-192.png?v=2" x="21" y="99" width="13" height="13"/>
+     <text x="39" y="108.5" class="m-txt">Kerbside</text>
      <text x="56" y="131" class="m-txt">Cancel</text>
      <rect x="78" y="122" width="24" height="13" rx="6.5" class="m-btn"/>
      <text x="90" y="131" class="m-txt m-btn-t" text-anchor="middle">Install</text>${_tap(90, 128)}`,
@@ -7066,7 +7066,7 @@ function _renderInstallGuide(platform) {
       ${_a2hsPhone(A2HS_ART[platform])}
       <ol class="a2hs-steps">
         ${A2HS_STEPS[platform].map((t, i) => `<li class="s${i + 1}"><span class="a2hs-step-n">${i + 1}</span><span>${t}</span></li>`).join("")}
-        <li class="s4 a2hs-done"><span class="a2hs-step-n">✓</span><span>SG Bus is on your Home Screen</span></li>
+        <li class="s4 a2hs-done"><span class="a2hs-step-n">✓</span><span>Kerbside is on your Home Screen</span></li>
       </ol>
     </div>
     <p class="a2hs-hint">${A2HS_HINT[platform]}</p>`;
@@ -7118,7 +7118,7 @@ $("a2hs-close")?.addEventListener("click", dismissInstallGuide);
 $("a2hs-got")?.addEventListener("click", dismissInstallGuide);
 $("a2hs-guide")?.querySelector(".a2hs-backdrop")?.addEventListener("click", dismissInstallGuide);
 $("stg-install-btn")?.addEventListener("click", () => {
-  if (_isStandalone()) { toast("SG Bus is already on your Home Screen"); return; }
+  if (_isStandalone()) { toast("Kerbside is already on your Home Screen"); return; }
   openInstallGuide();
 });
 maybeShowInstallGuide();

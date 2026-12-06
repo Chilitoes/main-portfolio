@@ -1,4 +1,4 @@
-/* SG Bus — rain on the map when it's actually raining.
+/* Kerbside — rain on the map when it's actually raining.
 
    Every 5 min (while a map is on screen) the app reads NEA's live rain
    gauges (data.gov.sg rainfall, mm in the last 5 min per station) and takes
