@@ -52,6 +52,13 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     // Ring radius shrinks on narrow screens so the neighbouring cards peek
     // in from the edges instead of orbiting entirely off-screen.
     let radius = Math.min(600, window.innerWidth * 0.78);
+    // Wave height follows the card size (cards are sized from the viewport
+    // height in CSS), so short screens don't push cards into the heading.
+    const measureWave = () => {
+      const c0 = stage.children[0];
+      return c0 ? c0.offsetHeight * 0.098 : 55; // 55px on a 560px card
+    };
+    let wave = measureWave();
     let target = 0;
     let display = 0;
     let raf = null;
@@ -74,7 +81,7 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
         const depthT = (z + 1) / 2;
         const el = cards[i];
         el.style.transform =
-          `translate3d(${x * radius}px, ${Math.sin(rad * 2) * 55}px, 0) ` +
+          `translate3d(${x * radius}px, ${Math.sin(rad * 2) * wave}px, 0) ` +
           `scale(${0.65 + depthT * 0.35}) rotateY(${-x * 12}deg)`;
         el.style.opacity = String(0.35 + depthT * 0.65);
         el.style.zIndex = String(Math.round(depthT * 100));
@@ -111,6 +118,7 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     const onScroll = () => { readScroll(); kick(); };
     const onResize = () => {
       radius = Math.min(600, window.innerWidth * 0.78);
+      wave = measureWave();
       readScroll();
       kick();
     };
