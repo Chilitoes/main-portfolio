@@ -426,7 +426,7 @@ function setupHomeSearch() {
           <div><div class="ac-name">${esc(p.name)}</div>
           <div class="ac-road">${esc(p.address)}</div></div>
         </div>`).join("");
-      ac.innerHTML = stopHtml + placeHtml || noResultsHtml("", places);
+      ac.innerHTML = stopHtml + placeHtml || `<div class="ac-empty">No results.</div>`;
     }, 250);
   });
 
@@ -1566,7 +1566,7 @@ async function runAc(q) {
         </div>
       </div>`).join("");
 
-    box.innerHTML = html || noResultsHtml(q, places);
+    box.innerHTML = html || `<div class="ac-empty">No results for "${esc(q)}".</div>`;
     show(box);
   } catch { if (seq === acSeq) hideAc(); }
 }
@@ -3920,21 +3920,22 @@ const planState = {
   toCode:   null, toName:   null, toLat:   null, toLng:   null,
 };
 
-// Place search goes through the backend: OneMap's search API now needs an access
-// token (anonymous calls get 401), and the token must stay server-side.
-// On failure this returns PLACES_DOWN (empty), so callers can say so instead of "No results".
-const PLACES_DOWN = Object.freeze([]);
+const ONEMAP_URL = "https://www.onemap.gov.sg/api/common/elastic/search";
 
 async function oneMapSearch(q) {
   try {
-    const d = await api(`/api/places/search?q=${encodeURIComponent(q)}`);
-    return (d.results || []).slice(0, 5).filter((s) => s.lat && s.lng && !isNaN(s.lat));
-  } catch { return PLACES_DOWN; }
-}
-
-function noResultsHtml(q, places) {
-  const msg = q ? `No results for "${esc(q)}".` : "No results.";
-  return `<div class="ac-empty">${msg}${places === PLACES_DOWN ? " Place search is unavailable right now; bus stops still work." : ""}</div>`;
+    const r = await fetch(
+      `${ONEMAP_URL}?searchVal=${encodeURIComponent(q)}&returnGeom=Y&getAddrDetails=Y&pageNum=1`
+    );
+    if (!r.ok) return [];
+    const d = await r.json();
+    return (d.results || []).slice(0, 5).map((s) => ({
+      name:    s.BUILDING && s.BUILDING !== "NIL" ? s.BUILDING : (s.ADDRESS || s.SEARCHVAL),
+      address: s.ADDRESS || "",
+      lat:     parseFloat(s.LATITUDE),
+      lng:     parseFloat(s.LONGITUDE),
+    })).filter((s) => s.lat && s.lng && !isNaN(s.lat));
+  } catch { return []; }
 }
 
 function setupPlanField(field) {
@@ -3981,7 +3982,8 @@ function setupPlanField(field) {
           </div>
         </div>`).join("");
       const div = placeHtml && stopHtml ? `<div class="ac-divider"></div>` : "";
-      ac.innerHTML = stopHtml + div + placeHtml || noResultsHtml(v, places);
+      ac.innerHTML = stopHtml + div + placeHtml ||
+        `<div class="ac-empty">No results for "${esc(v)}".</div>`;
       show(ac);
     }, 250);
   });
