@@ -49,27 +49,29 @@
 .c3d-nebula {
   position: absolute;
   border-radius: 50%;
-  filter: blur(100px);
-  mix-blend-mode: screen;
+  /* Soft edges come from the multi-stop gradients below, not filter: blur()
+     + mix-blend-mode, which made the browser re-blur and re-blend these huge
+     layers under the moving cards on every frame. */
+  will-change: transform;
 }
 .c3d-nebula.n1 {
   width: 70vw; height: 70vw;
   left: -20vw; top: -15vh;
-  background: radial-gradient(circle, rgba(200, 162, 101, 0.55), transparent 60%);
+  background: radial-gradient(circle, rgba(200, 162, 101, 0.42) 0%, rgba(200, 162, 101, 0.22) 28%, rgba(200, 162, 101, 0.07) 50%, transparent 70%);
   opacity: 0.55;
   animation: c3dNeb1 24s ease-in-out infinite alternate;
 }
 .c3d-nebula.n2 {
   width: 65vw; height: 65vw;
   right: -25vw; top: 25vh;
-  background: radial-gradient(circle, rgba(140, 90, 220, 0.5), transparent 60%);
+  background: radial-gradient(circle, rgba(140, 90, 220, 0.38) 0%, rgba(140, 90, 220, 0.2) 28%, rgba(140, 90, 220, 0.06) 50%, transparent 70%);
   opacity: 0.5;
   animation: c3dNeb2 30s ease-in-out infinite alternate;
 }
 .c3d-nebula.n3 {
   width: 55vw; height: 55vw;
   left: 25vw; bottom: -15vh;
-  background: radial-gradient(circle, rgba(40, 160, 220, 0.45), transparent 60%);
+  background: radial-gradient(circle, rgba(40, 160, 220, 0.34) 0%, rgba(40, 160, 220, 0.18) 28%, rgba(40, 160, 220, 0.05) 50%, transparent 70%);
   opacity: 0.45;
   animation: c3dNeb3 26s ease-in-out infinite alternate;
 }
@@ -143,6 +145,7 @@
   border-radius: 16px;
   background-size: cover;
   background-position: center;
+  filter: saturate(1.2);
   transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .c3d-card:hover .c3d-card-img {
@@ -155,16 +158,15 @@
   inset: 0;
   border-radius: 16px;
   background: rgba(10, 8, 6, 0.25);
-  backdrop-filter: blur(1px) saturate(1.2);
-  -webkit-backdrop-filter: blur(1px) saturate(1.2);
-  transition: background 0.4s ease, backdrop-filter 0.4s ease;
+  /* No backdrop-filter: on 8 cards moving every frame it re-sampled and
+     re-blurred everything behind them each frame (the main cause of jank).
+     A plain tint looks the same at this strength. */
+  transition: background 0.4s ease;
   pointer-events: none;
 }
 /* Front card: almost fully clear */
 .c3d-card.front .c3d-card-glass {
   background: rgba(10, 8, 6, 0.08);
-  backdrop-filter: blur(0px) saturate(1.3);
-  -webkit-backdrop-filter: blur(0px) saturate(1.3);
 }
 
 .c3d-card-border {

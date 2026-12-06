@@ -34,46 +34,56 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
 
   // Scroll-driven rotation on EVERY device, smoothed in a single rAF loop.
   // Scroll events only move a TARGET angle; each frame the displayed angle
-  // eases toward it and card styles are written straight to the DOM. Two
-  // reasons this is the shape it is:
-  //  1. Wheel/touch scrolling arrives in chunky steps — mapping them 1:1
-  //     makes the ring jump between positions. The lerp turns those steps
-  //     into one continuous glide.
+  // follows it and card styles are written straight to the DOM:
+  //  1. Wheel/touch scrolling arrives in chunky steps. A critically damped
+  //     spring (no overshoot) follows the target with continuous velocity,
+  //     so the ring glides instead of lurching each time the target moves.
+  //     It is time-based, so it feels the same at 60 Hz and 120 Hz.
   //  2. Writing styles imperatively avoids a React re-render of every card
-  //     per frame, and lets CSS keep NO transition on the card transform —
-  //     a CSS transition retargeted every scroll event is what made the
-  //     motion smear ("fuzzy") instead of tracking crisply.
+  //     per frame, and lets CSS keep NO transition on the card transform.
+  //  3. Scroll reads use window.scrollY against cached geometry, so a scroll
+  //     event never forces a layout. Sticky height (svh) stays stable while
+  //     the iPhone address bar shows/hides, so the ring doesn't jump.
   React.useLayoutEffect(() => {
     const sec = sectionRef.current;
     const stage = stageRef.current;
     if (!sec || !stage || N === 0) return;
+    const sticky = sec.querySelector(".c3d-sticky");
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Ring radius shrinks on narrow screens so the neighbouring cards peek
-    // in from the edges instead of orbiting entirely off-screen.
-    let radius = Math.min(600, window.innerWidth * 0.78);
-    // Wave height follows the card size (cards are sized from the viewport
-    // height in CSS), so short screens don't push cards into the heading.
-    const measureWave = () => {
-      const c0 = stage.children[0];
-      return c0 ? c0.offsetHeight * 0.098 : 55; // 55px on a 560px card
-    };
-    let wave = measureWave();
+    const OMEGA = 15; // spring stiffness (1/s): settles in ~0.35 s
+    let radius = 600;
+    let wave = 55;
+    let secTop = 0;
+    let scrollable = 1;
     let target = 0;
     let display = 0;
+    let vel = 0;
     let raf = null;
+    let last = 0;
     let inView = true;
     let lastFront = -1;
+    const cards = Array.from(stage.children);
+    const lastZ = new Array(cards.length).fill(-1);
+
+    const measure = () => {
+      // Ring radius shrinks on narrow screens so the neighbouring cards peek
+      // in from the edges instead of orbiting entirely off-screen.
+      radius = Math.min(600, window.innerWidth * 0.78);
+      // Wave height follows the card size (cards are sized from the viewport
+      // height in CSS), so short screens don't push cards into the heading.
+      wave = cards[0] ? cards[0].offsetHeight * 0.098 : 55; // 55px on a 560px card
+      secTop = sec.getBoundingClientRect().top + window.scrollY;
+      const viewH = sticky ? sticky.offsetHeight : window.innerHeight;
+      scrollable = Math.max(1, sec.offsetHeight - viewH);
+    };
 
     const readScroll = () => {
-      const r = sec.getBoundingClientRect();
-      const scrollable = sec.offsetHeight - window.innerHeight;
-      if (scrollable <= 0) return;
-      target = Math.max(0, Math.min(1, -r.top / scrollable)) * 360;
+      target = Math.max(0, Math.min(1, (window.scrollY - secTop) / scrollable)) * 360;
     };
 
     const apply = () => {
-      const cards = stage.children;
+      let best = 0, bestZ = -Infinity;
       for (let i = 0; i < cards.length; i++) {
         const rad = ((i * SLICE + display) * Math.PI) / 180;
         const x = Math.sin(rad);
@@ -81,31 +91,45 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
         const depthT = (z + 1) / 2;
         const el = cards[i];
         el.style.transform =
-          `translate3d(${x * radius}px, ${Math.sin(rad * 2) * wave}px, 0) ` +
-          `scale(${0.65 + depthT * 0.35}) rotateY(${-x * 12}deg)`;
-        el.style.opacity = String(0.35 + depthT * 0.65);
-        el.style.zIndex = String(Math.round(depthT * 100));
-      }
-      if (progressRef.current) {
-        progressRef.current.style.transform = `scaleY(${display / 360})`;
-      }
-      let best = 0, bestZ = -Infinity;
-      for (let i = 0; i < N; i++) {
-        const z = Math.cos(((i * SLICE + display) * Math.PI) / 180);
+          `translate3d(${(x * radius).toFixed(2)}px, ${(Math.sin(rad * 2) * wave).toFixed(2)}px, 0) ` +
+          `scale(${(0.65 + depthT * 0.35).toFixed(4)}) rotateY(${(-x * 12).toFixed(3)}deg)`;
+        el.style.opacity = (0.35 + depthT * 0.65).toFixed(3);
+        // Stacking order only changes when cards pass each other; skip the
+        // write (and the re-sort it causes) when it hasn't.
+        const zi = Math.round(depthT * 100);
+        if (zi !== lastZ[i]) { lastZ[i] = zi; el.style.zIndex = String(zi); }
         if (z > bestZ) { bestZ = z; best = i; }
       }
-      if (best !== lastFront) { lastFront = best; setFrontIdx(best); }
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleY(${(display / 360).toFixed(4)})`;
+      }
+      if (best !== lastFront) {
+        if (lastFront >= 0 && cards[lastFront]) cards[lastFront].classList.remove("front");
+        cards[best].classList.add("front");
+        lastFront = best;
+        setFrontIdx(best); // caption only; cards aren't re-rendered for this
+      }
     };
 
-    const step = () => {
+    const step = (now) => {
       if (!inView) { raf = null; return; }
-      display += (target - display) * (reduce ? 1 : 0.16);
-      if (Math.abs(target - display) < 0.02) display = target;
+      const dt = Math.min(0.05, Math.max(0.001, (now - (last || now - 16.7)) / 1000));
+      last = now;
+      if (reduce) {
+        display = target; vel = 0;
+      } else {
+        // Critically damped spring, semi-implicit Euler.
+        vel += (OMEGA * OMEGA * (target - display) - 2 * OMEGA * vel) * dt;
+        display += vel * dt;
+        if (Math.abs(target - display) < 0.01 && Math.abs(vel) < 0.05) { display = target; vel = 0; }
+      }
       apply();
-      if (display === target) { raf = null; return; } // settled — kick() rearms
+      if (display === target && vel === 0) { raf = null; return; } // settled — kick() rearms
       raf = requestAnimationFrame(step);
     };
-    const kick = () => { if (inView && raf == null) raf = requestAnimationFrame(step); };
+    const kick = () => {
+      if (inView && raf == null) { last = 0; raf = requestAnimationFrame(step); }
+    };
 
     // Pause all work while the section is off-screen.
     const io = new IntersectionObserver(([e]) => {
@@ -116,14 +140,21 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     io.observe(sec);
 
     const onScroll = () => { readScroll(); kick(); };
+    let lastW = window.innerWidth;
     const onResize = () => {
-      radius = Math.min(600, window.innerWidth * 0.78);
-      wave = measureWave();
+      measure();
       readScroll();
+      // A real width change (rotation) jumps straight to the new layout;
+      // address-bar height wobble on phones just keeps gliding.
+      if (window.innerWidth !== lastW) { lastW = window.innerWidth; display = target; vel = 0; apply(); }
       kick();
     };
+    // Images/fonts loading above the section can shift where it starts.
+    const ro = "ResizeObserver" in window ? new ResizeObserver(() => { measure(); readScroll(); kick(); }) : null;
+    if (ro) ro.observe(document.body);
 
     // First paint: land directly on the scroll position, no swoop-in.
+    measure();
     readScroll();
     display = target;
     apply();
@@ -132,6 +163,7 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     window.addEventListener("resize", onResize);
     return () => {
       io.disconnect();
+      if (ro) ro.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       if (raf != null) cancelAnimationFrame(raf);
@@ -152,9 +184,9 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     return () => { document.body.style.overflow = ""; };
   }, [expanded]);
 
-  // Card transforms/opacity/z-index are written imperatively by the rAF loop
-  // above; the caption + .front class are the only angle-dependent things
-  // React renders.
+  // Card transforms/opacity/z-index and the .front class are written
+  // imperatively by the rAF loop above; the caption is the only
+  // angle-dependent thing React renders.
   const frontItem = items[frontIdx] || items[0];
 
   if (N === 0) return null;
@@ -215,11 +247,10 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
           {/* Carousel ring — per-card transforms are driven by the rAF loop */}
           <div className="c3d-ring-stage" ref={stageRef}>
             {items.map((item, i) => {
-              const isFront = i === frontIdx;
               return (
                 <div
                   key={item.id}
-                  className={"c3d-card" + (isFront ? " front" : "")}
+                  className="c3d-card"
                   onClick={() => onCardClick(i)}
                   data-cursor="view"
                   data-cursor-label="Expand"
