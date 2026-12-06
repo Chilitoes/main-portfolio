@@ -756,3 +756,15 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 /* The now-showing row changes text as records pass; keep that from re-laying out the rest of the page. */
 .dig-info { contain: layout paint; height: 52px; }
 .dig-info .mini-disc { will-change: transform; }
+
+/* Loading skeleton: the first paint and every page load show the page's shape instead of a blank view. */
+.skel { padding: 8px 0; }
+.skel > * { background: var(--panel-2); border-radius: 8px; animation: skel-pulse 1.4s ease-in-out infinite; }
+.skel-bar { height: 14px; margin: 0 0 12px; }
+.skel-bar.w45 { width: 45%; height: 30px; } .skel-bar.w25 { width: 25%; } .skel-bar.w35 { width: 35%; }
+.skel-bar.c { margin: 14px auto 0; }
+.skel-chips { display: flex; gap: 8px; margin: 18px 0; background: none; animation: none; }
+.skel-chips i { width: 84px; height: 34px; border-radius: 999px; background: var(--panel-2); animation: skel-pulse 1.4s ease-in-out infinite; }
+.skel-sleeve { width: min(72vw, 360px); aspect-ratio: 1; margin: 24px auto 0; border-radius: 6px; }
+@keyframes skel-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .skel > *, .skel-chips i { animation: none; } }

@@ -23,7 +23,11 @@
         <button type="submit">Open</button>
         <div id="symbolMenu" class="sym-menu hidden" role="listbox"></div></form>
       <div class="symbol-info">
-        <span id="symbolName" class="symbol-name">AAPL</span>
+        <span id="symbolName" class="symbol-name"></span>
+        <script>
+          // Paint the symbol you'll actually see, not a placeholder, before the app script loads.
+          (function () { var s = 'AAPL'; try { s = new URLSearchParams(location.search).get('symbol') || JSON.parse(localStorage.getItem('chartdesk:symbol')) || s; } catch (e) {} document.getElementById('symbolName').textContent = String(s).toUpperCase(); })();
+        </script>
         <span id="lastPrice" class="last-price">—</span>
         <span id="priceChange" class="price-change"></span>
         <span id="sessionTag" class="session-tag"></span>
@@ -374,6 +378,6 @@
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=7"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

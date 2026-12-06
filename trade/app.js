@@ -256,6 +256,15 @@
       wickUpColor: COLORS.up,
       wickDownColor: COLORS.down,
     });
+    priceMargins();
+  }
+
+  // The price scale keeps a band free at the bottom whenever volume is on, so tall volume bars never
+  // reach into the candles. Applied to the series' own scale every time, since a new series resets it.
+  function priceMargins() {
+    if (!state.mainSeries) return;
+    const vol = state.indicators.has('volume');
+    state.mainSeries.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: vol ? 0.24 : 0.06 } });
   }
 
   function setMainData() {
@@ -269,7 +278,6 @@
       return false;
     }
     mainChart = LW.createChart(el.mainEl, { ...baseOptions(), ...sizeOf(el.mainEl) });
-    mainChart.priceScale('right').applyOptions({ scaleMargins: { top: 0.06, bottom: 0.22 } });
 
     volSeries = mainChart.addHistogramSeries({
       priceFormat: { type: 'volume' },
@@ -277,7 +285,8 @@
       priceLineVisible: false,
       lastValueVisible: false,
     });
-    mainChart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 }, visible: false });
+    // Volume lives in the bottom 18% only; the candles stop above it with a gap (see priceMargins).
+    mainChart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
 
     createMainSeries();
     linkRange(mainChart);
@@ -324,6 +333,10 @@
       priceLineVisible: false,
       autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
     });
+    // A fixed 0–100 scale; 70/30 are the only labels besides the current value (auto ticks like 120 or 40
+    // overlapped the band labels).
+    rsiChart.priceScale('right').applyOptions({ scaleMargins: { top: 0.1, bottom: 0.1 }, autoScale: true, ticksVisible: false, textColor: 'rgba(0,0,0,0)' });
+    rsiSeries.applyOptions({ priceFormat: { type: 'custom', minMove: 1, formatter: (v) => Math.round(v).toString() } });
     rsiSeries.createPriceLine({ price: 70, color: '#5b6578', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' });
     rsiSeries.createPriceLine({ price: 30, color: '#5b6578', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' });
     linkRange(rsiChart);
@@ -434,6 +447,7 @@
     });
     setMainData();
     volSeries.applyOptions({ visible: state.indicators.has('volume') });
+    priceMargins();
     volSeries.setData(
       bars.map((b) => ({
         time: b.time,
@@ -460,6 +474,8 @@
     const token = ++loadToken;
     const sym = state.symbol;
     const tf = state.tf;
+    const prevSymbol = state.barsSymbol;
+    const hadChart = state.bars.length > 0;
     showStatus(`Loading ${sym} · ${tf}…`);
     updateHeader(); // the old symbol's price goes straight away, not when the new data lands
     try {
@@ -475,6 +491,17 @@
       ensureQuote(sym);
     } catch (err) {
       if (token !== loadToken) return;
+      // A symbol that doesn't load (a typo, a delisted ticker) never wipes the chart you had: go back to it.
+      if (hadChart && prevSymbol && prevSymbol !== sym) {
+        state.symbol = prevSymbol;
+        saveJSON(PREF.symbol, prevSymbol);
+        Notes.refresh();
+        Alerts.symbolChanged();
+        Watchlists.render();
+        updateHeader();
+        showStatus(`Couldn't load ${sym}${err && err.message ? ` (${err.message})` : ''}. Still showing ${prevSymbol}.`, true);
+        return;
+      }
       state.bars = [];
       state.barsSymbol = sym;
       state.byTime = new Map();

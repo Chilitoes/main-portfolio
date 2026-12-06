@@ -215,6 +215,8 @@
     me: renderMe,
     u: renderUser,
   };
+  // Shown while a page loads (and baked into index.html for the very first paint) instead of a blank view.
+  const SKELETON = '<div class="skel" aria-busy="true" aria-label="Loading"><div class="skel-bar w45"></div><div class="skel-bar w25"></div><div class="skel-chips"><i></i><i></i><i></i><i></i></div><div class="skel-sleeve"></div><div class="skel-bar w35 c"></div></div>';
   function route() {
     const [, name = 'crate', arg] = (location.hash || '#/crate').split('/');
     const fn = routes[name] || renderCrate;
@@ -222,7 +224,7 @@
     if (name === 'wishlist') document.querySelectorAll('.badge-dot').forEach((d) => d.remove());
     closeSheet();
     view.className = 'view';
-    view.innerHTML = '<div class="spinner"></div>';
+    view.innerHTML = SKELETON;
     window.scrollTo(0, 0);
     Promise.resolve(fn(arg ? decodeURIComponent(arg) : undefined)).catch((e) => {
       view.innerHTML = `<div class="empty"><h3>Something went wrong</h3><p>${esc(e.message)}</p><button class="btn" id="retry">Try again</button></div>`;
@@ -294,10 +296,11 @@
   async function showDemo() {
     const box = $('#demoBox');
     if (!box) return;
-    box.innerHTML = '<div class="spinner"></div>';
-    try {
-      const { records } = await api('GET', '/demo');
-      if (!$('#demoBox') || !records.length) { box.closest('.demo')?.remove(); return; }
+    // The last sample crate is kept in this browser, so a repeat visit shows it at once; the fresh copy
+    // (prices change daily) is saved for next time and only remounted if this visit had nothing to show.
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem('crate-demo') || 'null'); } catch (e) {}
+    const mount = (records) => {
       records.forEach(fixUrls);
       box.innerHTML = '';
       Dig.mount(box, records, {
@@ -309,7 +312,15 @@
           return { tracklist: rel.tracklist || [], previews: pv.tracks || [] };
         },
       });
-    } catch (e) { box.closest('.demo')?.remove(); }
+    };
+    if (cached?.records?.length) mount(cached.records);
+    else box.innerHTML = '<div class="skel"><div class="skel-sleeve"></div><div class="skel-bar w35 c"></div></div>';
+    try {
+      const { records } = await api('GET', '/demo');
+      if (!records.length) { if (!cached) box.closest('.demo')?.remove(); return; }
+      try { localStorage.setItem('crate-demo', JSON.stringify({ records })); } catch (e) {}
+      if (!cached?.records?.length && $('#demoBox') === box) mount(records);
+    } catch (e) { if (!cached) box.closest('.demo')?.remove(); }
   }
 
   // ---------- collection views ----------

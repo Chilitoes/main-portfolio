@@ -29,7 +29,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.2.73";
+const APP_VERSION = "1.2.74";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -1056,7 +1056,7 @@ function renderChips() {
       <div class="chips-label">${label}</div>
       <div class="chips-row">${items.map((f) => `
         <div class="chip-wrap">
-          <button class="chip" data-code="${esc(f.code)}">
+          <button class="chip${deletable ? " deletable" : ""}" data-code="${esc(f.code)}">
             <span class="chip-code">${esc(f.code)}</span>
             ${f.description ? `<span class="chip-name">${esc(f.description)}</span>` : ""}
           </button>
@@ -2875,6 +2875,8 @@ async function loadStop(code) {
   code = String(code).trim();
   if (!code) return;
   switchView("arrivals");
+  // Remember the nearby view (map position) so Back returns to exactly it.
+  if (!S.stop && _arrMap) { const c = _arrMap.getCenter(); S._arrNearbyCam = { lat: c.lat, lng: c.lng, zoom: _arrMap.getZoom() }; }
   // Show arrival detail, hide nearby section; grow the sheet to fit arrivals
   hide($("arr-nearby"));
   show($("arr-detail"));
@@ -2921,7 +2923,7 @@ async function loadStop(code) {
     syncSaveBtn();
     pushRecent(code, info);
     renderChips();
-    location.hash = code;
+    if (location.hash.replace("#", "") !== code) location.hash = code;
     S.refreshTmr = setInterval(() => refreshStop(code), REFRESH_MS);
   } catch (err) {
     if (S.stop !== code) return;
@@ -4978,17 +4980,34 @@ function _liveNearby() {
   window.LiveBuses?.nearby(_arrLastStops.map((s) => s.bus_stop_code));
 }
 
-$("arr-back-btn").addEventListener("click", () => {
+// Back to the nearby list: panel, map and address all return to the state before the stop was opened.
+function arrBack() {
+  if (!S.stop) return;
   window.LiveBuses?.clear();
   setTimeout(_liveNearby, 0);
   clearInterval(S.refreshTmr);
   clearInterval(S.tickTmr);
   S.stop = null;
+  S.stopInfo = null;
+  S.stats = null;
   _arrClearHighlight();
+  hideAc();
   hide($("arr-detail"));
   show($("arr-nearby"));
   _snapSheet("mid");
-  setTimeout(() => _arrMap?.invalidateSize(), 50);
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  setTimeout(() => {
+    _arrMap?.invalidateSize();
+    const cam = S._arrNearbyCam;
+    if (cam && _arrMap) _arrMap._gl.easeTo({ center: [cam.lng, cam.lat], zoom: cam.zoom - 1, duration: 450 });
+  }, 50);
+}
+$("arr-back-btn").addEventListener("click", arrBack);
+// The browser/Android back button walks the same way: an empty hash closes the stop, a stop code opens it.
+addEventListener("hashchange", () => {
+  const code = location.hash.replace("#", "").trim();
+  if (!code) arrBack();
+  else if (/^\d{5}$/.test(code) && code !== S.stop) loadStop(code);
 });
 
 function _arrHighlightPin(code) {
@@ -5114,7 +5133,7 @@ class GLMap {
     // be streaming in). A theme swap replaces the style, so redraw after it.
     this._ready = false;
     this._gl.on("style.load", () => { this._ready = true; this._lines.forEach((l) => this._drawLine(l)); });
-    el.classList.add("sg-gl");
+    el.classList.add("sg-gl", "sg-tilted");
     // Tiles can take a few seconds on a slow connection: show that the map is coming, not an empty canvas.
     el.classList.add("sg-loading");
     const loaded = () => el.classList.remove("sg-loading");
@@ -5140,7 +5159,7 @@ class GLMap {
   }
   invalidateSize() { this._gl.resize(); return this; }
   getContainer() { return this._el; }
-  setTilt(on) { this._pitched = on; this._gl.easeTo({ pitch: on ? SG_PITCH : 0, bearing: on ? this._gl.getBearing() : 0, duration: 500 }); }
+  setTilt(on) { this._pitched = on; this._el.classList.toggle("sg-tilted", on); this._gl.easeTo({ pitch: on ? SG_PITCH : 0, bearing: on ? this._gl.getBearing() : 0, duration: 500 }); }
   _drawLine(l) {
     const m = this._gl;
     if (!this._ready || m.getSource(l._id)) return;   // drawn on style.load otherwise

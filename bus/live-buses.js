@@ -242,7 +242,8 @@
     const out = [];
     for (const svc of data?.services || []) {
       (svc.buses || []).slice(0, PER_SVC).forEach((bus) => {
-        const at = parseUTC(bus.ai_arrival || bus.api_arrival);
+        // LTA time first, the same number the arrivals list shows big (the AI estimate is only a note there).
+        const at = parseUTC(bus.api_arrival || bus.ai_arrival);
         const eta = at ? (at - now) / 1000 : null;
         if (eta == null || eta > MAX_ETA || eta < -90) return;
         out.push({ stop, svc: svc.service_no, bus, eta });
@@ -392,12 +393,19 @@
     tick();
   }
 
+  // Same rounding as the arrivals list (app.js fmtMin: whole minutes rounded down, "Arr" when due),
+  // so a bus never says 5 min on the map and 4 in the list.
+  function etaText(eta) {
+    if (typeof fmtMin === "function") { const t = fmtMin(eta); return t === "Arr" || t === "–" ? t : `${t} min`; }
+    return eta < 60 ? "Arr" : `${Math.max(1, Math.floor(eta / 60))} min`;
+  }
+
   function chipIcon(b, eta = b.eta) {
     // No stop open: a bus could be heading to any of the stops around you, so
     // an ETA would be misleading — show just its number.
     const noTime = LB.mode === "nearby";
     if (noTime && eta !== -999) eta = 9e9;
-    const when = eta === -999 ? "Left" : noTime ? "" : eta < 60 ? "Arr" : `${Math.round(eta / 60)} min`;
+    const when = eta === -999 ? "Left" : noTime ? "" : etaText(eta);
     const flat = !(_arrMap instanceof GLMap) || !LB.three;
     return SGL.divIcon({
       className: "lb-chip-wrap",
@@ -430,7 +438,7 @@
       b.chip?.setLatLng([ll.lat, ll.lng]);
       // ETA counts down between refreshes
       const eta = b.eta - (now - b.t0) / 1000;
-      const label = b.leaving ? "Left" : LB.mode === "nearby" ? "-" : eta < 60 ? "Arr" : `${Math.round(eta / 60)} min`;
+      const label = b.leaving ? "Left" : LB.mode === "nearby" ? "-" : etaText(eta);
       if (b._label !== label) { b._label = label; b.chip?.setIcon(chipIcon(b, b.leaving ? -999 : eta)); }
       if (b.leaving) { const el = b.chip?._el; if (el) el.style.opacity = String(leaveFade(b, now)); }
     });
@@ -720,7 +728,7 @@
       // Its next bus that hasn't gone past yet.
       const nextBus = (svc.buses || []).find((x) => { const t = parseUTC(x.api_arrival); return !t || (t - now) / 1000 >= -PASSED_S; });
       [nextBus].filter(Boolean).forEach((bus, n) => {
-        const at = parseUTC(bus.ai_arrival || bus.api_arrival);
+        const at = parseUTC(bus.api_arrival || bus.ai_arrival);
         const eta = at ? (at - now) / 1000 : null;
         if (eta == null || eta > SPAN || eta < -PASSED_S) return;   // gone past: not "coming up"
         const live = LB.buses.find((b) => b.svc === svc.service_no && Math.abs(b.eta - eta) < 150);
@@ -769,7 +777,7 @@
     // Expanded: every bus due in the next 20 min, soonest first, as tappable
     // chips — so the ones squeezed into "+N" can be found on the map too.
     const all = LB.expanded ? `<div class="lb-all">${items.map((it) => `<button type="button" class="lb-chip2${it.eta < 60 ? " arr" : ""}${it.id && it.id === LB.sel ? " sel" : ""}"
-        data-lb-id="${it.id ?? ""}" data-lb-svc="${esc(it.svc)}"><b>${esc(it.svc)}</b><span>${it.eta < 60 ? "Arr" : Math.round(it.eta / 60) + " min"}</span></button>`).join("")}</div>` : "";
+        data-lb-id="${it.id ?? ""}" data-lb-svc="${esc(it.svc)}"><b>${esc(it.svc)}</b><span>${etaText(it.eta)}</span></button>`).join("")}</div>` : "";
     el.innerHTML = `
       <div class="lb-track" data-keys="${esc(keys)}" data-more="${more}"><span class="lb-now"></span>${html}</div>
       <div class="lb-ticks"><span style="--x:0">20 min</span><span style="--x:${1 - xAt(600)}">10</span><span style="--x:${1 - xAt(300)}">5</span><span style="--x:1">Now</span></div>${all}`;
