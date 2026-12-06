@@ -32,6 +32,7 @@ function Camera3D() {
     if (!container || !section) return;
 
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const easeInOut = (t) => t * t * (3 - 2 * t);
     const isMobile = window.matchMedia('(max-width: 760px)').matches;
 
     /* ── scene ───────────────────────────────────────────────────────── */
@@ -47,10 +48,11 @@ function Camera3D() {
     camera.position.set(0, isMobile ? 0.35 : 0.25, isMobile ? 9.0 : 6.0);
     camera.lookAt(0, -0.05, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    // Full device pixel ratio (capped at 2.5) — the camera is the visual
-    // centrepiece of the page, sharpness matters more than a few mW here.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 2 : 2.5));
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    // Phones/tablets render at 1.5x (with MSAA it still looks sharp): about half the
+    // pixels of 2x, which is what lets the scene keep up with 120 Hz screens.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,
+      (isMobile || window.matchMedia('(hover: none)').matches) ? 1.5 : 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -141,23 +143,23 @@ function Camera3D() {
       if (o.material && o.material.isMeshStandardMaterial) {
         o.material.envMapIntensity = 0.55;
       }
+      // Glass without transmission: transmission makes three.js render the
+      // whole scene a second time every frame. Plain transparency + a stronger
+      // env reflection reads the same at this size for half the GPU work.
+      if (o.material && o.material.isMeshPhysicalMaterial && o.material.transmission > 0) {
+        o.material.transmission = 0;
+        o.material.opacity = 0.62;
+        o.material.envMapIntensity = 1.4;
+      }
     });
 
-    // Deterministic per-part stagger for the explosion: each part waits out
-    // a slice of the progress before moving, so the disassembly cascades
-    // outward like a choreographed teardown instead of everything sliding
-    // in unison. (Pseudo-random from the index so it's stable across loads.)
-    // Each part also gets a small arc vector: it swings out along a curve
-    // (zero at both endpoints) rather than gliding on a straight line.
+    // Ordered teardown: each part moves along one axis only, and parts leave
+    // in layers: the shell lifts first (layer 0), then the lens slides apart
+    // (1), then the internals step out of the mount (2). Reassembly runs the
+    // same order backwards for free. A tiny index jitter keeps it from
+    // looking robotic.
     built.parts.forEach((p, i) => {
-      p.delay = ((i * 37) % 23) / 23 * 0.28;
-      const a = ((i * 131) % 360) * (Math.PI / 180);
-      const mag = 0.16 + ((i * 53) % 17) / 17 * 0.22;
-      p.arc = {
-        x: Math.cos(a) * mag * 0.7,
-        y: 0.12 + ((i * 29) % 13) / 13 * 0.24,
-        z: Math.sin(a) * mag * 0.4,
-      };
+      p.delay = (p.layer || 0) * 0.14 + ((i * 37) % 23) / 23 * 0.04;
     });
 
     /* ── contact shadow ──────────────────────────────────────────────── */
@@ -230,9 +232,9 @@ function Camera3D() {
       overlay.appendChild(svg);
       calloutEls = CALLOUTS.map((c) => {
         const mesh = built.group.getObjectByName(c.anchor);
-        const line = document.createElementNS(svgNS, 'line');
+        const line = document.createElementNS(svgNS, 'polyline');   // elbow leader
         const dot = document.createElementNS(svgNS, 'circle');
-        dot.setAttribute('r', '2.5');
+        dot.setAttribute('r', '3');
         svg.appendChild(line);
         svg.appendChild(dot);
         const el = document.createElement('div');
@@ -271,6 +273,76 @@ function Camera3D() {
     };
     if (!reduce && !isMobile) window.addEventListener('mousemove', onMouse, { passive: true });
 
+    /* ── fit-to-frame ────────────────────────────────────────────────── */
+    // Instead of hand-tuned dolly constants per breakpoint, measure the fully
+    // exploded pose once (and on resize) and pull the camera back / pan until
+    // the whole spread sits inside a safe box that keeps the caption clear.
+    const PEAK_YAW = isMobile ? 0.55 : 0.78;      // fixed 3/4 view for the plate
+    const PEAK_PITCH = 0.35;
+    const SAFE = isMobile
+      ? { x0: -0.92, x1: 0.92, y0: -0.2, y1: 0.66 }     // between the FIG plate and the phone caption
+      : { x0: -0.22, x1: 0.94, y0: -0.9, y1: 0.74 };    // right of the desktop caption
+    const camBaseZ = camera.position.z, camBaseY = camera.position.y;
+    let fit = { z: camBaseZ, px: 0, py: 0 };
+    const _bb = new THREE.Box3(), _bc = new THREE.Vector3();
+    const setCam = (z, px, py) => {
+      camera.position.set(px, camBaseY + py, z);
+      camera.lookAt(px, -0.05 + py, 0);
+      camera.updateMatrixWorld(true);
+    };
+    const screenBounds = () => {
+      built.group.updateMatrixWorld(true);
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      built.group.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        _bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        for (let i = 0; i < 8; i++) {
+          _bc.set(i & 1 ? _bb.max.x : _bb.min.x, i & 2 ? _bb.max.y : _bb.min.y, i & 4 ? _bb.max.z : _bb.min.z).project(camera);
+          x0 = Math.min(x0, _bc.x); x1 = Math.max(x1, _bc.x);
+          y0 = Math.min(y0, _bc.y); y1 = Math.max(y1, _bc.y);
+        }
+      });
+      return { x0, x1, y0, y1 };
+    };
+    const applyParts = (xT) => {
+      const parts = built.parts;
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        const d = p.delay || 0;
+        const local = Math.max(0, Math.min(1, (xT - d) / (1 - d)));
+        const t = easeInOut(local) * (p.weight || 1);
+        p.mesh.position.x = p.rest.position.x + (p.target.position.x - p.rest.position.x) * t;
+        p.mesh.position.y = p.rest.position.y + (p.target.position.y - p.rest.position.y) * t;
+        p.mesh.position.z = p.rest.position.z + (p.target.position.z - p.rest.position.z) * t;
+        p.mesh.rotation.x = p.rest.rotation.x + (p.target.rotation.x - p.rest.rotation.x) * t;
+        p.mesh.rotation.y = p.rest.rotation.y + (p.target.rotation.y - p.rest.rotation.y) * t;
+        p.mesh.rotation.z = p.rest.rotation.z + (p.target.rotation.z - p.rest.rotation.z) * t;
+      }
+    };
+    const computeFit = () => {
+      built.group.rotation.set(PEAK_PITCH, PEAK_YAW + 0.11, 0);
+      built.group.position.set(0, 0, 0);
+      applyParts(1);
+      const sw = SAFE.x1 - SAFE.x0, sh = SAFE.y1 - SAFE.y0;
+      let z = camBaseZ;
+      setCam(z, 0, 0);
+      for (let k = 0; k < 60; k++) {
+        const b = screenBounds();
+        if (b.x1 - b.x0 <= sw && b.y1 - b.y0 <= sh) break;
+        z += 0.25; setCam(z, 0, 0);
+      }
+      const b = screenBounds();
+      const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * z, halfW = halfH * camera.aspect;
+      fit = {
+        z,
+        px: -(((SAFE.x0 + SAFE.x1) / 2) - ((b.x0 + b.x1) / 2)) * halfW,
+        py: -(((SAFE.y0 + SAFE.y1) / 2) - ((b.y0 + b.y1) / 2)) * halfH,
+      };
+      // put the resting pose back (matters for reduced motion, where tick never sets rotation)
+      built.group.rotation.set(0.15, -0.55, 0);
+    };
+
     /* ── resize ──────────────────────────────────────────────────────── */
     let vw = container.clientWidth, vh = container.clientHeight;
     const onResize = () => {
@@ -281,22 +353,27 @@ function Camera3D() {
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      computeFit();
+      if (calloutEls) calloutEls.forEach((c) => { c._bw = 0; });   // re-measure label boxes
     };
     window.addEventListener('resize', onResize);
 
     /* ── animation loop ──────────────────────────────────────────────── */
-    const easeInOut = (t) => t * t * (3 - 2 * t);
-
-    // explosion progress curve: 0 at start, peaks near middle, returns to 0 at end
+    // explode 0.06→0.36, HOLD 0.36→0.66 (the readable plate), close 0.66→0.92
     const explodeCurve = (p) => {
-      if (p < 0.05) return 0;
-      if (p > 0.95) return 0;
-      // ramp up from 0.05 to 0.55, peak, descend to 0.95
-      let t;
-      if (p < 0.55) t = (p - 0.05) / 0.5;
-      else          t = 1 - (p - 0.55) / 0.4;
-      return easeInOut(Math.max(0, Math.min(1, t)));
+      if (p < 0.36) return easeInOut(Math.max(0, (p - 0.06) / 0.30));
+      if (p < 0.66) return 1;
+      return 1 - easeInOut(Math.min(1, (p - 0.66) / 0.26));
     };
+    // Turn to a fixed 3/4 view while opening, drift slowly during the hold,
+    // then swing round to the back so the section ends on the photo on the
+    // LCD, under "The photo is what stays."
+    const yawCurve = (p) => {
+      if (p < 0.36) return -0.55 + (PEAK_YAW + 0.55) * easeInOut(p / 0.36);
+      if (p < 0.66) return PEAK_YAW + 0.22 * ((p - 0.36) / 0.30);
+      return PEAK_YAW + 0.22 + (Math.PI - 0.38 - PEAK_YAW - 0.22) * easeInOut(Math.min(1, (p - 0.66) / 0.30));
+    };
+    computeFit();
 
     let raf;
     // Only render while the section is anywhere near the viewport — Home is a
@@ -324,35 +401,19 @@ function Camera3D() {
     let smoothP = scrollP;
     let tiltX = 0, tiltY = 0;
 
-    const camBaseZ = camera.position.z;
     const tick = () => {
       if (!visible) return;
       smoothP += (scrollP - smoothP) * 0.085;
       const xT = explodeCurve(smoothP);
       const now = performance.now();
 
-      // Per-part interpolation: staggered by each part's delay slice, and
-      // bowed along its arc vector (sin bump — zero at rest and at target)
-      // so pieces swing outward on curves instead of straight rails.
-      const parts = built.parts;
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i];
-        const d = p.delay || 0;
-        const local = Math.max(0, Math.min(1, (xT - d) / (1 - d)));
-        const t = local * (p.weight || 1);
-        const bow = Math.sin(local * Math.PI);
-        p.mesh.position.x = p.rest.position.x + (p.target.position.x - p.rest.position.x) * t + p.arc.x * bow;
-        p.mesh.position.y = p.rest.position.y + (p.target.position.y - p.rest.position.y) * t + p.arc.y * bow;
-        p.mesh.position.z = p.rest.position.z + (p.target.position.z - p.rest.position.z) * t + p.arc.z * bow;
-        p.mesh.rotation.x = p.rest.rotation.x + (p.target.rotation.x - p.rest.rotation.x) * t;
-        p.mesh.rotation.y = p.rest.rotation.y + (p.target.rotation.y - p.rest.rotation.y) * t;
-        p.mesh.rotation.z = p.rest.rotation.z + (p.target.rotation.z - p.rest.rotation.z) * t;
-      }
+      // Straight-line, eased, layer-staggered moves (see the delay setup above).
+      applyParts(xT);
 
-      // Cinematic dolly: pull back as the spread widens, and let the warm
-      // rim light flare with it so the peak of the teardown feels charged.
-      camera.position.z = camBaseZ + xT * 1.15;
-      camera.lookAt(0, -0.05, 0);
+      // Camera follows the measured fit: pull back + pan as the spread opens.
+      // (desktop rest pose sits a touch right so it never touches the caption)
+      const restPx = isMobile ? 0 : -0.35;
+      setCam(camBaseZ + (fit.z - camBaseZ) * xT, restPx + (fit.px - restPx) * xT, fit.py * xT);
       rimLight.intensity = 4.0 + xT * 2.6;
       rimLight2.intensity = 2.4 + xT * 1.5;
       accentLight.intensity = 3.0 + Math.sin(now * 0.0035) * 0.5 * xT;
@@ -366,63 +427,56 @@ function Camera3D() {
       if (motes) motes.rotation.y = now * 0.000018;
 
       if (!reduce) {
-        // Cursor tilt eases toward the pointer (zero on mobile — no cursor)
-        tiltX += (mouseX * 0.07 - tiltX) * 0.04;
-        tiltY += (mouseY * 0.05 - tiltY) * 0.04;
-        // Continuous rotation throughout scroll + idle breathing so the
-        // camera never looks frozen while the page rests
-        const yaw = -0.55 + smoothP * Math.PI * 1.6 * (isMobile ? 0.7 : 1);
-        const pitch = 0.15 + Math.sin(smoothP * Math.PI * 0.85) * 0.18 * (1 - Math.max(0, (smoothP - 0.92) / 0.08));
-        built.group.rotation.y = yaw + tiltX + Math.sin(now * 0.00045) * 0.012;
+        // Cursor tilt eases toward the pointer (zero on mobile — no cursor).
+        // Damped during the hold so the plate stays readable.
+        const damp = 1 - 0.6 * xT;
+        tiltX += (mouseX * 0.07 * damp - tiltX) * 0.04;
+        tiltY += (mouseY * 0.05 * damp - tiltY) * 0.04;
+        const pitch = 0.15 + 0.2 * xT;
+        built.group.rotation.y = yawCurve(smoothP) + tiltX + Math.sin(now * 0.00045) * 0.012;
         built.group.rotation.x = pitch + tiltY + Math.sin(now * 0.00062) * 0.008;
-        built.group.position.y = Math.sin(now * 0.0008) * 0.022;
+        built.group.position.y = Math.sin(now * 0.0008) * 0.022 * (1 - xT);
       }
 
-      // Project the teardown callouts to screen space. They surface as the
-      // explosion approaches its peak and trail its motion 1:1.
+      // Teardown callouts: labels live in two gutters either side of the
+      // spread, sorted by height so leaders never cross, with elbow leaders
+      // like a printed plate. They only show during the hold.
       if (calloutEls) {
-        const show = Math.max(0, Math.min(1, (xT - 0.5) / 0.22));
-        // Pass 1: project each anchor, clamp its label into the stage.
-        // Callouts whose part is out of frame fade out entirely — the yaw
-        // sweep brings different parts (and their labels) through the frame
-        // as you scroll, so the plate annotates whatever is on stage.
-        const placed = [];
+        built.group.updateMatrixWorld(true);
+        const show = Math.max(0, Math.min(1, (xT - 0.85) / 0.15));
+        const cx = vw * 0.62;
+        const left = [], right = [];
         for (const c of calloutEls) {
           c.mesh.getWorldPosition(_v);
           _v.project(camera);
-          const px = (_v.x * 0.5 + 0.5) * vw;
-          const py = (-_v.y * 0.5 + 0.5) * vh;
-          const off = _v.z > 1 || px < 30 || px > vw - 30 || py < 70 || py > vh - 50;
-          // Clamp the label into the stage (leader lines stretch to reach,
-          // like a real technical plate); keep clear of the nav/fig plate
-          // up top and the caption's lower-left quadrant.
-          let lx = Math.max(110, Math.min(vw - 130, px + c.dx));
-          let ly = Math.max(128, Math.min(vh - 120, py + c.dy));
-          if (lx < 500 && ly > vh * 0.44) ly = vh * 0.44;
-          c._px = px; c._py = py; c._lx = lx; c._ly = ly;
-          c._o = off ? 0 : show;
-          if (!off) placed.push(c);
+          c._px = (_v.x * 0.5 + 0.5) * vw;
+          c._py = (-_v.y * 0.5 + 0.5) * vh;
+          c._o = _v.z > 1 ? 0 : show;
+          if (!c._bw) { c._bw = c.el.offsetWidth; c._bh = c.el.offsetHeight; }
+          (c._px < cx ? left : right).push(c);
         }
-        // Pass 2: separate labels that clamped into the same spot.
-        for (let a = 0; a < placed.length; a++) {
-          for (let b = a + 1; b < placed.length; b++) {
-            const A = placed[a], B = placed[b];
-            if (Math.abs(A._lx - B._lx) < 165 && Math.abs(A._ly - B._ly) < 72) {
-              B._ly = Math.max(128, Math.min(vh - 120,
-                A._ly + (B._ly >= A._ly ? 72 : -72)));
-            }
+        const place = (list, side) => {
+          list.sort((a, b) => a._py - b._py);
+          let lastY = 150;   // clear of the FIG. 01 plate
+          const gx = side === 'l' ? Math.max(vw * 0.30, 430) : vw - 64;
+          for (const c of list) {
+            // right-hand labels sit above the lens stack (empty sky), left ones level with their part
+            const want = side === 'r' ? c._py - 120 : c._py;
+            const ly = Math.max(lastY, Math.min(vh * 0.62, want));
+            lastY = ly + 64;
+            const bx = gx - c._bw;
+            const ex = side === 'l' ? gx : bx;
+            const knee = side === 'l' ? Math.min(c._px - 24, ex + 40) : Math.max(c._px + 24, ex - 40);
+            c.el.classList.toggle('r', side === 'r');
+            c.el.style.opacity = c._o;
+            c.el.style.transform = `translate(${bx}px, ${ly - c._bh / 2}px)`;
+            c.line.setAttribute('points', `${c._px},${c._py} ${knee},${ly} ${ex},${ly}`);
+            c.line.style.opacity = c._o;
+            c.dot.setAttribute('cx', c._px); c.dot.setAttribute('cy', c._py);
+            c.dot.style.opacity = c._o;
           }
-        }
-        for (const c of calloutEls) {
-          c.el.style.opacity = c._o;
-          c.el.style.transform = `translate(${c._lx}px, ${c._ly}px) translate(-50%, -50%)`;
-          c.line.setAttribute('x1', c._px); c.line.setAttribute('y1', c._py);
-          c.line.setAttribute('x2', c._px + (c._lx - c._px) * 0.72);
-          c.line.setAttribute('y2', c._py + (c._ly - c._py) * 0.72);
-          c.line.style.opacity = c._o;
-          c.dot.setAttribute('cx', c._px); c.dot.setAttribute('cy', c._py);
-          c.dot.style.opacity = c._o;
-        }
+        };
+        place(left, 'l'); place(right, 'r');
       }
 
       renderer.render(scene, camera);
@@ -552,6 +606,7 @@ function buildModel(maxAnisotropy = 4) {
       target: { position: { x: tPos[0], y: tPos[1], z: tPos[2] },
                 rotation: { x: tRot[0], y: tRot[1], z: tRot[2] } },
       weight: o.weight != null ? o.weight : 1,
+      layer: o.layer || 0,
     });
     group.add(mesh);
     return mesh;
@@ -650,20 +705,20 @@ function buildModel(maxAnisotropy = 4) {
   // Main chassis — proper rounded box for the body shell
   addPart(new THREE.Mesh(roundedBox(1.55, 1.05, 0.72, 0.08), matBody), {
     pos: [0, 0, -0.32],
-    target: [0, 0, -0.7],
+    target: [0, 0, -0.9],
   });
 
   // Right-side grip (camera's right = image left). Rounded too for the
   // ergonomic bulge.
   addPart(new THREE.Mesh(roundedBox(0.28, 1.0, 0.62, 0.13), matRubber), {
     pos: [-0.82, -0.02, -0.28],
-    target: [-2.8, 0.2, -0.6],
+    target: [-0.85, 0, 0],
   });
   // Grip texture rings (3 horizontal lines)
   for (let i = 0; i < 3; i++) {
     addPart(new THREE.Mesh(box(0.23, 0.014, 0.58), matBodyDark), {
       pos: [-0.82, -0.25 + i * 0.18, -0.28],
-      target: [-2.8, -0.05 + i * 0.18, -0.6],
+      target: [-0.85, 0, 0],
     });
   }
 
@@ -672,21 +727,20 @@ function buildModel(maxAnisotropy = 4) {
   evfGeo.rotateY(Math.PI / 4);
   const evfMesh = addPart(new THREE.Mesh(evfGeo, matBody), {
     pos: [0, 0.65, -0.28],
-    target: [0, 2.4, -0.5],
+    target: [0, 1.55, 0],
   });
   evfMesh.name = 'anchor-evf'; // callout anchor
   // EVF eyepiece (back side, small)
   addPart(new THREE.Mesh(cyl(0.08, 0.09, 0.05, 32), matBodyDark), {
     pos: [0, 0.62, -0.66],
     rot: [Math.PI/2, 0, 0],
-    target: [0, 2.6, -1.4],
-    targetRot: [0.6, 0, 0],
+    target: [0, 1.55, -0.3],
   });
 
   // Top plate
   addPart(new THREE.Mesh(roundedBox(1.55, 0.08, 0.72, 0.05), matBody), {
     pos: [0, 0.54, -0.32],
-    target: [0, 1.8, -0.7],
+    target: [0, 1.05, 0],
   });
 
   // ── branding / engraved labels ──────────────────────────────────────
@@ -695,19 +749,19 @@ function buildModel(maxAnisotropy = 4) {
   // bevelled front face (~0.09) so the print sits on the surface.
   addPart(makeLabel('EOS R6  Mark III', { color: '#d8d2c4', weight: '600', w: 0.48, letterSpacing: '2px' }), {
     pos: [0.16, -0.47, 0.12],
-    target: [0, 0, -0.7],
+    target: [0, 0, -0.9],
   });
 
   // Hot shoe
   addPart(new THREE.Mesh(box(0.28, 0.04, 0.2), matBodyDark), {
     pos: [0, 0.58, -0.18],
-    target: [0, 2.9, -0.2],
+    target: [0, 1.85, 0],
   });
   // Hot shoe contacts (3 tiny rectangles)
   for (let i = 0; i < 3; i++) {
     addPart(new THREE.Mesh(box(0.04, 0.005, 0.13), matOchre), {
       pos: [-0.06 + i * 0.06, 0.6, -0.18],
-      target: [-0.1 + i * 0.06, 2.9, -0.2],
+      target: [0, 1.85, 0],
     });
   }
 
@@ -726,42 +780,40 @@ function buildModel(maxAnisotropy = 4) {
   parts.push({
     mesh: modeDialGroup,
     rest: { position: { x: -0.55, y: 0.6, z: -0.18 }, rotation: { x: 0, y: 0, z: 0 } },
-    target: { position: { x: -2.0, y: 2.6, z: -0.4 }, rotation: { x: 0.6, y: 0.4, z: 0.2 } },
-    weight: 1,
+    target: { position: { x: -0.55, y: 1.75, z: -0.18 }, rotation: { x: 0, y: 0, z: 0 } },
+    weight: 1, layer: 0,
   });
   group.add(modeDialGroup);
 
   // Top-plate LCD (right shoulder)
   addPart(new THREE.Mesh(box(0.32, 0.04, 0.14), matBodyDark), {
     pos: [0.45, 0.58, -0.32],
-    target: [2.4, 2.2, -0.6],
+    target: [0, 1.35, 0],
   });
   // LCD screen surface (slightly raised)
   addPart(new THREE.Mesh(box(0.28, 0.012, 0.1), matOchre), {
     pos: [0.45, 0.605, -0.32],
-    target: [2.4, 2.22, -0.6],
+    target: [0, 1.35, 0],
   });
 
   // Shutter button (top of grip, slightly angled)
   addPart(new THREE.Mesh(cyl(0.06, 0.055, 0.05, 24), matOchre), {
     pos: [0.62, 0.59, 0.0],
     rot: [0.18, 0, 0],
-    target: [2.8, 2.2, 0.4],
-    targetRot: [0.8, 0, 0],
+    target: [0, 1.45, 0],
   });
 
   // Front control dial (in front, top of grip)
   addPart(new THREE.Mesh(cyl(0.07, 0.08, 0.04, 32), matMetalLight), {
     pos: [0.62, 0.5, 0.12],
     rot: [Math.PI/2, 0, 0],
-    target: [3.0, 1.5, 1.0],
-    targetRot: [Math.PI/2 + 0.5, 0, 0],
+    target: [0, 1.25, 0.15],
   });
 
   // Power switch
   addPart(new THREE.Mesh(box(0.12, 0.03, 0.05), matBodyDark), {
     pos: [-0.58, 0.6, -0.04],
-    target: [-2.2, 2.4, 0.1],
+    target: [0, 1.4, 0],
   });
 
   // Vari-angle back LCD — flat photo plane mounted just outside the body
@@ -796,7 +848,7 @@ function buildModel(maxAnisotropy = 4) {
     const bezel = new THREE.Mesh(roundedBox(0.96, 0.66, 0.06, 0.03), matBodyDark);
     addPart(bezel, {
       pos: [0, 0, -0.78],
-      target: [0, 0, -0.7],   // same delta as body chassis
+      target: [0, 0, -1.55],  // screen lifts off the back
     });
 
     // LCD photo plane — ~3:2 aspect. Pushed further outside the bezel
@@ -808,7 +860,8 @@ function buildModel(maxAnisotropy = 4) {
     );
     addPart(lcd, {
       pos: [0, 0, -0.86],
-      target: [0, 0, -0.7],
+      rot: [0, Math.PI, 0],   // face backwards so the photo isn't mirrored when you see the back
+      target: [0, 0, -1.6],
     });
   }
 
@@ -816,8 +869,7 @@ function buildModel(maxAnisotropy = 4) {
   addPart(new THREE.Mesh(cyl(0.05, 0.05, 0.06, 24), matMetal), {
     pos: [0.55, 0.05, -0.68],
     rot: [Math.PI/2, 0, 0],
-    target: [2.5, -0.4, -2.6],
-    targetRot: [Math.PI/2 + 0.3, 0, 0],
+    target: [0, 0, -1.25],
   });
 
   // Back buttons (rear grid of 6 small buttons)
@@ -826,7 +878,7 @@ function buildModel(maxAnisotropy = 4) {
     addPart(new THREE.Mesh(cyl(0.022, 0.022, 0.018, 16), matBodyDark), {
       pos: [0.5 + col * 0.07, -0.16 - row * 0.11, -0.68],
       rot: [Math.PI/2, 0, 0],
-      target: [2.2 + col * 0.3, -0.6 - row * 0.3, -2.8],
+      target: [0, 0, -1.25],
       targetRot: [Math.PI/2, 0, 0],
     });
   }
@@ -835,16 +887,14 @@ function buildModel(maxAnisotropy = 4) {
   addPart(new THREE.Mesh(cyl(0.04, 0.04, 0.012, 24), matRed), {
     pos: [0.62, 0.2, 0.1],
     rot: [Math.PI/2, 0, 0],
-    target: [2.4, 1.4, 1.0],
-    targetRot: [Math.PI/2, 0, 0],
+    target: [0, 0, -0.9],
   });
 
   // AF assist (small lens on body front)
   addPart(new THREE.Mesh(cyl(0.04, 0.04, 0.01, 24), matBodyDark), {
     pos: [-0.42, 0.18, 0.1],
     rot: [Math.PI/2, 0, 0],
-    target: [-1.8, 1.3, 0.6],
-    targetRot: [Math.PI/2, 0, 0],
+    target: [0, 0, -0.9],
   });
 
   // Strap lugs (rings on top corners of body)
@@ -852,22 +902,21 @@ function buildModel(maxAnisotropy = 4) {
     addPart(new THREE.Mesh(tor(0.045, 0.014, 8, 24), matMetalLight), {
       pos: [i === 0 ? -0.82 : 0.82, 0.46, -0.12],
       rot: [0, 0, Math.PI/2],
-      target: [(i === 0 ? -3.0 : 3.0), 2.0, 0.4],
-      targetRot: [0.5, 0.4, Math.PI/2 + 0.3],
+      target: [(i === 0 ? -0.85 : 1.0), 0, 0],
     });
   }
 
   // Card door (right side of body — hinges open)
   addPart(new THREE.Mesh(box(0.06, 0.5, 0.32), matBody), {
     pos: [0.81, 0.0, -0.28],
-    target: [1.8, -0.2, -1.4],
+    target: [1.0, 0, 0],
     targetRot: [0, -Math.PI/2.2, 0],
   });
 
   // Battery door (bottom)
   addPart(new THREE.Mesh(box(0.42, 0.06, 0.36), matBody), {
     pos: [-0.5, -0.55, -0.18],
-    target: [-1.8, -2.2, -0.5],
+    target: [0, -1.0, 0],
   });
 
   /* ════════════════════════════════════════════════════════════════════
@@ -877,14 +926,13 @@ function buildModel(maxAnisotropy = 4) {
   // Lens mount on body (RF mount with bayonet)
   addPart(new THREE.Mesh(tor(0.4, 0.045, 12, 48), matMetalLight), {
     pos: [0, 0, 0.05],
-    target: [0, -0.4, 1.2],
+    target: [0, 0, 0.95], layer: 1,
   });
   // RF mount red index dot
   addPart(new THREE.Mesh(cyl(0.012, 0.012, 0.012, 16), matRed), {
     pos: [0, 0.42, 0.07],
     rot: [Math.PI/2, 0, 0],
-    target: [0, 0.02, 1.25],
-    targetRot: [Math.PI/2, 0, 0],
+    target: [0, 0, 0.95], layer: 1,
   });
 
   // Lens barrel body (chunky cylinder, 24-70 is a big lens)
@@ -894,8 +942,7 @@ function buildModel(maxAnisotropy = 4) {
   addPart(barrel, {
     pos: [0, 0, 0.5],
     rot: [Math.PI/2, 0, 0],
-    target: [0, -1.2, 1.5],
-    targetRot: [Math.PI/2 + 0.4, 0.3, 0],
+    target: [0, -1.05, 1.35], layer: 1,
   });
 
   // Zoom ring (wide, with knurled texture — separate cylinder slightly larger)
@@ -903,8 +950,7 @@ function buildModel(maxAnisotropy = 4) {
   addPart(new THREE.Mesh(zoomGeo, matBodyDark), {
     pos: [0, 0, 0.38],
     rot: [Math.PI/2, 0, 0],
-    target: [0, -1.6, 1.0],
-    targetRot: [Math.PI/2 + 0.5, 0.5, 0],
+    target: [0, -1.05, 2.15], layer: 1,
   });
   // Zoom ring knurl ridges (subtle pattern — 24 thin slats)
   for (let i = 0; i < 24; i++) {
@@ -912,9 +958,7 @@ function buildModel(maxAnisotropy = 4) {
     addPart(new THREE.Mesh(box(0.012, 0.16, 0.008), matMetal), {
       pos: [Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.38],
       rot: [0, 0, a],
-      target: [Math.cos(a) * 0.6, Math.sin(a) * 0.6, 1.0],
-      targetRot: [0, 0, a],
-      weight: 0.6,
+      target: [0, -1.05, 2.15], layer: 1,
     });
   }
 
@@ -922,8 +966,7 @@ function buildModel(maxAnisotropy = 4) {
   addPart(new THREE.Mesh(cyl(0.39, 0.39, 0.1, 64), matBodyDark), {
     pos: [0, 0, 0.6],
     rot: [Math.PI/2, 0, 0],
-    target: [0, -0.4, 2.4],
-    targetRot: [Math.PI/2 + 0.3, 0.6, 0],
+    target: [0, -1.05, 2.45], layer: 1,
   });
   // Focus ring knurl ridges
   for (let i = 0; i < 32; i++) {
@@ -931,9 +974,7 @@ function buildModel(maxAnisotropy = 4) {
     addPart(new THREE.Mesh(box(0.008, 0.09, 0.006), matMetal), {
       pos: [Math.cos(a) * 0.394, Math.sin(a) * 0.394, 0.6],
       rot: [0, 0, a],
-      target: [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 2.4],
-      targetRot: [0, 0, a],
-      weight: 0.5,
+      target: [0, -1.05, 2.45], layer: 1,
     });
   }
 
@@ -941,28 +982,26 @@ function buildModel(maxAnisotropy = 4) {
   addPart(new THREE.Mesh(cyl(0.385, 0.385, 0.05, 64), matMetal), {
     pos: [0, 0, 0.22],
     rot: [Math.PI/2, 0, 0],
-    target: [0, 0.4, 1.6],
-    targetRot: [Math.PI/2, 0.3, 0],
+    target: [0, -1.05, 0.75], layer: 1,
   });
 
   // L-ring (red, signature L lens marker)
   addPart(new THREE.Mesh(tor(0.4, 0.014, 8, 64), matRed), {
     pos: [0, 0, 0.72],
-    target: [0, 0.2, 3.2],
+    target: [0, -1.05, 2.75], layer: 1,
   });
 
   // Front element ring (filter thread housing)
   addPart(new THREE.Mesh(tor(0.36, 0.04, 12, 48), matBodyDark), {
     pos: [0, 0, 0.78],
-    target: [0, 0.5, 3.6],
+    target: [0, -1.05, 2.95], layer: 1,
   });
   // Lens hood mount tabs (3 small bumps)
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     addPart(new THREE.Mesh(box(0.025, 0.025, 0.03), matMetal), {
       pos: [Math.cos(a) * 0.37, Math.sin(a) * 0.37, 0.8],
-      target: [Math.cos(a) * 0.55, Math.sin(a) * 0.55 + 0.8, 4.0],
-      weight: 0.7,
+      target: [0, -1.05, 2.95], layer: 1,
     });
   }
 
@@ -982,14 +1021,12 @@ function buildModel(maxAnisotropy = 4) {
     if (i === 4) el.name = 'anchor-optics'; // callout anchor (mid element)
     el.position.set(0, 0, s.z);
     // Target: chain forward AND fan slightly upward as they get rear
-    const fwd = (lensSpecs.length - 1 - i) * 0.5;          // rear chains further back/up
-    const yFan = ((lensSpecs.length - 1 - i) - 3) * 0.45;  // rear up, front down
-    const tPos = { x: 0, y: yFan, z: s.z + fwd + 1.6 };
+    const tPos = { x: 0, y: 0, z: 1.5 + i * 0.34 };   // one optical axis, even pitch
     parts.push({
       mesh: el,
       rest:   { position: { x: 0, y: 0, z: s.z }, rotation: { x: 0, y: 0, z: 0 } },
-      target: { position: tPos, rotation: { x: 0, y: 0.1 * (i - 3), z: 0 } },
-      weight: 1,
+      target: { position: tPos, rotation: { x: 0, y: 0, z: 0 } },
+      weight: 1, layer: 1,
     });
     group.add(el);
   });
@@ -1008,9 +1045,8 @@ function buildModel(maxAnisotropy = 4) {
     addPart(blade, {
       pos: [Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0.40],
       rot: [0, 0, a],
-      target: [Math.cos(a) * 1.6, Math.sin(a) * 1.6, 2.0],
-      targetRot: [0, 0, a + Math.PI/4],
-      weight: 0.9,
+      target: [Math.cos(a) * 0.05, Math.sin(a) * 0.05, 1.95],   // iris opens a touch, stays an iris
+      targetRot: [0, 0, 0.35], layer: 1,
     });
   }
 
@@ -1018,14 +1054,12 @@ function buildModel(maxAnisotropy = 4) {
   for (let i = 0; i < 2; i++) {
     addPart(new THREE.Mesh(box(0.035, 0.06, 0.025), matBodyDark), {
       pos: [-0.4, -0.05 + i * 0.13, 0.46],
-      target: [-2.4, 0.5 + i * 0.2, 1.6],
-      weight: 0.8,
+      target: [0, -1.05, 1.35], layer: 1,
     });
     // Switch nub
     addPart(new THREE.Mesh(box(0.018, 0.04, 0.012), matOchre), {
       pos: [-0.418, -0.05 + i * 0.13, 0.46],
-      target: [-2.45, 0.5 + i * 0.2, 1.6],
-      weight: 0.8,
+      target: [0, -1.05, 1.35], layer: 1,
     });
   }
 
@@ -1053,62 +1087,59 @@ function buildModel(maxAnisotropy = 4) {
   parts.push({
     mesh: sensorGroup,
     rest:   { position: { x: 0, y: 0,    z: 0.03 }, rotation: { x: 0, y: 0, z: 0 } },
-    target: { position: { x: 0, y: 0.2,  z: 3.4  }, rotation: { x: 0, y: 0.3, z: 0 } },
-    weight: 1,
+    target: { position: { x: 0, y: 0,  z: 0.6  }, rotation: { x: 0, y: 0, z: 0 } },
+    weight: 1, layer: 2,
   });
   group.add(sensorGroup);
 
   // PCB (behind sensor)
   const pcbMesh = addPart(new THREE.Mesh(box(0.55, 0.42, 0.02), matPCB), {
     pos: [0, 0, -0.12],
-    target: [0.8, -1.6, -2.0],
+    target: [0, 0, 0.25], layer: 2,
   });
   pcbMesh.name = 'anchor-pcb'; // callout anchor
   // DIGIC X processor chip (on PCB)
   addPart(new THREE.Mesh(box(0.14, 0.14, 0.035), matChip), {
     pos: [0.08, 0.05, -0.1],
-    target: [1.2, -1.4, -2.0],
+    target: [0, 0, 0.25], layer: 2,
   });
   // Smaller chips on PCB
   for (let i = 0; i < 3; i++) {
     addPart(new THREE.Mesh(box(0.07, 0.05, 0.02), matChip), {
       pos: [-0.18 + i * 0.05, -0.12, -0.1],
-      target: [-1.5 + i * 0.4, -1.8, -2.0],
-      weight: 0.8,
+      target: [0, 0, 0.25], layer: 2,
     });
   }
 
   // Battery (LP-E6P) inside grip
   const battMesh = addPart(new THREE.Mesh(box(0.18, 0.42, 0.14), matBodyDark), {
     pos: [-0.82, -0.18, -0.32],
-    target: [-3.2, -1.8, -1.2],
+    target: [-0.85, -1.4, 0], layer: 2,
   });
   battMesh.name = 'anchor-battery'; // callout anchor
   // Battery contacts (3 golden strips on top)
   for (let i = 0; i < 3; i++) {
     addPart(new THREE.Mesh(box(0.018, 0.012, 0.018), matOchre), {
       pos: [-0.86 + i * 0.04, 0.03, -0.32],
-      target: [-3.3 + i * 0.05, -1.6, -1.2],
-      weight: 0.9,
+      target: [-0.85, -1.4, 0], layer: 2,
     });
   }
 
   // CFexpress card (top slot)
   addPart(new THREE.Mesh(box(0.14, 0.1, 0.015), matMetalLight), {
     pos: [0.78, 0.1, -0.32],
-    target: [3.4, 1.4, -1.0],
+    target: [1.5, 0.15, 0], layer: 2,
   });
   // CFexpress label strip
   addPart(new THREE.Mesh(box(0.06, 0.025, 0.005), matOchre), {
     pos: [0.76, 0.115, -0.318],
-    target: [3.38, 1.42, -0.99],
-    weight: 0.95,
+    target: [1.5, 0.15, 0], layer: 2,
   });
 
   // SD card (bottom slot)
   addPart(new THREE.Mesh(box(0.12, 0.09, 0.012), matMetal), {
     pos: [0.78, -0.05, -0.32],
-    target: [3.4, 0.6, -1.4],
+    target: [1.5, -0.15, 0], layer: 2,
   });
 
   // Random screw heads scattered around the body — mechanical detail
@@ -1123,9 +1154,7 @@ function buildModel(maxAnisotropy = 4) {
     addPart(new THREE.Mesh(cyl(0.016, 0.018, 0.012, 16), matMetalLight), {
       pos: sp,
       rot: [Math.PI/2, 0, 0],
-      target: [sp[0] * 3, sp[1] * 3, sp[2] - 1.5],
-      targetRot: [Math.PI/2 + 1, 0.5, 0],
-      weight: 0.6,
+      target: [sp[0] * 0.45, sp[1] * 0.45, -0.9],
     });
   }
 

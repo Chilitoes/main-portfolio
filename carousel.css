@@ -85,13 +85,17 @@
   border-radius: 50%;
   background: rgba(232, 224, 208, 0.8);
   box-shadow: 0 0 6px 1px rgba(200, 162, 101, 0.5);
-  animation: c3dTwinkle ease-in-out infinite alternate;
-  opacity: 0;
+  opacity: 0.7;
+}
+.c3d-star-group { position: absolute; inset: 0; }
+@media (hover: hover) {
+  .c3d-star-group { animation: c3dTwinkle 7s ease-in-out infinite alternate; will-change: opacity; }
+  .c3d-star-group.g1 { animation-duration: 9s; animation-delay: -3s; }
+  .c3d-star-group.g2 { animation-duration: 11s; animation-delay: -6s; }
 }
 @keyframes c3dTwinkle {
-  0% { opacity: 0.1; transform: scale(0.6); }
-  50% { opacity: 0.9; }
-  100% { opacity: 0.15; transform: scale(1.2); }
+  0% { opacity: 0.25; }
+  100% { opacity: 1; }
 }
 
 /* --- Heading --- */
@@ -387,7 +391,7 @@
 .c3d-expand-close svg { width: 18px; height: 18px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .c3d-nebula, .c3d-star { animation: none !important; }
+  .c3d-nebula, .c3d-star, .c3d-star-group { animation: none !important; }
 }
 @media (max-width: 768px) {
   .c3d { --c3d-card-max: 390px; }

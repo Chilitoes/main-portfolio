@@ -109,7 +109,7 @@ function useMagnetic(ref, strength = 0.4) {
     if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const inner = el.querySelector(".magnetic-inner") || el;
-    let raf;
+    let raf = null;
     let tx = 0, ty = 0, x = 0, y = 0;
     const onMove = (e) => {
       const r = el.getBoundingClientRect();
@@ -118,21 +118,26 @@ function useMagnetic(ref, strength = 0.4) {
       tx = (e.clientX - cx) * strength;
       ty = (e.clientY - cy) * strength;
     };
-    const onLeave = () => { tx = 0; ty = 0; };
+    // Runs only while easing toward the pointer, then stops (it used to
+    // run every frame forever, even on phones with no pointer).
     const tick = () => {
       x += (tx - x) * 0.15;
       y += (ty - y) * 0.15;
+      const done = Math.abs(tx - x) < 0.05 && Math.abs(ty - y) < 0.05;
+      if (done) { x = tx; y = ty; }
       el.style.transform = `translate(${x * 0.6}px, ${y * 0.6}px)`;
       inner.style.transform = `translate(${x * 0.35}px, ${y * 0.35}px)`;
-      raf = requestAnimationFrame(tick);
+      raf = done ? null : requestAnimationFrame(tick);
     };
-    el.addEventListener("mousemove", onMove);
+    const kick = () => { if (raf == null) raf = requestAnimationFrame(tick); };
+    const onMoveK = (e) => { onMove(e); kick(); };
+    const onLeave = () => { tx = 0; ty = 0; kick(); };
+    el.addEventListener("mousemove", onMoveK);
     el.addEventListener("mouseleave", onLeave);
-    raf = requestAnimationFrame(tick);
     return () => {
-      el.removeEventListener("mousemove", onMove);
+      el.removeEventListener("mousemove", onMoveK);
       el.removeEventListener("mouseleave", onLeave);
-      cancelAnimationFrame(raf);
+      if (raf != null) cancelAnimationFrame(raf);
     };
   }, [ref, strength]);
 }
@@ -143,26 +148,34 @@ function useMouseParallax(ref, strength = 12) {
     const el = ref.current;
     if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let raf, tx = 0, ty = 0, x = 0, y = 0;
+    let raf = null, tx = 0, ty = 0, x = 0, y = 0;
     const onMove = (e) => {
       const nx = (e.clientX / window.innerWidth - 0.5) * 2;
       const ny = (e.clientY / window.innerHeight - 0.5) * 2;
       tx = -nx * strength;
       ty = -ny * strength;
     };
-    const tick = () => {
-      x += (tx - x) * 0.06;
-      y += (ty - y) * 0.06;
+    // Eases toward the pointer and stops once settled; touch-only devices
+    // never fire mousemove, so they never run this loop at all.
+    const write = () => {
       el.style.setProperty("--mx", `${x}px`);
       el.style.setProperty("--my", `${y}px`);
       el.style.transform = `translate(${x}px, ${y}px) scale(1.12)`;
-      raf = requestAnimationFrame(tick);
     };
-    window.addEventListener("mousemove", onMove);
-    raf = requestAnimationFrame(tick);
+    const tick = () => {
+      x += (tx - x) * 0.06;
+      y += (ty - y) * 0.06;
+      const done = Math.abs(tx - x) < 0.05 && Math.abs(ty - y) < 0.05;
+      if (done) { x = tx; y = ty; }
+      write();
+      raf = done ? null : requestAnimationFrame(tick);
+    };
+    const onMoveK = (e) => { onMove(e); if (raf == null) raf = requestAnimationFrame(tick); };
+    write();
+    window.addEventListener("mousemove", onMoveK);
     return () => {
-      window.removeEventListener("mousemove", onMove);
-      cancelAnimationFrame(raf);
+      window.removeEventListener("mousemove", onMoveK);
+      if (raf != null) cancelAnimationFrame(raf);
     };
   }, [ref, strength]);
 }

@@ -32,6 +32,32 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
   const [expanded, setExpanded] = React.useState(null);
   const [expandAnim, setExpandAnim] = React.useState(false);
 
+  // Static background, built once: React skips it when the caption changes.
+  // Stars twinkle in 3 groups (3 animated layers) instead of 80 separately
+  // animated dots, which cost frame rate on phones.
+  const background = React.useMemo(() => (
+    <div className="c3d-bg" aria-hidden="true">
+      <div className="c3d-bg-grad" />
+      <div className="c3d-nebula n1" />
+      <div className="c3d-nebula n2" />
+      <div className="c3d-nebula n3" />
+      <div className="c3d-stars">
+        {[0, 1, 2].map((g) => (
+          <div key={g} className={"c3d-star-group g" + g}>
+            {Array.from({ length: 80 }).map((_, i) => (i % 3 !== g ? null : (
+              <span key={i} className="c3d-star" style={{
+                left: `${(i * 37 + 13) % 100}%`,
+                top: `${(i * 53 + 7) % 100}%`,
+                width: `${1.5 + (i % 3)}px`,
+                height: `${1.5 + (i % 3)}px`,
+              }} />
+            )))}
+          </div>
+        ))}
+      </div>
+    </div>
+  ), []);
+
   // Scroll-driven rotation on EVERY device, smoothed in a single rAF loop.
   // Scroll events only move a TARGET angle; each frame the displayed angle
   // follows it and card styles are written straight to the DOM:
@@ -215,25 +241,7 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
   return (
     <React.Fragment>
       <section className="c3d" ref={sectionRef}>
-        {/* Background */}
-        <div className="c3d-bg" aria-hidden="true">
-          <div className="c3d-bg-grad" />
-          <div className="c3d-nebula n1" />
-          <div className="c3d-nebula n2" />
-          <div className="c3d-nebula n3" />
-          <div className="c3d-stars">
-            {Array.from({ length: 80 }).map((_, i) => (
-              <span key={i} className="c3d-star" style={{
-                left: `${(i * 37 + 13) % 100}%`,
-                top: `${(i * 53 + 7) % 100}%`,
-                animationDelay: `${(i % 11) * 0.6}s`,
-                animationDuration: `${4 + (i % 5) * 2}s`,
-                width: `${1.5 + (i % 3)}px`,
-                height: `${1.5 + (i % 3)}px`,
-              }} />
-            ))}
-          </div>
-        </div>
+        {background}
 
         <div className="c3d-sticky">
           <div className="c3d-head">
