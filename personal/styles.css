@@ -23,7 +23,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 v
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; height: auto; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
-h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3, h4, p, figure { margin: 0; }
 ::selection { background: var(--ink); color: var(--bg); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -130,6 +130,19 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
 .infra-stats strong { font: 650 30px/1 var(--sans); letter-spacing: -.03em; }
 .infra-stats span { font-size: 14px; color: rgba(242, 242, 240, .6); }
 
+.more-link { margin-top: 18px; }
+.inline { border-bottom: 1px solid var(--line); transition: border-color .2s; }
+.inline:hover { border-color: var(--ink); }
+
+/* ---------- homelab ---------- */
+.hosts-title { font: 600 20px/1.2 var(--sans); letter-spacing: -.02em; margin: clamp(36px, 5vw, 52px) 0 18px; }
+.hosts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.host { display: flex; flex-direction: column; gap: 10px; padding: 22px 20px; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); }
+.host svg { width: 40px; height: 40px; padding: 9px; border-radius: 10px; background: var(--chip); fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.host h4 { font: 600 17px/1.25 var(--sans); letter-spacing: -.02em; margin-top: 4px; }
+.host p { font-size: 14px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.host .chips { margin-top: auto; padding-top: 4px; }
+
 /* ---------- earlier projects ---------- */
 .projects { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .project { display: flex; flex-direction: column; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden;
@@ -226,6 +239,7 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
 
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {
+  .hosts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .projects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .apps { grid-template-columns: minmax(0, 1fr); }
   .app { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
@@ -249,6 +263,7 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
   .photo img { height: auto; aspect-ratio: auto; object-fit: contain; }
 }
 @media (max-width: 640px) {
+  .hosts { grid-template-columns: minmax(0, 1fr); }
   .app { display: flex; flex-direction: column; }
   .app-shot { height: 250px; min-height: 0; padding-top: 24px; }
   .app-shot img { width: 56%; align-self: flex-start; }
