@@ -1,3 +1,14 @@
+# ─── Security headers ───────────────────────────────────────────────────
+# HSTS: browsers stay on HTTPS for a year (no includeSubDomains/preload: keep it scoped).
+# nosniff: files run only as their declared type. frame-ancestors: other sites can't frame
+# these pages (clickjacking). Per-app CSPs live in each app's index.html <meta>.
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Content-Security-Policy "frame-ancestors 'self'"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
 # ─── Custom 404 ─────────────────────────────────────────────────────────
 ErrorDocument 404 /404.html
 

@@ -680,7 +680,10 @@ const MarketData = (() => {
 
   function alpacaQuoteFrom(snap) {
     if (!snap) return null;
-    const last = snap.latestTrade?.p ?? snap.dailyBar?.c ?? null;
+    // Outside the regular session the delayed-SIP latest trade is an extended-hours print, while prevDailyBar
+    // is a regular close. Use the daily bar's close then, the same close the daily chart and header end on.
+    const live = marketSession() === 'regular' ? snap.latestTrade?.p : null;
+    const last = live ?? snap.dailyBar?.c ?? snap.latestTrade?.p ?? null;
     if (last == null) return null;
     const prev = snap.prevDailyBar?.c ?? null;
     return { last, prev: prev == null ? last : prev };
@@ -831,6 +834,9 @@ const MarketData = (() => {
       return '';
     },
     quoteBatchSize: () => (hasAlpaca() ? ALPACA_SNAP_CHUNK : 1),
+    // True when no new bars can come for this stock: market closed, and closed 30 minutes ago too
+    // (the extra half hour lets the 15-minute-delayed after-hours bars arrive). Holidays aren't known.
+    isQuiet: (symbol) => assetOf(symbol) === 'stock' && marketSession() === 'closed' && marketSession(Date.now() - 30 * 60000) === 'closed',
     getQuotes,
     async getBars(symbol, tf) {
       if (!isLive()) return sampleBars(symbol, tf);

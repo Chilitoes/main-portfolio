@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Content-Security-Policy: only this site, the backend, the chart library (pinned with SRI below), Google sign-in and, for people who bring their own keys, Alpaca/Polygon. The one inline script is allowed by its hash: if you edit it, update the sha256 here. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/ https://accounts.google.com/gsi/client 'sha256-GOpd1kAZ6Ag0tcL6YKdgAE1YrJTl9qmXM6d0+jFnTNo='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://alston-b550mh.tail8c7cb3.ts.net https://data.alpaca.markets https://api.polygon.io https://accounts.google.com/gsi/; frame-src https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <title>ChartDesk · Stock Charts</title>
   <link rel="icon" href="icon-192.png" type="image/png">
@@ -369,8 +371,8 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="data.js?v=6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
+  <script src="data.js?v=7"></script>
   <script src="indicators.js?v=1"></script>
   <script src="drawings.js?v=4"></script>
   <script src="watchlists.js?v=6"></script>
@@ -378,6 +380,6 @@
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=7"></script>
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

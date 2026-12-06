@@ -35,7 +35,8 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const money = (v, cur = true) => {
     if (v == null) return '—';
-    const n = v >= 100 ? Math.round(v).toLocaleString('en-SG') : v.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    // One format for every amount: always two decimals (S$212.00 next to S$18.67, not S$212).
+    const n = v.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return (cur ? 'S$' : '') + n;
   };
   const pct = (now, then) => (now != null && then ? ((now - then) / then) * 100 : null);
@@ -1284,6 +1285,8 @@
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      s.integrity = 'sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB';
+      s.crossOrigin = 'anonymous';
       s.onload = resolve;
       s.onerror = () => reject(new Error("Couldn't load the scanner. Check your connection."));
       document.head.appendChild(s);

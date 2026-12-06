@@ -29,7 +29,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.2.74";
+const APP_VERSION = "1.2.75";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -199,24 +199,37 @@ async function ensureStopsCache(force = false) {
   } catch { /* offline — keep whatever (if anything) we already had */ }
 }
 
+function _stopWords(t) { return t.split(/[^a-z0-9']+/).filter(Boolean); }
+
 // Same shape as /api/stops/search, computed locally from the cache.
+// Ranks: exact code > code prefix > name starts with the query > every word starts a word
+// in the name (any order) > ... in name + road > name contains > road contains.
+// Must match rank_stops() on the backend (/api/stops/search).
 function localStopSearch(q, limit = 6) {
   const arr = _loadStopsCache();
-  const s = (q || "").trim().toLowerCase();
+  const s = (q || "").trim().toLowerCase().replace(/\s+/g, " ");
   if (!arr.length || !s) return { results: [] };
+  const toks = _stopWords(s);
+  const prefixIn = (words) => toks.length > 0 && toks.every((t) => words.some((w) => w.startsWith(t)));
   const scored = [];
   for (const st of arr) {
     const code = (st.bus_stop_code || "").toLowerCase();
     const desc = (st.description || "").toLowerCase();
     const road = (st.road_name || "").toLowerCase();
+    const dw = _stopWords(desc);
     let score = -1;
     if (code === s) score = 0;
     else if (code.startsWith(s)) score = 1;
-    else if (desc.includes(s)) score = 2;
-    else if (road.includes(s)) score = 3;
+    else if (desc.startsWith(s)) score = 2;
+    else if (prefixIn(dw)) score = 3;
+    else if (prefixIn(dw.concat(_stopWords(road)))) score = 4;
+    else if (desc.includes(s)) score = 5;
+    else if (road.includes(s)) score = 6;
     if (score >= 0) scored.push([score, st]);
   }
-  scored.sort((a, b) => a[0] - b[0] || a[1].bus_stop_code.localeCompare(b[1].bus_stop_code));
+  scored.sort((a, b) => a[0] - b[0]
+    || (a[0] >= 2 ? (a[1].description || "").length - (b[1].description || "").length : 0)
+    || a[1].bus_stop_code.localeCompare(b[1].bus_stop_code));
   return { results: scored.slice(0, limit).map(([, st]) => st) };
 }
 
@@ -413,7 +426,7 @@ function setupHomeSearch() {
           <div><div class="ac-name">${esc(p.name)}</div>
           <div class="ac-road">${esc(p.address)}</div></div>
         </div>`).join("");
-      ac.innerHTML = stopHtml + placeHtml || `<div class="ac-empty">No results.</div>`;
+      ac.innerHTML = stopHtml + placeHtml || noResultsHtml("", places);
     }, 250);
   });
 
@@ -1553,7 +1566,7 @@ async function runAc(q) {
         </div>
       </div>`).join("");
 
-    box.innerHTML = html || `<div class="ac-empty">No results for "${esc(q)}".</div>`;
+    box.innerHTML = html || noResultsHtml(q, places);
     show(box);
   } catch { if (seq === acSeq) hideAc(); }
 }
@@ -2914,7 +2927,7 @@ async function loadStop(code) {
       _arrMap.panTo([info.latitude, info.longitude], { animate: true, duration: 0.5 });
       api(`/api/stops/nearby?lat=${info.latitude}&lng=${info.longitude}&limit=20`)
         .catch(() => localNearby(info.latitude, info.longitude, 20))
-        .then((d) => { _arrAddPins(d.results || []); if (S.stop === code) _arrHighlightPin(code); })
+        .then((d) => { _arrAddPins(d.results || [], true); if (S.stop === code) _arrHighlightPin(code); })
         .catch(() => {});
     }
     renderArrivals(arrivals);
@@ -3313,6 +3326,7 @@ function renderCharts(stats) {
 
 // ── Model info ────────────────────────────────────────────
 async function loadModelInfo() {
+  if (!S.token) return;  // signed-in only: logged out it is always a 401 in the console
   try {
     const s = await api("/api/model/status");
     $("model-info").innerHTML =
@@ -3906,22 +3920,21 @@ const planState = {
   toCode:   null, toName:   null, toLat:   null, toLng:   null,
 };
 
-const ONEMAP_URL = "https://www.onemap.gov.sg/api/common/elastic/search";
+// Place search goes through the backend: OneMap's search API now needs an access
+// token (anonymous calls get 401), and the token must stay server-side.
+// On failure this returns PLACES_DOWN (empty), so callers can say so instead of "No results".
+const PLACES_DOWN = Object.freeze([]);
 
 async function oneMapSearch(q) {
   try {
-    const r = await fetch(
-      `${ONEMAP_URL}?searchVal=${encodeURIComponent(q)}&returnGeom=Y&getAddrDetails=Y&pageNum=1`
-    );
-    if (!r.ok) return [];
-    const d = await r.json();
-    return (d.results || []).slice(0, 5).map((s) => ({
-      name:    s.BUILDING && s.BUILDING !== "NIL" ? s.BUILDING : (s.ADDRESS || s.SEARCHVAL),
-      address: s.ADDRESS || "",
-      lat:     parseFloat(s.LATITUDE),
-      lng:     parseFloat(s.LONGITUDE),
-    })).filter((s) => s.lat && s.lng && !isNaN(s.lat));
-  } catch { return []; }
+    const d = await api(`/api/places/search?q=${encodeURIComponent(q)}`);
+    return (d.results || []).slice(0, 5).filter((s) => s.lat && s.lng && !isNaN(s.lat));
+  } catch { return PLACES_DOWN; }
+}
+
+function noResultsHtml(q, places) {
+  const msg = q ? `No results for "${esc(q)}".` : "No results.";
+  return `<div class="ac-empty">${msg}${places === PLACES_DOWN ? " Place search is unavailable right now; bus stops still work." : ""}</div>`;
 }
 
 function setupPlanField(field) {
@@ -3968,8 +3981,7 @@ function setupPlanField(field) {
           </div>
         </div>`).join("");
       const div = placeHtml && stopHtml ? `<div class="ac-divider"></div>` : "";
-      ac.innerHTML = stopHtml + div + placeHtml ||
-        `<div class="ac-empty">No results for "${esc(v)}".</div>`;
+      ac.innerHTML = stopHtml + div + placeHtml || noResultsHtml(v, places);
       show(ac);
     }, 250);
   });
@@ -4920,8 +4932,18 @@ async function _loadArrStops(lat, lng) {
   } catch {}
 }
 
-function _arrAddPins(stops) {
+function _arrAddPins(stops, replace = false) {
   if (!_arrMap) return;
+  // A stop opened far away replaces the previous area's pins, keeping the open stop and the
+  // "near me" pins that Back returns to, so old areas don't pile up off-screen.
+  if (replace) {
+    const keep = new Set([...stops, ..._arrLastStops].map((s) => s.bus_stop_code));
+    for (const [code, e] of _arrPinStore) {
+      if (keep.has(code) || code === S.stop || code === S._arrHighlightCode) continue;
+      e.marker?.remove();
+      _arrPinStore.delete(code);
+    }
+  }
     stops.forEach((s) => {
       if (!s.latitude || _arrPinStore.has(s.bus_stop_code)) return;
       const label = s.description || s.bus_stop_code;

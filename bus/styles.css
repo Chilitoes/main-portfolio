@@ -3226,6 +3226,8 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 
 /* Points people at "Can I make it?", which opens from any bus row. */
 .rows-tip { display: flex; align-items: center; gap: .4rem; margin: .2rem 0 .55rem; font-size: .76rem; color: var(--ink-3); }
+/* No buses listed: nothing to tap, so drop the hint. */
+.rows-tip:has(~ #no-services:not(.hidden)) { display: none; }
 @media (hover: hover) {
   .svc-head { position: relative; }
   .svc-head:hover::after { content: "Can I make it? ›"; position: absolute; right: 3.2rem; top: .55rem;

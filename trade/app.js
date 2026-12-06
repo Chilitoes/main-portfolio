@@ -160,8 +160,16 @@
       grid: { vertLines: { color: COLORS.grid }, horzLines: { color: COLORS.grid } },
       crosshair: { mode: LW.CrosshairMode.Normal },
       rightPriceScale: { borderColor: COLORS.border, minimumWidth: 72 },
-      timeScale: { borderColor: COLORS.border, timeVisible: true, secondsVisible: false, rightOffset: 6 },
+      timeScale: { borderColor: COLORS.border, timeVisible: true, secondsVisible: false, rightOffset: 6, tickMarkFormatter: dayTick },
     };
+  }
+  // When a month's first bar is too close to the previous month label, the chart skips it and labels a day a
+  // few bars later with just its number ("Feb, 3, Apr"). A first-week day label says its month: "Mar 3".
+  function dayTick(t, type, locale) {
+    if (type !== LW.TickMarkType.DayOfMonth || typeof t !== 'number') return null;
+    const d = new Date(t * 1000);
+    if (d.getUTCDate() > 7) return null;
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   }
   function subOptions() {
     const o = baseOptions();
@@ -513,7 +521,7 @@
 
   // Live data only: re-fetch the open chart every 15 seconds. The view stays where it is.
   async function pollChart() {
-    if (!MarketData.isLive() || pollBusy || document.hidden || !state.bars.length) return;
+    if (!MarketData.isLive() || pollBusy || document.hidden || !state.bars.length || MarketData.isQuiet(state.symbol)) return;
     pollBusy = true;
     const sym = state.symbol;
     const tf = state.tf;
