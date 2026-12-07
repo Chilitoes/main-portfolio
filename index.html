@@ -141,7 +141,10 @@
 
   <!-- Skip cinematic intro on subsequent navigations within the session -->
   <script>
-    if (sessionStorage.getItem('as-intro-seen')) {
+    // Reduce Motion: no intro at all (its animations are zeroed, which left a blank
+    // black overlay up for the full 7.5 s timer).
+    if (sessionStorage.getItem('as-intro-seen') ||
+        (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       document.documentElement.classList.add('intro-seen');
     }
     // Failsafe: if React never loads, hideLoader() is never called and

@@ -22,7 +22,8 @@ function hideLoader() {
   const el = document.getElementById("intro");
   if (!el) return;
   // Already seen this session — bail without playing
-  if (sessionStorage.getItem("as-intro-seen")) {
+  if (sessionStorage.getItem("as-intro-seen") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     el.remove();
     return;
   }
