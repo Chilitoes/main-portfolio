@@ -9,6 +9,10 @@
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
+# ─── No folder listings ───────────────────────────────────────────────
+# /lib/, /dist/, /images/ etc. showed "Index of" pages listing every file.
+Options -Indexes
+
 # ─── Custom 404 ─────────────────────────────────────────────────────────
 ErrorDocument 404 /404.html
 

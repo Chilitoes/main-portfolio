@@ -639,6 +639,7 @@ footer.site-footer {
 .site-footer .footer-brand-mark {
   display: inline-flex;
   align-items: center;
+  column-gap: 0.25em; /* flex drops the space before the italic "Shi" */
   min-height: 44px;
   font-family: var(--serif);
   font-size: 22px;
@@ -659,6 +660,7 @@ footer.site-footer {
 .site-footer .footer-nav a {
   display: inline-flex;
   align-items: center;
+  column-gap: 0.35em; /* keep the space before ↗ */
   min-height: 44px;
   transition: color 0.3s;
 }
