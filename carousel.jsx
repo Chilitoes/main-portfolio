@@ -3,6 +3,40 @@
 // Translucent frosted glass cards. Scroll-driven.
 // Adapted from the Claude Design handoff to use the local PORTFOLIO data.
 
+// Real <picture>/<img> inside each carousel card so iOS Safari composites a
+// native GPU image layer instead of software-tiling CSS background-image
+// (which WebKit can partially clip during scroll transforms).
+function CardPhoto({ src, alt }) {
+  const m = typeof src === "string" && /^(.+)\.(jpe?g|png)$/i.exec(src);
+  if (!m) {
+    return (
+      <img
+        className="c3d-card-img"
+        src={src}
+        alt={alt}
+        loading="eager"
+        decoding="async"
+        draggable="false"
+      />
+    );
+  }
+  const base = m[1];
+  return (
+    <picture className="c3d-card-pic">
+      <source type="image/avif" srcSet={`${base}-480.avif`} />
+      <source type="image/webp" srcSet={`${base}-480.webp`} />
+      <img
+        className="c3d-card-img"
+        src={src}
+        alt={alt}
+        loading="eager"
+        decoding="async"
+        draggable="false"
+      />
+    </picture>
+  );
+}
+
 function Cinematic3DCarousel({ onOpenLightbox }) {
   // Pick representative shots — keyed by file path so it stays stable across
   // data edits. Japan-heavy per photographer preference.
@@ -80,9 +114,7 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const isTouch = window.matchMedia("(hover: none)").matches;
-    // Touch scrolling already has native momentum; a tighter spring tracks the
-    // finger crisply while still smoothing out 60->120 Hz scroll-event steps.
-    const OMEGA = isTouch ? 24 : 15;
+    const OMEGA = 15;
     let radius = 600;
     let wave = 55;
     let secTop = 0;
@@ -94,8 +126,13 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     let last = 0;
     let inView = true;
     let lastFront = -1;
+    let lastProg = "";
     const cards = Array.from(stage.children);
-    const lastZ = new Array(cards.length).fill(-1);
+    const nCards = cards.length;
+    const lastZ = new Array(nCards).fill(-1);
+    const lastOp = new Array(nCards).fill("");
+    const zVals = new Array(nCards);
+    const order = Array.from({ length: nCards }, (_, i) => i);
 
     const measure = () => {
       // Ring radius shrinks on narrow screens so the neighbouring cards peek
@@ -115,28 +152,37 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
 
     const apply = () => {
       let best = 0, bestZ = -Infinity;
-      for (let i = 0; i < cards.length; i++) {
+      for (let i = 0; i < nCards; i++) {
         const rad = ((i * SLICE + display) * Math.PI) / 180;
         const x = Math.sin(rad);
         const z = Math.cos(rad); // 1 = front, -1 = back
+        zVals[i] = z;
         const depthT = (z + 1) / 2;
         const el = cards[i];
         const s = 0.65 + depthT * 0.35;
-        // Pure 2D GPU transform (matches orthographic rotateY(+-12deg) foreshortening
-        // via scaleX without introducing 3D Z-plane splitting/desync in WebKit).
-        const sx = s * (1 - 0.022 * x * x);
+        // Pure 2D uniform-scale GPU transform: crisp edges and zero WebKit
+        // layer splitting or non-uniform rasterization churn.
         el.style.transform =
           `translate3d(${(x * radius).toFixed(2)}px, ${(Math.sin(rad * 2) * wave).toFixed(2)}px, 0) ` +
-          `scale(${sx.toFixed(4)}, ${s.toFixed(4)})`;
-        el.style.opacity = (0.35 + depthT * 0.65).toFixed(3);
-        // Stacking order only changes when cards pass each other; skip the
-        // write (and the re-sort it causes) when it hasn't.
-        const zi = Math.round(depthT * 100);
-        if (zi !== lastZ[i]) { lastZ[i] = zi; el.style.zIndex = String(zi); }
+          `scale(${s.toFixed(4)})`;
+        const op = (0.35 + depthT * 0.65).toFixed(3);
+        if (op !== lastOp[i]) { lastOp[i] = op; el.style.opacity = op; }
         if (z > bestZ) { bestZ = z; best = i; }
       }
+      // Assign exact stacking rank (1..N) instead of 0..100 so z-index only
+      // changes when two cards actually cross (~16 times/orbit instead of every frame).
+      order.sort((a, b) => zVals[a] - zVals[b]);
+      for (let r = 0; r < nCards; r++) {
+        const idx = order[r];
+        const zi = r + 1;
+        if (zi !== lastZ[idx]) { lastZ[idx] = zi; cards[idx].style.zIndex = String(zi); }
+      }
       if (progressRef.current) {
-        progressRef.current.style.transform = `scaleY(${(display / 360).toFixed(4)})`;
+        const ps = (display / 360).toFixed(4);
+        if (ps !== lastProg) {
+          lastProg = ps;
+          progressRef.current.style.transform = `scaleY(${ps})`;
+        }
       }
       if (best !== lastFront) {
         if (lastFront >= 0 && cards[lastFront]) cards[lastFront].classList.remove("front");
@@ -154,16 +200,25 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     const step = (now) => {
       if (!inView) { raf = null; return; }
       // Poll scrollY each rAF tick so iOS momentum scrolling never waits on a
-      // coalesced scroll event between 120 Hz frames.
+      // coalesced scroll event between frames.
       readScroll();
       const dt = Math.min(0.05, Math.max(0.001, (now - (last || now - 16.7)) / 1000));
       last = now;
       if (reduce) {
         display = target; vel = 0;
+      } else if (isTouch) {
+        // Touch already has native inertial momentum: an unconditionally stable
+        // exponential follower tracks the finger smoothly without spring lag or jitter.
+        display += (target - display) * (1 - Math.exp(-28 * dt));
+        vel = 0;
+        if (Math.abs(target - display) < 0.02) display = target;
       } else {
-        // Critically damped spring, semi-implicit Euler.
-        vel += (OMEGA * OMEGA * (target - display) - 2 * OMEGA * vel) * dt;
-        display += vel * dt;
+        // Exact analytical critically damped spring (stable at any frame rate).
+        const e = Math.exp(-OMEGA * dt);
+        const diff = display - target;
+        const nextDiff = (diff + (vel + OMEGA * diff) * dt) * e;
+        vel = (vel - OMEGA * (vel + OMEGA * diff) * dt) * e;
+        display = target + nextDiff;
         if (Math.abs(target - display) < 0.01 && Math.abs(vel) < 0.05) { display = target; vel = 0; }
       }
       apply();
@@ -258,9 +313,9 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
   return (
     <React.Fragment>
       <section className="c3d" ref={sectionRef}>
-        {background}
-
         <div className="c3d-sticky">
+          {background}
+
           <div className="c3d-head">
             <div className="label ochre">Selected Work</div>
             <h2 className="section-title">
@@ -280,8 +335,7 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
                   data-cursor="view"
                   data-cursor-label="Expand"
                 >
-                  <div className="c3d-card-img" style={{ backgroundImage: window.bgImage(item.src, 480) }} />
-                  <div className="c3d-card-glass" />
+                  <CardPhoto src={item.src} alt={item.title} />
                   <div className="c3d-card-border" />
                   <div className="c3d-card-meta">
                     <div className="c3d-meta-top">

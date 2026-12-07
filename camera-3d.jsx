@@ -399,7 +399,7 @@ function Camera3D() {
     // Only render while the section is anywhere near the viewport — Home is a
     // long page, and an always-on rAF loop burns GPU/battery the entire time
     // the user is reading other sections.
-    let visible = true;
+    let visible = false;
     const vio = new IntersectionObserver(([entry]) => {
       const was = visible;
       visible = entry.isIntersecting;
@@ -509,7 +509,7 @@ function Camera3D() {
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
     };
-    tick();
+    renderer.render(scene, camera);
 
     ctxRef.current = { scene, renderer, camera, model: built };
 
