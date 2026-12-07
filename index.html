@@ -8,10 +8,10 @@
        Restricts where scripts/styles/fonts/connections may come from.
        'unsafe-inline' is kept for scripts because two inline blocks below
        (the intro-skip check and TWEAK_DEFAULTS, which the edit host rewrites
-       on disk) can't carry a stable hash; the CDN React bundles are pinned
-       with Subresource Integrity instead. frame-ancestors is intentionally
+       on disk) can't carry a stable hash; React is self-hosted under /lib.
+       frame-ancestors is intentionally
        omitted so the edit-mode host can still load the site in an iframe. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://formspree.io https://cloudflareinsights.com https://static.cloudflareinsights.com; form-action 'self' https://formspree.io; base-uri 'self'; object-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://formspree.io https://cloudflareinsights.com https://static.cloudflareinsights.com; form-action 'self' https://formspree.io; base-uri 'self'; object-src 'none'" />
 
   <!-- ── Primary SEO ────────────────────────────────────────── -->
   <title>Alston Shi — Travel &amp; Editorial Photographer | Singapore</title>
@@ -23,6 +23,7 @@
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <meta name="theme-color" content="#0E0D0B" />
   <link rel="canonical" href="https://alstonshi.com/" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
   <!-- ── Geo targeting (Singapore) ──────────────────────────── -->
   <meta name="geo.region" content="SG" />
@@ -131,10 +132,8 @@
   <!-- React production builds (smaller, faster, no dev warnings).
        Babel-standalone removed; JSX is precompiled to /dist by `npm run build`
        and shipped as plain JS. ──────────────────────────────────────────────── -->
-  <script defer crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"
-          integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z"></script>
-  <script defer crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"
-          integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1"></script>
+  <script defer src="lib/react.production.min.js?v=1831"></script>
+  <script defer src="lib/react-dom.production.min.js?v=1831"></script>
 </head>
 <body class="theme-dark">
   <!-- Grain overlay: SVG turbulence filter, fixed to viewport -->
@@ -145,7 +144,7 @@
     if (sessionStorage.getItem('as-intro-seen')) {
       document.documentElement.classList.add('intro-seen');
     }
-    // Failsafe: if React (CDN) never loads, hideLoader() is never called and
+    // Failsafe: if React never loads, hideLoader() is never called and
     // the intro would cover the site forever. Force-dismiss after 12 s if the
     // app hasn't mounted.
     setTimeout(function () {
