@@ -166,12 +166,13 @@
     node.className = 'price-change ' + (diff >= 0 ? 'up' : 'down');
   }
   let statusTimer = 0;
-  function showStatus(msg, isError, sticky) {
+  // opts.sticky: an error that stays until the next status. opts.subtle: a quiet, non-blocking note.
+  function showStatus(msg, isError, opts = {}) {
     clearTimeout(statusTimer);
     statusTimer = 0;
     el.status.textContent = msg || '';
-    el.status.className = 'status' + (isError ? ' error' : '') + (msg ? '' : ' hidden');
-    if (isError && msg && !sticky) {
+    el.status.className = 'status' + (isError ? ' error' : '') + (opts.subtle ? ' subtle' : '') + (msg ? '' : ' hidden');
+    if (isError && msg && !opts.sticky) {
       statusTimer = setTimeout(() => showStatus(''), 5000);
     }
   }
@@ -306,7 +307,7 @@
 
   function initCharts() {
     if (!LW) {
-      showStatus('Chart library failed to load. Check your internet connection and reload.', true, true);
+      showStatus('Chart library failed to load. Check your internet connection and reload.', true, { sticky: true });
       return false;
     }
     mainChart = LW.createChart(el.mainEl, { ...baseOptions(), ...sizeOf(el.mainEl) });
@@ -511,12 +512,21 @@
     showStatus(`Loading ${sym} · ${tf}…`);
     updateHeader(); // the old symbol's price goes straight away, not when the new data lands
     try {
-      const bars = await MarketData.getBars(sym, tf);
+      let loadingMore = false;
+      const bars = await MarketData.getBars(sym, tf, {
+        onProgress: (count) => {
+          if (token === loadToken) showStatus(`Loading ${sym} · ${tf} (${count} bars)…`);
+        },
+        onHistoryPending: () => {
+          loadingMore = true;
+        },
+        onMore: (ok) => addHistory(token, sym, tf, ok),
+      });
       if (token !== loadToken) return;
       state.bars = bars;
       state.barsSymbol = sym;
       state.byTime = new Map(bars.map((b, i) => [b.time, i]));
-      showStatus('');
+      showStatus(loadingMore ? 'Loading earlier history…' : '', false, { subtle: loadingMore });
       applyData(fit);
       // Drawings belong to the symbol; the timeframe key is only for moving old per-timeframe drawings over.
       drawings.setKey(`${MarketData.providerId()}:${sym}`, `${MarketData.providerId()}:${sym}:${tf}`);
@@ -540,6 +550,34 @@
       drawings.setKey(null);
       applyData(false);
       showStatus(err.message || 'Could not load data', true);
+    }
+  }
+
+  // Older intraday bars loaded behind the first chart: add them on the left and keep the view where it is.
+  async function addHistory(token, sym, tf, ok) {
+    if (token !== loadToken || sym !== state.symbol || tf !== state.tf) return;
+    if (!ok) {
+      showStatus('');
+      return;
+    }
+    try {
+      const bars = await MarketData.getBars(sym, tf);
+      if (token !== loadToken || sym !== state.symbol || tf !== state.tf || !state.bars.length) return;
+      const added = Math.max(0, bars.findIndex((b) => b.time === state.bars[0].time));
+      const range = mainChart.timeScale().getVisibleLogicalRange();
+      state.bars = bars;
+      state.byTime = new Map(bars.map((b, i) => [b.time, i]));
+      restoringView = true;
+      try {
+        applyData(false);
+        if (range && added) mainChart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
+      } finally {
+        restoringView = false;
+      }
+    } catch (e) {
+      // The recent bars stay on screen.
+    } finally {
+      if (token === loadToken && sym === state.symbol && tf === state.tf) showStatus('');
     }
   }
 

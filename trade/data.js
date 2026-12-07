@@ -517,19 +517,89 @@ const MarketData = (() => {
     '1h': { tf: '1Hour', days: 365 },
     '1D': { tf: '1Day', days: 365 * 5 },
     '2D': { tf: '1Day', days: 365 * 5 },
-    '1W': { tf: '1Day', days: 365 * 10 },
-    '1M': { tf: '1Day', days: 365 * 15 },
+    '1W': { tf: '1Week', days: 365 * 10 },
+    '1M': { tf: '1Month', days: 365 * 15 },
   };
+  const DAY_MS = 86400000;
+  const floorTo = (ms, step) => Math.floor(ms / step) * step;
+  // Intraday history costs one Alpaca page per ~10,000 minutes of trading (about 12 trading days of 1h
+  // bars), and pages come one after another, so a year of 1h bars took ~20 round trips. The chart opens
+  // on about 30,000 minutes (3 pages) and the older bars load behind it. Crypto trades around the clock.
+  const RECENT_DAYS = { stock: 45, crypto: 20 };
+  const HISTORY_MAX = 24;
+  const history = new Map(); // 'symbol|tf' -> { splitMs, rows } once loaded, or { pending }
+  let bgFetch = null; // { key, ctrl } — only one background history fetch runs at a time
+
+  function abortBg(keepKey) {
+    if (bgFetch && bgFetch.key !== keepKey) {
+      bgFetch.ctrl.abort();
+      bgFetch = null;
+    }
+  }
+
+  // Rows for [fromMs, toMs]: the recent part now, the older part in the background (kept for this
+  // session, so live refreshes fetch only the recent part). opts: { onProgress, onHistoryPending, onMore }.
+  async function windowedRows(symbol, tf, fromMs, toMs, fetchRows, opts) {
+    const { onProgress, onHistoryPending, onMore } = opts || {};
+    const recentMs = RECENT_DAYS[assetOf(symbol)] * DAY_MS;
+    if (!INTRADAY_SEC[tf] || toMs - fromMs <= recentMs) return fetchRows(fromMs, toMs, true, { onProgress });
+    const key = `${symbol}|${tf}`;
+    let h = history.get(key);
+    if (h && h.rows) return h.rows.concat(await fetchRows(h.splitMs, toMs, true, { onProgress }));
+    const splitMs = floorTo(toMs - recentMs, DAY_MS);
+    const recent = await fetchRows(splitMs, toMs, true, { onProgress });
+    h = history.get(key);
+    // The older part landed meanwhile, split a little earlier: fetch from its split so no bar falls between.
+    if (h && h.rows) return h.rows.concat(await fetchRows(h.splitMs, toMs, true));
+    if (!h) {
+      const ctrl = new AbortController();
+      abortBg(key);
+      bgFetch = { key, ctrl };
+      const entry = {};
+      entry.pending = fetchRows(fromMs, splitMs, false, { signal: ctrl.signal }).then(
+        (rows) => {
+          if (bgFetch && bgFetch.ctrl === ctrl) bgFetch = null;
+          if (ctrl.signal.aborted) {
+            if (history.get(key) === entry) history.delete(key);
+            return false;
+          }
+          history.set(key, { splitMs, rows: rows.filter((r) => Date.parse(r.t) < splitMs) });
+          if (history.size > HISTORY_MAX) history.delete(history.keys().next().value);
+          return true;
+        },
+        () => {
+          if (bgFetch && bgFetch.ctrl === ctrl) bgFetch = null;
+          if (history.get(key) === entry) history.delete(key);
+          return false;
+        }
+      );
+      h = entry;
+      history.set(key, h);
+    }
+    if (!recent.length) {
+      const ok = await h.pending;
+      const loaded = history.get(key);
+      return ok && loaded && loaded.rows ? loaded.rows : recent;
+    }
+    if (onHistoryPending) onHistoryPending();
+    if (onMore) h.pending.then((ok) => onMore(ok));
+    return recent;
+  }
 
   // One Alpaca request. Keys travel in headers, never in the URL.
-  async function alpacaJSON(url, high) {
+  async function alpacaJSON(url, high, signal) {
+    if (signal && signal.aborted) throw new Error('Request cancelled');
     await gate(alpacaLane, high);
+    if (signal && signal.aborted) throw new Error('Request cancelled');
+    const init = ownAlpaca()
+      ? { headers: { 'APCA-API-KEY-ID': alpacaKeyId, 'APCA-API-SECRET-KEY': alpacaSecret } }
+      : {};
+    if (signal) init.signal = signal;
     let res;
     try {
-      res = await fetch(url, ownAlpaca()
-        ? { headers: { 'APCA-API-KEY-ID': alpacaKeyId, 'APCA-API-SECRET-KEY': alpacaSecret } }
-        : {});
+      res = await fetch(url, init);
     } catch (e) {
+      if (signal && signal.aborted) throw new Error('Request cancelled');
       throw new Error('Network error contacting Alpaca');
     }
     let json = {};
@@ -547,16 +617,19 @@ const MarketData = (() => {
   }
 
   // Follows an Alpaca endpoint's pages until none are left. pick(json) returns that page's bars.
-  async function alpacaPaged(url, baseParams, pick, high) {
+  async function alpacaPaged(url, baseParams, pick, high, opts) {
+    const { onProgress, signal } = opts || {};
     const rows = [];
     let pageToken = '';
     for (let page = 0; page < 50; page++) {
+      if (signal && signal.aborted) throw new Error('Request cancelled');
       const params = new URLSearchParams(baseParams);
       if (pageToken) params.set('page_token', pageToken);
-      const json = await alpacaJSON(`${url}?${params}`, high);
+      const json = await alpacaJSON(`${url}?${params}`, high, signal);
       rows.push(...pick(json));
       pageToken = json.next_page_token || '';
       if (!pageToken) break;
+      if (onProgress) onProgress(rows.length);
     }
     return rows;
   }
@@ -565,12 +638,13 @@ const MarketData = (() => {
 
   // Raw bars for one stock over the window. Split-adjusted only (like TradingView's default and Polygon's
   // adjusted=true), so past prices match the closes people quote; 'all' also shaved dividends off them.
-  function alpacaStockRows(symbol, timeframe, fromMs, toMs, high, feed = 'sip') {
+  function alpacaStockRows(symbol, timeframe, fromMs, toMs, high, feed = 'sip', opts) {
     return alpacaPaged(
       `${alpacaBase()}/stocks/${encodeURIComponent(symbol)}/bars`,
       { timeframe, start: isoOf(fromMs), end: isoOf(toMs), adjustment: 'split', feed, limit: '10000', sort: 'asc' },
       (json) => (Array.isArray(json.bars) ? json.bars : []),
-      high
+      high,
+      opts
     );
   }
 
@@ -584,13 +658,14 @@ const MarketData = (() => {
     }
     return raw;
   }
-  function alpacaCryptoRows(symbol, timeframe, fromMs, toMs, high) {
+  function alpacaCryptoRows(symbol, timeframe, fromMs, toMs, high, opts) {
     const pair = alpacaPair(symbol);
     return alpacaPaged(
       `${alpacaCryptoBase()}/crypto/us/bars`,
       { symbols: pair, timeframe, start: isoOf(fromMs), end: isoOf(toMs), limit: '10000', sort: 'asc' },
       (json) => (json.bars && Array.isArray(json.bars[pair]) ? json.bars[pair] : []),
-      high
+      high,
+      opts
     );
   }
 
@@ -601,24 +676,29 @@ const MarketData = (() => {
       const sec = Math.floor(Date.parse(r.t) / 1000);
       return { time: intraday ? sec : dayKey(sec), open: r.o, high: r.h, low: r.l, close: r.c, volume: r.v };
     });
-    // Alpaca has no 2-day, weekly or monthly bars here, so build them from daily bars.
+    // Alpaca has no 2-day bars, so pair daily bars. Weekly and monthly bars come from Alpaca as they are;
+    // aggregate() leaves them unchanged and folds a live daily bar from patchToday into its week or month.
     if (tf === '2D') bars = pairDaily(bars);
     else if (tf === '1W') bars = aggregate(bars, weekKey);
     else if (tf === '1M') bars = aggregate(bars, monthKey);
     return bars;
   }
 
-  async function alpacaBars(symbol, tf) {
+  async function alpacaBars(symbol, tf, opts) {
     const cfg = ALPACA_TF[tf];
     if (!cfg) throw new Error('Unknown timeframe ' + tf);
     const to = Date.now();
-    const cutoff = to - SIP_DELAY_MS;
-    let rows = await alpacaStockRows(symbol, cfg.tf, to - cfg.days * 86400000, cutoff, true);
+    const intraday = !!INTRADAY_SEC[tf];
+    // Align start/end to cache-friendly boundaries (matching the proxy TTLs) so repeat loads hit cache.
+    const cutoff = floorTo(to - SIP_DELAY_MS, intraday ? 60000 : 300000);
+    const fromMs = floorTo(to - cfg.days * DAY_MS, DAY_MS);
+    let rows = await windowedRows(symbol, tf, fromMs, cutoff,
+      (a, b, high, fOpts) => alpacaStockRows(symbol, cfg.tf, a, b, high, 'sip', fOpts), opts);
     if (marketSession(to) === 'regular') {
       try {
-        rows = INTRADAY_SEC[tf]
+        rows = intraday
           ? mergeLive(rows, await alpacaStockRows(symbol, cfg.tf, cutoff, to, true, 'iex'))
-          : patchToday(rows, (await alpacaSnapshots([symbol], true, 'iex'))[symbol]);
+          : patchToday(rows, (await alpacaSnapshots([symbol], true, 'iex'))[symbol], tf);
       } catch (e) { /* keep the 15-minute-old chart */ }
     }
     if (rows.length === 0) throw new Error(`No data returned for ${symbol}`);
@@ -637,23 +717,30 @@ const MarketData = (() => {
     return [...byT.values()].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   }
 
-  // Today's daily bar brought up to the live IEX price.
-  function patchToday(rows, snap) {
+  // Today's daily (or this week's / month's) bar brought up to the live IEX price.
+  function patchToday(rows, snap, tf) {
     const p = snap && snap.latestTrade && snap.latestTrade.p;
     const day = snap && snap.dailyBar && snap.dailyBar.t;
     if (!p || !day) return rows;
     const last = rows[rows.length - 1];
-    if (last && last.t.slice(0, 10) === day.slice(0, 10)) {
-      return rows.slice(0, -1).concat({ ...last, h: Math.max(last.h, p), l: Math.min(last.l, p), c: p });
+    const period = tf === '1W' ? weekKey : tf === '1M' ? monthKey : dayKey;
+    const periodOf = (t) => period(Math.floor(Date.parse(t) / 1000));
+    const dh = Number.isFinite(snap.dailyBar.h) ? snap.dailyBar.h : p;
+    const dl = Number.isFinite(snap.dailyBar.l) ? snap.dailyBar.l : p;
+    if (last && periodOf(last.t) === periodOf(day)) {
+      return rows.slice(0, -1).concat({ ...last, h: Math.max(last.h, dh, p), l: Math.min(last.l, dl, p), c: p });
     }
-    return rows.concat({ ...snap.dailyBar, c: p, h: Math.max(snap.dailyBar.h, p), l: Math.min(snap.dailyBar.l, p) });
+    return rows.concat({ ...snap.dailyBar, c: p, h: Math.max(dh, p), l: Math.min(dl, p) });
   }
 
-  async function alpacaCryptoBars(symbol, tf) {
+  async function alpacaCryptoBars(symbol, tf, opts) {
     const cfg = ALPACA_TF[tf];
     if (!cfg) throw new Error('Unknown timeframe ' + tf);
     const to = Date.now();
-    const rows = await alpacaCryptoRows(symbol, cfg.tf, to - cfg.days * 86400000, to, true);
+    const endMs = floorTo(to, 60000);
+    const fromMs = floorTo(to - cfg.days * DAY_MS, DAY_MS);
+    const rows = await windowedRows(symbol, tf, fromMs, endMs,
+      (a, b, high, fOpts) => alpacaCryptoRows(symbol, cfg.tf, a, b, high, fOpts), opts);
     if (rows.length === 0) throw new Error(`No data returned for ${symbol}`);
     return barsFromAlpaca(rows, tf);
   }
@@ -706,12 +793,12 @@ const MarketData = (() => {
   };
 
   // Each service that can serve this symbol, as a function that starts its request.
-  function barSources(symbol, tf) {
+  function barSources(symbol, tf, opts) {
     const asset = assetOf(symbol);
     const fns = [];
     if (hasPoly()) fns.push(() => polyBars(symbol, tf));
-    if (hasAlpaca() && asset === 'stock') fns.push(() => alpacaBars(symbol, tf));
-    if (hasAlpaca() && asset === 'crypto') fns.push(() => alpacaCryptoBars(symbol, tf));
+    if (hasAlpaca() && asset === 'stock') fns.push(() => alpacaBars(symbol, tf, opts));
+    if (hasAlpaca() && asset === 'crypto') fns.push(() => alpacaCryptoBars(symbol, tf, opts));
     return fns;
   }
   function pairQuoteSources(symbol) {
@@ -800,6 +887,8 @@ const MarketData = (() => {
       alpacaKeyId = String(keyId).trim();
       alpacaSecret = String(secret).trim();
       freeTierLimit = freeTier !== false;
+      abortBg(null);
+      history.clear();
       quoteCache.clear();
       groupedMem.clear();
       latestPromise = null;
@@ -808,6 +897,8 @@ const MarketData = (() => {
     // cfg from the server's /config, or null when it can't be reached (own keys or sample data then).
     setServer(base, cfg) {
       server = cfg && (cfg.alpaca || cfg.polygon) ? { base, polygon: !!cfg.polygon, alpaca: !!cfg.alpaca } : null;
+      abortBg(null);
+      history.clear();
       quoteCache.clear();
       groupedMem.clear();
       latestPromise = null;
@@ -838,10 +929,12 @@ const MarketData = (() => {
     // (the extra half hour lets the 15-minute-delayed after-hours bars arrive). Holidays aren't known.
     isQuiet: (symbol) => assetOf(symbol) === 'stock' && marketSession() === 'closed' && marketSession(Date.now() - 30 * 60000) === 'closed',
     getQuotes,
-    async getBars(symbol, tf) {
+    // opts (optional, on user-initiated loads): { onProgress, onHistoryPending, onMore }.
+    async getBars(symbol, tf, opts) {
+      if (opts) abortBg(`${symbol}|${tf}`);
       if (!isLive()) return sampleBars(symbol, tf);
       const noSource = assetOf(symbol) === 'fx' ? 'Forex needs a Polygon.io key' : `No data source for ${symbol}`;
-      return firstOf(barSources(symbol, tf), noSource);
+      return firstOf(barSources(symbol, tf, opts), noSource);
     },
     getQuote,
     canonical,

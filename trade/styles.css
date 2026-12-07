@@ -191,6 +191,17 @@ input:focus { border-color: var(--accent); }
 }
 .status.error { color: var(--down); }
 .status.hidden { display: none; }
+.status.subtle {
+  top: auto;
+  left: 10px;
+  bottom: 34px;
+  transform: none;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.9;
+  pointer-events: none;
+}
 
 /* drawing properties panel */
 .draw-props {
