@@ -20,6 +20,22 @@ const ALERTS_KEY = "sgbus_alerts";   // { stopCode: { service: thresholdSec } }
 // enough that there's still time to walk to the stop.
 const ALERT_THRESHOLD_SEC = 120;  // ping when the bus is ~2 min away
 const THEME_KEY  = "sgbus_theme";
+// Brand-new Kerbside visitors (no SG-Bus-era localStorage keys at first boot)
+// shouldn't see the "SG Bus is now Kerbside" rebrand notice or stale bell badge.
+const KERBSIDE_NEW_USER_KEY = "kerbside_new_user";
+const _IS_NEW_KERBSIDE_VISITOR = (() => {
+  try {
+    if (localStorage.getItem(KERBSIDE_NEW_USER_KEY) === "1") return true;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("sgbus_")) return false;
+    }
+    localStorage.setItem(KERBSIDE_NEW_USER_KEY, "1");
+    return true;
+  } catch {
+    return true;
+  }
+})();
 const TOKEN_KEY  = "sgbus_token";
 const USER_KEY   = "sgbus_user";
 const DISPLAY_KEY = "sgbus_display_name";
@@ -29,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.2.76";
+const APP_VERSION = "1.2.77";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -337,8 +353,6 @@ function _syncSideRail() {
   const upright = innerHeight > innerWidth;
   const on = upright && sa.r >= 56 && sa.l < 20;
   document.documentElement.classList.toggle("rail-right", on);
-  const el = $("stg-screen-val");
-  if (el) el.textContent = `${innerWidth}×${innerHeight} · safe area R ${Math.round(sa.r)} L ${Math.round(sa.l)} T ${Math.round(sa.t)} B ${Math.round(sa.b)}${on ? " · side rail" : ""}`;
 }
 addEventListener("resize", () => setTimeout(_syncSideRail, 50));
 addEventListener("orientationchange", () => setTimeout(_syncSideRail, 300));
@@ -680,13 +694,23 @@ async function loadNotifications() {
   try {
     const data = await api("/api/notifications");
     let items = data.items || [];
-    let unread = data.unread || 0;
     _lastNotifMaxId = items.length ? Math.max(...items.map((n) => Number(n.id))) : 0;
 
+    if (_IS_NEW_KERBSIDE_VISITOR) {
+      items = items.filter((n) => !/sg bus is now kerbside/i.test(n.title || ""));
+    }
+
     // Guests: derive read/unread from the locally-stored "seen" id.
+    // On a brand-new visit, seed seenId so pre-visit announcements don't show an unread badge.
+    let unread;
     if (!S.token) {
+      if (_IS_NEW_KERBSIDE_VISITOR && localStorage.getItem(GUEST_NOTIF_SEEN_KEY) === null) {
+        try { localStorage.setItem(GUEST_NOTIF_SEEN_KEY, String(_lastNotifMaxId)); } catch {}
+      }
       const seenId = parseInt(localStorage.getItem(GUEST_NOTIF_SEEN_KEY) || "0", 10);
       items = items.map((n) => ({ ...n, read: Number(n.id) <= seenId }));
+      unread = items.filter((n) => !n.read).length;
+    } else {
       unread = items.filter((n) => !n.read).length;
     }
 
@@ -1645,8 +1669,9 @@ function _laterMin(secs) { const t = fmtMin(secs); return t === "Arr" ? "now" : 
 
 // Quiet AI note for the bus list: nothing when the AI agrees with LTA (most of
 // the time), "AI: likely 7 min" when it doesn't.
-function aiNote(aiSecs, adj) {
+function aiNote(aiSecs, adj, ltaSecs = null) {
   if (aiSecs === null || Math.abs(adj) < 30) return "";
+  if (ltaSecs !== null && fmtMin(aiSecs) === fmtMin(ltaSecs)) return "";
   return aiSecs < DUE_SECS ? "AI: likely arriving now" : `AI: likely ${fmtMin(aiSecs)} min`;
 }
 
@@ -1682,7 +1707,7 @@ function svcCard(svc) {
     TYPE_LABEL[next.type] || "",
     next.feature === "WAB" ? `<span title="Wheelchair accessible" aria-label="Wheelchair accessible">♿</span>` : "",
   ].filter(Boolean).join(`<span class="dotsep">·</span>`);
-  const note = aiNote(aiSecs, adj);
+  const note = aiNote(aiSecs, adj, secs);
   return `
     <div class="svc" data-svc="${esc(svc.service_no)}">
       <button class="svc-head">
@@ -1849,9 +1874,12 @@ function startTicker() {
       });
       rows.querySelectorAll("[data-ai-iso]").forEach((node) => {
         if (!node.dataset.aiIso) return;
+        const etaNode = node.closest(".svc")?.querySelector("[data-eta-iso]");
+        const ltaSecs = etaNode?.dataset.etaIso ? secsUntil(parseUTC(etaNode.dataset.etaIso)) : null;
         const txt = aiNote(
           secsUntil(parseUTC(node.dataset.aiIso)),
-          Number(node.dataset.adj || 0));
+          Number(node.dataset.adj || 0),
+          ltaSecs);
         if (node.textContent !== txt) { node.textContent = txt; node.classList.toggle("hidden", !txt); }
       });
       rows.querySelectorAll("[data-next-isos]").forEach((node) => {
@@ -3326,7 +3354,7 @@ function renderCharts(stats) {
 
 // ── Model info ────────────────────────────────────────────
 async function loadModelInfo() {
-  if (!S.token) return;  // signed-in only: logged out it is always a 401 in the console
+  if (!isAdmin()) return;  // admin-only endpoint: avoid 401s for regular signed-in users
   try {
     const s = await api("/api/model/status");
     $("model-info").innerHTML =
@@ -4876,16 +4904,23 @@ function _arrShowMyLocation(lat, lng) {
   }).addTo(_arrMap);
 }
 
-// First load: show central Singapore immediately, then switch to the user's
-// position once (a possibly cached) fix arrives.
+let _arrHasLocation = false;
+
+// First load: show central Singapore immediately (with location-off note and no
+// fake distances), then switch to the user's position once a fix arrives.
 function _arrGeolocate() {
-  _loadArrStops(1.3521, 103.8198);
+  _arrHasLocation = false;
+  _loadArrStops(1.3521, 103.8198, false);
   navigator.geolocation?.getCurrentPosition(
     ({ coords: { latitude: lat, longitude: lng } }) => {
+      _arrHasLocation = true;
       _arrShowMyLocation(lat, lng);
-      _loadArrStops(lat, lng);
+      _loadArrStops(lat, lng, true);
     },
-    () => {},
+    () => {
+      _arrHasLocation = false;
+      if (_arrLastStops.length) _renderArrNearbyList(_arrLastStops, false);
+    },
     { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
   );
 }
@@ -4901,24 +4936,27 @@ function _arrRefreshNearby() {
   btn?.classList.add("spinning");
   const done = () => { _arrRefreshing = false; btn?.classList.remove("spinning"); };
   const fromMapCentre = (msg) => {
+    _arrHasLocation = false;
     const c = _arrMap ? _arrMap.getCenter() : { lat: 1.3521, lng: 103.8198 };
-    _loadArrStops(c.lat, c.lng).finally(done);
+    _loadArrStops(c.lat, c.lng, false).finally(done);
     if (msg) toast(msg);
   };
   if (!navigator.geolocation) { fromMapCentre("Location unavailable — showing stops near the map centre"); return; }
   navigator.geolocation.getCurrentPosition(
     ({ coords: { latitude: lat, longitude: lng } }) => {
+      _arrHasLocation = true;
       _arrShowMyLocation(lat, lng);
-      _loadArrStops(lat, lng).finally(done);
+      _loadArrStops(lat, lng, true).finally(done);
     },
     () => fromMapCentre("Couldn't get your location — showing stops near the map centre"),
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
   );
 }
 $("arr-nearby-refresh")?.addEventListener("click", _arrRefreshNearby);
+$("arr-loc-enable-btn")?.addEventListener("click", _arrRefreshNearby);
 
 let _arrLoadSeq = 0;
-async function _loadArrStops(lat, lng) {
+async function _loadArrStops(lat, lng, hasLoc = _arrHasLocation) {
   // Only the newest request may update the list: the first-load "central
   // Singapore" fetch can finish after the one for the user's real position.
   const seq = ++_arrLoadSeq;
@@ -4929,7 +4967,7 @@ async function _loadArrStops(lat, lng) {
     const stops = d.results || [];
     _arrLastStops = stops;
     _arrAddPins(stops);
-    _renderArrNearbyList(stops);
+    _renderArrNearbyList(stops, hasLoc);
     _liveNearby();
   } catch {}
 }
@@ -4975,10 +5013,14 @@ function _evictArrPins() {
   }
 }
 
-function _renderArrNearbyList(stops) {
+function _renderArrNearbyList(stops, hasLoc = _arrHasLocation) {
   const section = $("arr-stops-section");
   const list    = $("arr-stops-list");
   if (!stops.length) return;
+  const heading = $("arr-stops-heading");
+  if (heading) heading.textContent = hasLoc ? "Nearby stops" : "Stops in Singapore";
+  const notice = $("arr-loc-notice");
+  if (notice) notice.classList.toggle("hidden", hasLoc);
   $("arr-stops-count").textContent = stops.length;
   list.innerHTML = stops.map((s) => `
     <button class="arr-stop-item" data-code="${esc(s.bus_stop_code)}">
@@ -4987,7 +5029,7 @@ function _renderArrNearbyList(stops) {
         <span class="arr-stop-name">${esc(s.description || "Bus stop")}</span>
         <span class="arr-stop-road">${esc(s.road_name || "")}</span>
       </span>
-      <span class="arr-stop-dist">${_cpDist(Math.round(s.distance_m))}</span>
+      ${hasLoc ? `<span class="arr-stop-dist">${_cpDist(Math.round(s.distance_m))}</span>` : ""}
       <svg class="arr-stop-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
     </button>`).join("");
   show(section);

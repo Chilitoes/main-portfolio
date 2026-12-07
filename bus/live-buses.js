@@ -385,7 +385,7 @@
     }
     LB.buses.forEach((b) => {
       if (!b.chip) {
-        b.chip = SGL.marker([LB.ref.lat, LB.ref.lng], { icon: chipIcon(b), zIndexOffset: 1 }).addTo(_arrMap);
+        b.chip = SGL.marker([LB.ref.lat, LB.ref.lng], { icon: chipIcon(b), title: `Bus ${b.svc}`, zIndexOffset: 1 }).addTo(_arrMap);
         b.chip.on("click", () => focusBus(b.id, false));
       }
     });
@@ -407,9 +407,10 @@
     if (noTime && eta !== -999) eta = 9e9;
     const when = eta === -999 ? "Left" : noTime ? "" : etaText(eta);
     const flat = !(_arrMap instanceof GLMap) || !LB.three;
+    const ariaLabel = `Bus ${b.svc}${when ? `, ${when === "Arr" ? "arriving now" : when}` : ""}`;
     return SGL.divIcon({
       className: "lb-chip-wrap",
-      html: `<div class="lb-chip${eta < 60 ? " arr" : ""}${LB.sel === b.id ? " sel" : ""}${flat ? " flat" : ""}">${flat ? '<span class="lb-ico">🚌</span>' : ""}<b>${esc(b.svc)}</b>${when ? `<span>${when}</span>` : ""}</div>`,
+      html: `<button type="button" class="lb-chip${eta < 60 ? " arr" : ""}${LB.sel === b.id ? " sel" : ""}${flat ? " flat" : ""}" aria-label="${esc(ariaLabel)}">${flat ? '<span class="lb-ico" aria-hidden="true">🚌</span>' : ""}<b>${esc(b.svc)}</b>${when ? `<span>${when}</span>` : ""}</button>`,
       iconSize: [0, 0], iconAnchor: [0, 0],
     });
   }

@@ -122,6 +122,7 @@ button { font-family: inherit; cursor: pointer; }
    inner scroll container leaves the nav nothing to move with. The side
    padding reproduces the old 640px centered column at full width, so the
    scrollbar/overscroll area spans the whole window. */
+html { scrollbar-gutter: auto; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .main {
   position: fixed; inset: 0;
@@ -326,7 +327,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 }
 .svc-head:active { background: var(--surface-2); }
 .route-badge {
-  min-width: 52px; height: 40px; border-radius: 10px;
+  min-width: 64px; height: 40px; border-radius: 10px;
   background: var(--ink); color: var(--bg);
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer;
@@ -2714,7 +2715,7 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
      chevron can go. */
   .svc-head { gap: .5rem; padding: .7rem .6rem; }
   .svc .chev { display: none; }
-  .route-badge { min-width: 44px; font-size: 1rem; }
+  .route-badge { min-width: 54px; font-size: 1rem; }
   .svc-mid { overflow: hidden; }
   .svc-bell { width: 40px; }
   .plan-form { padding: 1.1rem .8rem .9rem; }
@@ -2990,6 +2991,7 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 /* ── Live buses: map chips + "Coming up" timeline strip ── */
 .lb-chip-wrap { width: 0; height: 0; }
 .lb-chip {
+  appearance: none;
   position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 22px));
   display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap;
   padding: .18rem .45rem .18rem .2rem; border-radius: 999px;
@@ -3241,3 +3243,21 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.35) calc(env(safe-area-inset-top) + 30px), #000 calc(env(safe-area-inset-top) + 96px));
   mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.35) calc(env(safe-area-inset-top) + 30px), #000 calc(env(safe-area-inset-top) + 96px));
 }
+
+/* Location-off banner above nearby stops */
+.arr-loc-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  margin-bottom: .65rem; padding: .6rem .75rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  font-size: .78rem; color: var(--ink-2); line-height: 1.4;
+}
+.arr-loc-notice.hidden { display: none; }
+.arr-loc-btn {
+  flex-shrink: 0; border: 1px solid var(--accent); background: var(--accent-soft);
+  color: var(--accent); border-radius: 999px; padding: .35rem .7rem;
+  font: inherit; font-size: .74rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.arr-loc-btn:active { opacity: .8; }
+
+/* Breathing room between guest empty state card and Log in button */
+#saved-auth-prompt .bigbtn { margin-top: 1rem; }
