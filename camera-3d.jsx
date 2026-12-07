@@ -13,7 +13,7 @@ function Camera3D() {
   const PHILOSOPHY = [
     { kicker: "I",   title: "How I see.",
       desc: "Travel photographer based in Singapore, shooting across Asia since 2020.",
-      spec: "24.2MP FULL-FRAME · DUAL PIXEL AF" },
+      spec: "32.5MP FULL-FRAME · DUAL PIXEL AF" },
     { kicker: "II",  title: "What I look for.",
       desc: "Quiet streets, soft light, the in-between moments most people walk past.",
       spec: "RF 24-70MM F/2.8 L · 21 ELEMENTS" },
@@ -223,7 +223,7 @@ function Camera3D() {
     // and projected to the screen every frame. They fade in as the
     // explosion approaches its peak. Desktop only — too dense for phones.
     const CALLOUTS = [
-      { anchor: 'anchor-sensor',  num: '01', label: 'FULL-FRAME CMOS', sub: '24.2 MP · DUAL PIXEL AF', dx: 150,  dy: -80 },
+      { anchor: 'anchor-sensor',  num: '01', label: 'FULL-FRAME CMOS', sub: '32.5 MP · DUAL PIXEL AF', dx: 150,  dy: -80 },
       { anchor: 'anchor-optics',  num: '02', label: 'RF 24-70 F/2.8 L', sub: '21 ELEMENTS · 15 GROUPS', dx: 140,  dy: 90 },
       { anchor: 'anchor-pcb',     num: '03', label: 'DIGIC X',          sub: 'IMAGE PROCESSOR',         dx: -50,  dy: -150 },
       { anchor: 'anchor-battery', num: '04', label: 'LP-E6P',           sub: 'POWER CELL',              dx: 170,  dy: 40 },

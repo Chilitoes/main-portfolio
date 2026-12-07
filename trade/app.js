@@ -138,7 +138,7 @@
     }
     if (isCrypto) {
       const pair = sym.slice(sym.indexOf(':') + 1);
-      const base = pair.replace(/(USDT|USDC|USD|EUR|GBP)$/, '') || pair;
+      const base = pair.replace(/(USDT|USDC|USD|EUR|GBP|BTC|ETH)$/, '') || pair;
       return `${num} ${base}`;
     }
     return num;
