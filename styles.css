@@ -25,7 +25,8 @@ body {
 }
 
 /* External cross-portfolio link (Code ↗) */
-.nav-link-ext {
+.nav-link-ext,
+.nav-link.nav-link-ext {
   color: #D8CCBA;
   opacity: 0.92;
   transition: color 0.25s ease, opacity 0.25s ease;

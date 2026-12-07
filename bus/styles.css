@@ -3093,7 +3093,7 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 .svc-list .svc + .svc { border-top: 1px solid var(--glass-line); }
 .svc-list .svc-head { flex: 1; min-width: 0; gap: .8rem; padding: .7rem .2rem .7rem .8rem; }
 .svc-list .svc-head:active { background: rgba(127,127,127,.12); }
-.svc-list .route-badge { min-width: 50px; height: 38px; font-size: 1.05rem; border-radius: 10px; }
+.svc-list .route-badge { min-width: 60px; height: 38px; font-size: 1.05rem; border-radius: 10px; }
 .svc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .12rem; }
 .svc-list .eta-now { font-size: 1.45rem; font-weight: 800; letter-spacing: -.03em; }
 .svc-list .eta-now.due { animation: none; }
