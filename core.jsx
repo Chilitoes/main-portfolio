@@ -108,6 +108,7 @@ function useMagnetic(ref, strength = 0.4) {
     const el = ref.current;
     if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(hover: none)").matches) return;
     const inner = el.querySelector(".magnetic-inner") || el;
     let raf = null;
     let tx = 0, ty = 0, x = 0, y = 0;
@@ -148,6 +149,7 @@ function useMouseParallax(ref, strength = 12) {
     const el = ref.current;
     if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(hover: none)").matches) return;
     let raf = null, tx = 0, ty = 0, x = 0, y = 0;
     const onMove = (e) => {
       const nx = (e.clientX / window.innerWidth - 0.5) * 2;

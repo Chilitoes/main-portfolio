@@ -28,7 +28,9 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
   const sectionRef = React.useRef(null);
   const stageRef = React.useRef(null);
   const progressRef = React.useRef(null);
-  const [frontIdx, setFrontIdx] = React.useState(0);
+  const capCountryRef = React.useRef(null);
+  const capCityRef = React.useRef(null);
+  const capTitleRef = React.useRef(null);
   const [expanded, setExpanded] = React.useState(null);
   const [expandAnim, setExpandAnim] = React.useState(false);
 
@@ -77,7 +79,10 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     const sticky = sec.querySelector(".c3d-sticky");
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const OMEGA = 15; // spring stiffness (1/s): settles in ~0.35 s
+    const isTouch = window.matchMedia("(hover: none)").matches;
+    // Touch scrolling already has native momentum; a tighter spring tracks the
+    // finger crisply while still smoothing out 60->120 Hz scroll-event steps.
+    const OMEGA = isTouch ? 24 : 15;
     let radius = 600;
     let wave = 55;
     let secTop = 0;
@@ -116,9 +121,13 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
         const z = Math.cos(rad); // 1 = front, -1 = back
         const depthT = (z + 1) / 2;
         const el = cards[i];
+        const s = 0.65 + depthT * 0.35;
+        // Pure 2D GPU transform (matches orthographic rotateY(+-12deg) foreshortening
+        // via scaleX without introducing 3D Z-plane splitting/desync in WebKit).
+        const sx = s * (1 - 0.022 * x * x);
         el.style.transform =
           `translate3d(${(x * radius).toFixed(2)}px, ${(Math.sin(rad * 2) * wave).toFixed(2)}px, 0) ` +
-          `scale(${(0.65 + depthT * 0.35).toFixed(4)}) rotateY(${(-x * 12).toFixed(3)}deg)`;
+          `scale(${sx.toFixed(4)}, ${s.toFixed(4)})`;
         el.style.opacity = (0.35 + depthT * 0.65).toFixed(3);
         // Stacking order only changes when cards pass each other; skip the
         // write (and the re-sort it causes) when it hasn't.
@@ -133,12 +142,20 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
         if (lastFront >= 0 && cards[lastFront]) cards[lastFront].classList.remove("front");
         cards[best].classList.add("front");
         lastFront = best;
-        setFrontIdx(best); // caption only; cards aren't re-rendered for this
+        const item = items[best];
+        if (item) {
+          if (capCountryRef.current) capCountryRef.current.textContent = item.country;
+          if (capCityRef.current) capCityRef.current.textContent = item.city;
+          if (capTitleRef.current) capTitleRef.current.textContent = item.title;
+        }
       }
     };
 
     const step = (now) => {
       if (!inView) { raf = null; return; }
+      // Poll scrollY each rAF tick so iOS momentum scrolling never waits on a
+      // coalesced scroll event between 120 Hz frames.
+      readScroll();
       const dt = Math.min(0.05, Math.max(0.001, (now - (last || now - 16.7)) / 1000));
       last = now;
       if (reduce) {
@@ -176,8 +193,9 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
       kick();
     };
     // Images/fonts loading above the section can shift where it starts.
+    const roTarget = document.getElementById("app") || document.documentElement;
     const ro = "ResizeObserver" in window ? new ResizeObserver(() => { measure(); readScroll(); kick(); }) : null;
-    if (ro) ro.observe(document.body);
+    if (ro && roTarget) ro.observe(roTarget);
 
     // First paint: land directly on the scroll position, no swoop-in.
     measure();
@@ -210,10 +228,9 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     return () => { document.body.style.overflow = ""; };
   }, [expanded]);
 
-  // Card transforms/opacity/z-index and the .front class are written
-  // imperatively by the rAF loop above; the caption is the only
-  // angle-dependent thing React renders.
-  const frontItem = items[frontIdx] || items[0];
+  // Card transforms/opacity/z-index, .front class, and caption text are all
+  // updated imperatively by the rAF loop above (zero React re-renders during scroll).
+  const initialItem = items[0];
 
   if (N === 0) return null;
 
@@ -283,12 +300,12 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
 
           {/* Live caption mirroring whichever card faces the camera */}
           <div className="c3d-caption">
-            <div className="c3d-caption-inner" key={frontItem.id}>
-              <span className="label ochre">{frontItem.country}</span>
+            <div className="c3d-caption-inner">
+              <span className="label ochre" ref={capCountryRef}>{initialItem.country}</span>
               <span className="c3d-caption-dot" />
-              <span className="serif italic">{frontItem.city}</span>
+              <span className="serif italic" ref={capCityRef}>{initialItem.city}</span>
               <span className="c3d-caption-dot" />
-              <span className="label dim">{frontItem.title}</span>
+              <span className="label dim" ref={capTitleRef}>{initialItem.title}</span>
             </div>
           </div>
 

@@ -34,6 +34,7 @@ function Camera3D() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const easeInOut = (t) => t * t * (3 - 2 * t);
     const isMobile = window.matchMedia('(max-width: 760px)').matches;
+    const isTouch = isMobile || window.matchMedia('(hover: none)').matches;
 
     /* ── scene ───────────────────────────────────────────────────────── */
     const scene = new THREE.Scene();
@@ -48,11 +49,12 @@ function Camera3D() {
     camera.position.set(0, isMobile ? 0.35 : 0.25, isMobile ? 9.0 : 6.0);
     camera.lookAt(0, -0.05, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    // Phones/tablets render at 1.5x (with MSAA it still looks sharp): about half the
-    // pixels of 2x, which is what lets the scene keep up with 120 Hz screens.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio,
-      (isMobile || window.matchMedia('(hover: none)').matches) ? 1.5 : 2));
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true, alpha: true, stencil: false, powerPreference: "high-performance"
+    });
+    // Phones/tablets render at 1.15x (with MSAA it stays crisp while cutting pixel
+    // shading work by ~40% vs 1.5x so scroll stays fluid at 60-120 Hz).
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.15 : 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -64,39 +66,45 @@ function Camera3D() {
     scene.add(new THREE.AmbientLight(0x383840, 1.35));
 
     // Main key — brighter, gives the strong primary specular highlight
-    const keyLight = new THREE.DirectionalLight(0xfff4e4, 3.3);
+    const keyLight = new THREE.DirectionalLight(0xfff4e4, isTouch ? 4.0 : 3.3);
     keyLight.position.set(2.4, 3.2, 2.4);
     scene.add(keyLight);
 
-    // Secondary key from the opposite side so chrome/metal parts catch
-    // light from two angles — much more sparkle
-    const keyLight2 = new THREE.DirectionalLight(0xeaf0ff, 1.8);
-    keyLight2.position.set(-2.6, 2.0, 2.0);
-    scene.add(keyLight2);
+    // Secondary key (desktop only — on phones the PMREM studio handles fill)
+    if (!isTouch) {
+      const keyLight2 = new THREE.DirectionalLight(0xeaf0ff, 1.8);
+      keyLight2.position.set(-2.6, 2.0, 2.0);
+      scene.add(keyLight2);
+    }
 
     // Rim light from behind — the warm edge glow that defines the look
-    const rimLight = new THREE.DirectionalLight(0xE0B070, 4.0);
+    const rimLight = new THREE.DirectionalLight(0xE0B070, isTouch ? 5.2 : 4.0);
     rimLight.position.set(-1.6, 1.0, -2.0);
     scene.add(rimLight);
 
-    // Second rim from upper-back for top-edge glow
-    const rimLight2 = new THREE.DirectionalLight(0xFFCC88, 2.4);
-    rimLight2.position.set(1.4, 1.6, -2.2);
-    scene.add(rimLight2);
+    // Second rim (desktop only; keeps PBR fragment cost down on phones)
+    let rimLight2 = null;
+    if (!isTouch) {
+      rimLight2 = new THREE.DirectionalLight(0xFFCC88, 2.4);
+      rimLight2.position.set(1.4, 1.6, -2.2);
+      scene.add(rimLight2);
+    }
 
     // Cool fill from below for shape definition
-    const fillLight = new THREE.DirectionalLight(0x5a78b0, 1.0);
+    const fillLight = new THREE.DirectionalLight(0x5a78b0, isTouch ? 1.25 : 1.0);
     fillLight.position.set(-2.2, -1.0, 1.6);
     scene.add(fillLight);
 
-    // Two warm point accents near the lens for bright glass speculars
-    const accentLight = new THREE.PointLight(0xFFD8A0, 3.0, 10, 1.5);
+    // Warm point accent near the lens for bright glass speculars
+    const accentLight = new THREE.PointLight(0xFFD8A0, isTouch ? 3.8 : 3.0, 10, 1.5);
     accentLight.position.set(0.8, 1.4, 1.8);
     scene.add(accentLight);
 
-    const accentLight2 = new THREE.PointLight(0xFFE0B0, 2.0, 8, 1.8);
-    accentLight2.position.set(-0.6, 0.6, 1.6);
-    scene.add(accentLight2);
+    if (!isTouch) {
+      const accentLight2 = new THREE.PointLight(0xFFE0B0, 2.0, 8, 1.8);
+      accentLight2.position.set(-0.6, 0.6, 1.6);
+      scene.add(accentLight2);
+    }
 
     /* ── environment reflections ─────────────────────────────────────────
        A tiny hand-built "studio" (softbox panels around the origin) baked
@@ -193,7 +201,7 @@ function Camera3D() {
     // gives the black void depth and atmosphere.
     let motes = null;
     if (!reduce) {
-      const COUNT = 110;
+      const COUNT = isTouch ? 50 : 110;
       const posArr = new Float32Array(COUNT * 3);
       for (let i = 0; i < COUNT; i++) {
         posArr[i * 3]     = (((i * 73) % 100) / 100 - 0.5) * 9;
@@ -252,16 +260,26 @@ function Camera3D() {
     /* ── scroll state ────────────────────────────────────────────────── */
     let scrollP = 0;
     let lastPhase = -1;
-    const onScroll = () => {
-      const r = section.getBoundingClientRect();
-      const runway = section.offsetHeight - window.innerHeight;
-      if (runway <= 0) return;
-      scrollP = Math.max(0, Math.min(1, -r.top / runway));
+    let secTop = 0;
+    let runway = 1;
+    const stickyEl = section.querySelector('.cam3d-sticky');
+    const measureScroll = () => {
+      secTop = section.getBoundingClientRect().top + window.scrollY;
+      const viewH = stickyEl ? stickyEl.offsetHeight : window.innerHeight;
+      runway = Math.max(1, section.offsetHeight - viewH);
+    };
+    const readScroll = () => {
+      scrollP = Math.max(0, Math.min(1, (window.scrollY - secTop) / runway));
       const ph = scrollP < 0.25 ? 0 : scrollP < 0.55 ? 1 : scrollP < 0.85 ? 2 : 3;
       if (ph !== lastPhase) { lastPhase = ph; setPhase(ph); }
     };
+    measureScroll();
+    readScroll();
+    const onScroll = () => { readScroll(); };
     window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+    const roTarget = document.getElementById('app') || document.documentElement;
+    const scrollRo = 'ResizeObserver' in window ? new ResizeObserver(() => { measureScroll(); readScroll(); }) : null;
+    if (scrollRo && roTarget) scrollRo.observe(roTarget);
 
     /* ── mouse parallax (desktop only) ───────────────────────────────── */
     // The whole assembly leans a few degrees toward the cursor, lerped in
@@ -346,9 +364,11 @@ function Camera3D() {
     /* ── resize ──────────────────────────────────────────────────────── */
     let vw = container.clientWidth, vh = container.clientHeight;
     const onResize = () => {
+      measureScroll();
+      readScroll();
       const w = container.clientWidth;
       const h = container.clientHeight;
-      if (w === 0 || h === 0) return;
+      if (w === 0 || h === 0 || (w === vw && h === vh)) return;
       vw = w; vh = h;
       renderer.setSize(w, h);
       camera.aspect = w / h;
@@ -383,7 +403,7 @@ function Camera3D() {
     const vio = new IntersectionObserver(([entry]) => {
       const was = visible;
       visible = entry.isIntersecting;
-      if (visible && !was) { raf = requestAnimationFrame(tick); }
+      if (visible && !was) { lastNow = 0; raf = requestAnimationFrame(tick); }
     }, { rootMargin: "200px" });
     vio.observe(section);
 
@@ -400,12 +420,19 @@ function Camera3D() {
     // motion instead of the assembly snapping between scroll events.
     let smoothP = scrollP;
     let tiltX = 0, tiltY = 0;
+    let lastNow = 0;
 
     const tick = () => {
       if (!visible) return;
-      smoothP += (scrollP - smoothP) * 0.085;
-      const xT = explodeCurve(smoothP);
+      readScroll();
       const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - (lastNow || now - 16.7)) / 1000));
+      lastNow = now;
+      // Time-based exponential smoothing: identical feel at 60 Hz and 120 Hz,
+      // snappier on touch so it tracks iOS momentum scrolling cleanly.
+      const k = isTouch ? 14 : 6;
+      smoothP += (scrollP - smoothP) * (1 - Math.exp(-k * dt));
+      const xT = explodeCurve(smoothP);
 
       // Straight-line, eased, layer-staggered moves (see the delay setup above).
       applyParts(xT);
@@ -414,9 +441,9 @@ function Camera3D() {
       // (desktop rest pose sits a touch right so it never touches the caption)
       const restPx = isMobile ? 0 : -0.35;
       setCam(camBaseZ + (fit.z - camBaseZ) * xT, restPx + (fit.px - restPx) * xT, fit.py * xT);
-      rimLight.intensity = 4.0 + xT * 2.6;
-      rimLight2.intensity = 2.4 + xT * 1.5;
-      accentLight.intensity = 3.0 + Math.sin(now * 0.0035) * 0.5 * xT;
+      rimLight.intensity = (isTouch ? 5.2 : 4.0) + xT * (isTouch ? 3.2 : 2.6);
+      if (rimLight2) rimLight2.intensity = 2.4 + xT * 1.5;
+      accentLight.intensity = (isTouch ? 3.8 : 3.0) + Math.sin(now * 0.0035) * 0.5 * xT;
 
       // Contact shadow spreads and thins as parts leave the ground plane
       if (shadowMesh) {
@@ -490,6 +517,7 @@ function Camera3D() {
     return () => {
       cancelAnimationFrame(raf);
       vio.disconnect();
+      if (scrollRo) scrollRo.disconnect();
       renderer.domElement.removeEventListener("webglcontextlost", onCtxLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onCtxRestored);
       window.removeEventListener('scroll', onScroll);
@@ -952,12 +980,21 @@ function buildModel(maxAnisotropy = 4) {
     rot: [Math.PI/2, 0, 0],
     target: [0, -1.05, 2.15], layer: 1,
   });
-  // Zoom ring knurl ridges (subtle pattern — 24 thin slats)
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    addPart(new THREE.Mesh(box(0.012, 0.16, 0.008), matMetal), {
-      pos: [Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.38],
-      rot: [0, 0, a],
+  // Zoom ring knurl ridges — single InstancedMesh (24 draw calls -> 1)
+  {
+    const knurlZoom = new THREE.InstancedMesh(box(0.012, 0.16, 0.008), matMetal, 24);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      dummy.position.set(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0);
+      dummy.rotation.set(0, 0, a);
+      dummy.updateMatrix();
+      knurlZoom.setMatrixAt(i, dummy.matrix);
+    }
+    knurlZoom.instanceMatrix.needsUpdate = true;
+    knurlZoom.frustumCulled = false;
+    addPart(knurlZoom, {
+      pos: [0, 0, 0.38],
       target: [0, -1.05, 2.15], layer: 1,
     });
   }
@@ -968,12 +1005,21 @@ function buildModel(maxAnisotropy = 4) {
     rot: [Math.PI/2, 0, 0],
     target: [0, -1.05, 2.45], layer: 1,
   });
-  // Focus ring knurl ridges
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * Math.PI * 2;
-    addPart(new THREE.Mesh(box(0.008, 0.09, 0.006), matMetal), {
-      pos: [Math.cos(a) * 0.394, Math.sin(a) * 0.394, 0.6],
-      rot: [0, 0, a],
+  // Focus ring knurl ridges — single InstancedMesh (32 draw calls -> 1)
+  {
+    const knurlFocus = new THREE.InstancedMesh(box(0.008, 0.09, 0.006), matMetal, 32);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      dummy.position.set(Math.cos(a) * 0.394, Math.sin(a) * 0.394, 0);
+      dummy.rotation.set(0, 0, a);
+      dummy.updateMatrix();
+      knurlFocus.setMatrixAt(i, dummy.matrix);
+    }
+    knurlFocus.instanceMatrix.needsUpdate = true;
+    knurlFocus.frustumCulled = false;
+    addPart(knurlFocus, {
+      pos: [0, 0, 0.6],
       target: [0, -1.05, 2.45], layer: 1,
     });
   }

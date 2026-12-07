@@ -20,26 +20,36 @@ function Nav({ route, go }) {
     return () => document.body.classList.remove("nav-menu-open");
   }, [menuOpen]);
 
-  // Scroll progress bar — width grows as user scrolls the page
+  // Scroll progress bar — width grows as user scrolls the page (cached height
+  // so scrolling never forces a layout read).
   React.useEffect(() => {
     const bar = progressRef.current;
     if (!bar) return;
-    let raf;
-    const update = () => {
+    let raf = null;
+    let scrollable = 1;
+    const measure = () => {
       const h = document.documentElement;
-      const scrollable = (h.scrollHeight - h.clientHeight) || 1;
-      const pct = Math.max(0, Math.min(1, h.scrollTop / scrollable));
-      bar.style.transform = `scaleX(${pct})`;
+      scrollable = Math.max(1, h.scrollHeight - window.innerHeight);
+    };
+    const update = () => {
+      const pct = Math.max(0, Math.min(1, window.scrollY / scrollable));
+      bar.style.transform = `scaleX(${pct.toFixed(4)})`;
       raf = null;
     };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    const onScroll = () => { if (raf == null) raf = requestAnimationFrame(update); };
+    const onResize = () => { measure(); onScroll(); };
+    measure();
     update();
+    const roTarget = document.getElementById("app") || document.documentElement;
+    const ro = "ResizeObserver" in window ? new ResizeObserver(onResize) : null;
+    if (ro && roTarget) ro.observe(roTarget);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("resize", onResize);
     return () => {
+      if (ro) ro.disconnect();
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+      if (raf != null) cancelAnimationFrame(raf);
     };
   }, [route]);
 
@@ -63,22 +73,24 @@ function Nav({ route, go }) {
         aria-hidden="true"
         onClick={() => setMenuOpen(false)}
       />
-      <div className={"nav-links" + (menuOpen ? " open" : "")}>
-        {links.map((l) => (
-          <a key={l.id}
-             href={"#/" + l.id}
-             className={"nav-link" + (route === l.id ? " active" : "")}
-             data-cursor="hover"
-             onClick={(e) => { e.preventDefault(); go(l.id); setMenuOpen(false); }}>
-            {l.label}
+      <div className="nav-drawer-clip">
+        <div className={"nav-links" + (menuOpen ? " open" : "")}>
+          {links.map((l) => (
+            <a key={l.id}
+               href={"#/" + l.id}
+               className={"nav-link" + (route === l.id ? " active" : "")}
+               data-cursor="hover"
+               onClick={(e) => { e.preventDefault(); go(l.id); setMenuOpen(false); }}>
+              {l.label}
+            </a>
+          ))}
+          <a href="/personal/" className="nav-link nav-link-ext" data-cursor="hover" title="Digital portfolio">
+            Digital Portfolio <span className="ext-arrow" aria-hidden="true">↗</span>
           </a>
-        ))}
-        <a href="/personal/" className="nav-link nav-link-ext" data-cursor="hover" title="Digital portfolio">
-          Digital Portfolio <span className="ext-arrow" aria-hidden="true">↗</span>
-        </a>
-        <a href="/apps/" className="nav-link nav-link-ext" data-cursor="hover" title="Apps I've built">
-          Apps <span className="ext-arrow" aria-hidden="true">↗</span>
-        </a>
+          <a href="/apps/" className="nav-link nav-link-ext" data-cursor="hover" title="Apps I've built">
+            Apps <span className="ext-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
       </div>
     </nav>
   );

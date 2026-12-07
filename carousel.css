@@ -14,6 +14,7 @@
   --c3d-card-h: clamp(180px,
     calc((100 * var(--c3d-vh) - var(--c3d-head-top) - var(--c3d-head-h) - var(--c3d-foot-h) - 16px) / 1.2),
     var(--c3d-card-max));
+  --c3d-card-w: calc(var(--c3d-card-h) * 0.714); /* 400 x 560 proportions */
   background: radial-gradient(ellipse 120% 80% at 50% 50%, #0e0b07 0%, #050403 70%);
 }
 @supports (height: 1svh) { .c3d { --c3d-vh: 1svh; } }
@@ -78,6 +79,9 @@
 @keyframes c3dNeb1 { to { transform: translate(10vw, 8vh) scale(1.15); } }
 @keyframes c3dNeb2 { to { transform: translate(-12vw, -10vh) scale(0.9); } }
 @keyframes c3dNeb3 { to { transform: translate(8vw, -12vh) scale(1.1); } }
+@media (hover: none) {
+  .c3d-nebula { animation: none; will-change: auto; }
+}
 
 .c3d-stars { position: absolute; inset: 0; }
 .c3d-star {
@@ -86,6 +90,9 @@
   background: rgba(232, 224, 208, 0.8);
   box-shadow: 0 0 6px 1px rgba(200, 162, 101, 0.5);
   opacity: 0.7;
+}
+@media (hover: none) {
+  .c3d-star { box-shadow: none; }
 }
 .c3d-star-group { position: absolute; inset: 0; }
 @media (hover: hover) {
@@ -134,66 +141,83 @@
 /* --- Cards --- */
 .c3d-card {
   position: absolute;
+  left: 50%;
+  top: 50%;
   height: var(--c3d-card-h);
-  width: calc(var(--c3d-card-h) * 0.714); /* 400 × 560 proportions */
+  width: var(--c3d-card-w);
+  margin-left: calc(var(--c3d-card-w) * -0.5);
+  margin-top: calc(var(--c3d-card-h) * -0.5);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.45),
+    0 4px 14px rgba(0, 0, 0, 0.3);
   cursor: pointer;
+  isolation: isolate;
+  transform-style: flat;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  contain: layout style paint;
   will-change: transform, opacity;
-  /* NO transition on transform/opacity: the rAF loop in carousel.jsx eases
-     these every frame itself. A CSS transition retargeted on every scroll
-     event fights that loop and smears the motion. */
+  /* NO transition on transform/opacity/box-shadow: the rAF loop in carousel.jsx
+     drives motion every frame. Clipping the card itself and keeping every child
+     layer flat (no CSS filter on .c3d-card-img) also prevents iOS Safari from
+     splitting the photo out of its frame during scroll. */
+}
+@media (hover: none), (max-width: 768px) {
+  .c3d-card {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  }
 }
 
 .c3d-card-img {
   position: absolute;
   inset: 0;
-  border-radius: 16px;
   background-size: cover;
   background-position: center;
-  filter: saturate(1.2);
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.c3d-card:hover .c3d-card-img {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .c3d-card-img {
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .c3d-card:hover .c3d-card-img {
+    transform: scale(1.04);
+  }
 }
 
-/* Translucent frosted glass overlay */
+/* Dark tint overlay — animated via compositor-only opacity (no background repaint) */
 .c3d-card-glass {
   position: absolute;
   inset: 0;
-  border-radius: 16px;
-  background: rgba(10, 8, 6, 0.25);
-  /* No backdrop-filter: on 8 cards moving every frame it re-sampled and
-     re-blurred everything behind them each frame (the main cause of jank).
-     A plain tint looks the same at this strength. */
-  transition: background 0.4s ease;
+  background: rgba(10, 8, 6, 0.28);
+  opacity: 1;
+  transition: opacity 0.35s ease;
   pointer-events: none;
 }
 /* Front card: almost fully clear */
 .c3d-card.front .c3d-card-glass {
-  background: rgba(10, 8, 6, 0.08);
+  opacity: 0.28;
 }
 
+/* Front-card ochre rim highlight — compositor-only opacity (no box-shadow repaint) */
 .c3d-card-border {
   position: absolute;
   inset: 0;
-  border-radius: 16px;
+  border-radius: inherit;
   pointer-events: none;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow:
-    0 20px 50px rgba(0, 0, 0, 0.45),
-    0 4px 14px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+  border: 1px solid rgba(200, 162, 101, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
 .c3d-card.front .c3d-card-border {
-  border-color: rgba(200, 162, 101, 0.35);
-  box-shadow:
-    0 30px 70px rgba(0, 0, 0, 0.55),
-    0 0 50px rgba(200, 162, 101, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  opacity: 1;
 }
-.c3d-card:hover .c3d-card-border {
-  border-color: rgba(200, 162, 101, 0.4);
+@media (hover: hover) {
+  .c3d-card:hover .c3d-card-border {
+    opacity: 1;
+  }
 }
 
 /* Card meta */
@@ -241,6 +265,7 @@
   transform: translateX(-50%);
   z-index: 15;
   text-align: center;
+  max-width: calc(100% - 32px);
   height: 28px;
   overflow: hidden;
 }
