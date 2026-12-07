@@ -119,7 +119,7 @@ function QrTree({ size = 340 }) {
   const apiRef = React.useRef(null);
   const [isQr, setIsQr] = React.useState(false);
   const [webglFailed, setWebglFailed] = React.useState(false);
-  const coarse = React.useMemo(() => window.matchMedia("(pointer: coarse)").matches, []);
+  const coarse = React.useMemo(() => window.matchMedia("(hover: none), (pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0, []);
 
   React.useEffect(() => {
     const stage = stageRef.current;
@@ -325,7 +325,7 @@ function QrTree({ size = 340 }) {
         data-cursor="hover"
         aria-label={isQr
           ? (coarse ? "Open Instagram @alstonsjpeg" : "QR code for Instagram @alstonsjpeg — click to show the tree")
-          : "Tree — click to turn it into a QR code for Instagram @alstonsjpeg"}
+          : (coarse ? "Tree — tap to turn it into a QR code for Instagram @alstonsjpeg" : "Tree — click to turn it into a QR code for Instagram @alstonsjpeg")}
       />
       <figcaption className="qrt-cap">
         <span className="label dim">{caption}</span>

@@ -16,24 +16,28 @@ const PUBLIC_EMAIL = "alstonjpeg@gmail.com";
 function Field({ label, type = "text", name, placeholder, as = "input", required = false, error = "" }) {
   const [focused, setFocused] = React.useState(false);
   const [val, setVal] = React.useState("");
+  const id = `contact-${name}`;
   const Tag = as;
   const cls = "field"
     + (focused || val ? " focused" : "")
     + (error ? " has-error" : "");
   return (
     <div className={cls}>
-      <label>
+      <label htmlFor={id}>
         {label}
         {required && <span className="field-req" aria-hidden="true">*</span>}
       </label>
       <Tag
-        type={type}
+        id={id}
+        type={as === "input" ? type : undefined}
         name={name}
         placeholder={placeholder}
         value={val}
         onChange={(e) => setVal(e.target.value)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
+        required={required}
+        aria-required={required ? "true" : undefined}
         aria-invalid={error ? "true" : "false"}
         aria-describedby={error ? `${name}-err` : undefined}
         data-cursor="hover"
@@ -163,7 +167,8 @@ function Contact({ go }) {
   };
 
   return (
-    <div className="page contact">
+    <div className="page">
+    <div className="contact">
       <div className="contact-head">
         <div className="label reveal in" style={{ marginBottom: 24, color: "var(--ochre)" }}>Get in touch</div>
         <h1>Contact</h1>
@@ -229,9 +234,8 @@ function Contact({ go }) {
         </aside>
       </div>
 
-      <div style={{ marginTop: 40 }}>
-        <Footer go={go} />
-      </div>
+    </div>
+    <Footer go={go} />
     </div>
   );
 }

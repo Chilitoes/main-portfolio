@@ -3,6 +3,7 @@
 function Nav({ route, go }) {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const progressRef = React.useRef(null);
+  const hamburgerRef = React.useRef(null);
   const links = [
     { id: "home", label: "Home" },
     { id: "archive", label: "Archive" },
@@ -13,11 +14,24 @@ function Nav({ route, go }) {
   // Close mobile menu on route change
   React.useEffect(() => { setMenuOpen(false); }, [route]);
 
-  // Lock body scroll while mobile menu is open
+  // Lock body scroll and listen for Escape while mobile menu is open
   React.useEffect(() => {
-    if (menuOpen) document.body.classList.add("nav-menu-open");
-    else document.body.classList.remove("nav-menu-open");
-    return () => document.body.classList.remove("nav-menu-open");
+    if (!menuOpen) {
+      document.body.classList.remove("nav-menu-open");
+      return;
+    }
+    document.body.classList.add("nav-menu-open");
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        hamburgerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.classList.remove("nav-menu-open");
+      window.removeEventListener("keydown", onKey);
+    };
   }, [menuOpen]);
 
   // Scroll progress bar — width grows as user scrolls the page (cached height
@@ -61,6 +75,7 @@ function Nav({ route, go }) {
         Alston <span className="italic">Shi</span>
       </a>
       <button
+        ref={hamburgerRef}
         className={"nav-hamburger" + (menuOpen ? " open" : "")}
         aria-label={menuOpen ? "Close menu" : "Open menu"}
         aria-expanded={menuOpen}

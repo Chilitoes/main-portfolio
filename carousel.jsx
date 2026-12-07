@@ -67,6 +67,10 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
   const capTitleRef = React.useRef(null);
   const [expanded, setExpanded] = React.useState(null);
   const [expandAnim, setExpandAnim] = React.useState(false);
+  const isTouch = React.useMemo(
+    () => window.matchMedia("(hover: none), (pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0,
+    []
+  );
 
   // Static background, built once: React skips it when the caption changes.
   // Stars twinkle in 3 groups (3 animated layers) instead of 80 separately
@@ -321,7 +325,7 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
             <h2 className="section-title">
               From the <span className="italic">archive.</span>
             </h2>
-            <div className="label dim">Scroll to orbit · click to expand</div>
+            <div className="label dim">{isTouch ? "Scroll to orbit · tap to expand" : "Scroll to orbit · click to expand"}</div>
           </div>
 
           {/* Carousel ring — per-card transforms are driven by the rAF loop */}
