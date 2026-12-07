@@ -49,7 +49,7 @@ body {
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 100%; max-width: 100%; min-height: 100%; background: var(--bg); color: var(--fg); }
 html { scroll-behavior: auto; overflow-x: clip; }
-#app, .page, .hero-scroll-zone, .cam3d-section, .featured-stories, .split-scroll-zone, .pull-quote, .site-footer {
+.page, .hero-scroll-zone, .cam3d-section, .featured-stories, .split-scroll-zone, .pull-quote, .site-footer {
   max-width: 100%;
   overflow-x: clip;
 }
@@ -131,7 +131,7 @@ a:hover { cursor: pointer; }
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding: 20px 40px;
+  padding: calc(20px + env(safe-area-inset-top)) calc(40px + env(safe-area-inset-right)) 20px calc(40px + env(safe-area-inset-left));
   z-index: 100;
   border-bottom: none;
   color: var(--fg);
@@ -1379,7 +1379,7 @@ picture { display: contents; }
 @media (max-width: 900px) {
   .nav {
     grid-template-columns: 1fr auto;
-    padding: 16px 22px;
+    padding: calc(16px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) 16px calc(22px + env(safe-area-inset-left));
     gap: 0;
   }
   .nav-brand { font-size: 15px; }
@@ -1424,7 +1424,7 @@ picture { display: contents; }
     align-items: stretch;
     justify-content: flex-start;
     gap: 0;
-    padding: 96px 32px 40px;
+    padding: calc(96px + env(safe-area-inset-top)) calc(32px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) 32px;
     background:
       linear-gradient(180deg,
         color-mix(in oklab, var(--bg) 92%, var(--ochre) 6%) 0%,
@@ -1832,10 +1832,15 @@ picture { display: contents; }
   .featured-stories { padding: 40px 22px; }
   .fs-story { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-bottom: 80px; }
   .fs-photo { width: 100%; }
+  .fs-photo img { width: 100%; height: auto; max-height: none; }
   .fs-meta { position: static; padding-top: 0; }
   .fs-title { margin-bottom: 16px; }
   .fs-lede { margin-bottom: 18px; }
   /* Natural aspect; horizontals stay short, verticals stay tall — editorial */
+}
+@media (max-width: 900px) and (max-height: 550px) {
+  .fs-photo { width: fit-content; max-width: 100%; }
+  .fs-photo img { width: auto; max-height: 78vh; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -2160,7 +2165,7 @@ picture { display: contents; }
    the gap tightens between tablet and desktop widths instead. */
 .nav-link { white-space: nowrap; }
 @media (min-width: 901px) and (max-width: 1240px) {
-  .nav { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+  .nav { padding-left: calc(24px + env(safe-area-inset-left)); padding-right: calc(24px + env(safe-area-inset-right)); }
   .nav-links { gap: clamp(12px, 1.6vw, 22px); }
   .nav-link { letter-spacing: 0.04em; }
 }
