@@ -123,8 +123,26 @@
     const d = digits ?? state.digits;
     return v == null || !Number.isFinite(v) ? '—' : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
   };
-  const fmtVol = (v) =>
-    v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v));
+  const fmtVol = (v, sym) => {
+    if (v == null || !Number.isFinite(v)) return '—';
+    const isCrypto = sym && MarketData.assetOf(sym) === 'crypto';
+    let num;
+    if (v >= 1e9) num = (v / 1e9).toFixed(2) + 'B';
+    else if (v >= 1e6) num = (v / 1e6).toFixed(2) + 'M';
+    else if (v >= 1e3) num = (v / 1e3).toFixed(1) + 'K';
+    else if (isCrypto || (v > 0 && !Number.isInteger(v))) {
+      const d = v >= 100 ? 1 : v >= 1 ? 2 : 4;
+      num = Number(v.toFixed(d)).toString();
+    } else {
+      num = String(Math.round(v));
+    }
+    if (isCrypto) {
+      const pair = sym.slice(sym.indexOf(':') + 1);
+      const base = pair.replace(/(USDT|USDC|USD|EUR|GBP)$/, '') || pair;
+      return `${num} ${base}`;
+    }
+    return num;
+  };
   const fmtTime = (t) => {
     const iso = new Date(t * 1000).toISOString();
     return INTRADAY.has(state.tf) ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : iso.slice(0, 10);
@@ -147,9 +165,15 @@
     node.textContent = `${sign}${fmtPrice(diff)} (${sign}${pct.toFixed(2)}%)`;
     node.className = 'price-change ' + (diff >= 0 ? 'up' : 'down');
   }
-  function showStatus(msg, isError) {
+  let statusTimer = 0;
+  function showStatus(msg, isError, sticky) {
+    clearTimeout(statusTimer);
+    statusTimer = 0;
     el.status.textContent = msg || '';
     el.status.className = 'status' + (isError ? ' error' : '') + (msg ? '' : ' hidden');
+    if (isError && msg && !sticky) {
+      statusTimer = setTimeout(() => showStatus(''), 5000);
+    }
   }
 
   // ---------- chart setup ----------
@@ -282,7 +306,7 @@
 
   function initCharts() {
     if (!LW) {
-      showStatus('Chart library failed to load. Check your internet connection and reload.', true);
+      showStatus('Chart library failed to load. Check your internet connection and reload.', true, true);
       return false;
     }
     mainChart = LW.createChart(el.mainEl, { ...baseOptions(), ...sizeOf(el.mainEl) });
@@ -595,7 +619,7 @@
   // ---------- ticker search: your watchlist and popular names at once, then the server's matches by symbol or company ----------
   const POPULAR = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AVGO', 'BRK.B', 'JPM', 'V', 'MA', 'LLY', 'UNH', 'XOM', 'COST', 'NFLX', 'AMD',
     'ORCL', 'CRM', 'ADBE', 'INTC', 'QCOM', 'PLTR', 'UBER', 'SHOP', 'PYPL', 'DIS', 'KO', 'PEP', 'WMT', 'BAC', 'NKE', 'SBUX', 'BA', 'SPY', 'QQQ', 'DIA', 'IWM',
-    'VOO', 'VTI', 'TLT', 'GLD', 'COIN', 'MSTR', 'ARM', 'SMCI', 'TSM', 'ASML', 'BABA', 'CRYPTO:BTCUSD', 'CRYPTO:ETHUSD', 'FX:EURUSD', 'FX:USDJPY', 'FX:GBPUSD'];
+    'VOO', 'VTI', 'TLT', 'GLD', 'COIN', 'MSTR', 'ARM', 'SMCI', 'TSM', 'ASML', 'BABA', 'CRYPTO:BTCUSD', 'CRYPTO:ETHUSD'];
   const SymbolSearch = (() => {
     const names = {}; // symbol -> company name, filled from server answers
     let items = [], active = -1, seq = 0, timer = 0, answered = ''; // answered: the query the server's matches are for
@@ -711,7 +735,7 @@
       `<span><b class="ohlc-sym">${state.symbol}</b> · ${state.tf} · ${fmtTime(bar.time)}</span>&nbsp;&nbsp;` +
       `O <b class="${cls}">${fmtPrice(bar.open)}</b> H <b class="${cls}">${fmtPrice(bar.high)}</b> ` +
       `L <b class="${cls}">${fmtPrice(bar.low)}</b> C <b class="${cls}">${fmtPrice(bar.close)}</b>&nbsp;&nbsp;` +
-      `Vol <b>${fmtVol(bar.volume)}</b>`;
+      `Vol <b>${fmtVol(bar.volume, state.symbol)}</b>`;
   }
 
   function onCrosshair(param) {

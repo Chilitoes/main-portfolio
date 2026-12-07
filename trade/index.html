@@ -14,14 +14,14 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">ChartDesk</div>
       <form id="symbolForm" class="symbol-form" autocomplete="off">
-        <input id="symbolInput" type="text" placeholder="Ticker or company" maxlength="40" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="symbolMenu" title="Stocks: AAPL or Apple. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
+        <input id="symbolInput" type="text" placeholder="Ticker" maxlength="40" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="symbolMenu" title="Stocks: AAPL or Apple. Crypto: CRYPTO:BTCUSD">
         <button type="submit">Open</button>
         <div id="symbolMenu" class="sym-menu hidden" role="listbox"></div></form>
       <div class="symbol-info">
@@ -153,7 +153,7 @@
             <button type="button" id="wlDelete" title="Delete this watchlist">Delete</button>
           </div>
           <form id="wlForm" autocomplete="off">
-            <input id="wlInput" type="text" placeholder="Add ticker" maxlength="20" spellcheck="false" title="Stocks: AAPL. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
+            <input id="wlInput" type="text" placeholder="Add ticker" maxlength="20" spellcheck="false" title="Stocks: AAPL. Crypto: CRYPTO:BTCUSD">
             <button type="submit">Add</button>
             <button type="button" id="wlAddCurrent" title="Add the ticker on the chart">+ Chart</button>
           </form>
@@ -380,6 +380,6 @@
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=7"></script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
