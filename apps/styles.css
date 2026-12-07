@@ -92,7 +92,7 @@ html.ready .portrait figcaption { animation: rise .8s var(--ease) 1s forwards; }
 
 /* ---------- apps: the video stays put on one side while the selling points scroll past on the other ---------- */
 .apps { list-style: none; margin: 0; padding: 0; }
-.app { position: relative; padding: clamp(56px, 8vw, 104px) 0 clamp(24px, 4vw, 48px); }
+.app { position: relative; padding: clamp(56px, 8vw, 104px) 0 clamp(24px, 4vw, 48px); scroll-margin-top: 24px; }
 .app-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; }
 .icon { width: 68px; height: 68px; border-radius: 16px; box-shadow: var(--shadow); }
 .num { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 500 13px/1 var(--sans); color: var(--ink-3); }

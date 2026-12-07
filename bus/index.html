@@ -12,16 +12,32 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="description" content="Live Singapore bus arrival times with machine-learning adjusted predictions." />
+  <link rel="canonical" href="https://alstonshi.com/bus/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Kerbside" />
+  <meta property="og:title" content="Kerbside — live Singapore bus arrivals" />
+  <meta property="og:description" content="Live Singapore bus arrival times with machine-learning adjusted predictions, 3D live buses, MRT info, and carpark availability." />
+  <meta property="og:url" content="https://alstonshi.com/bus/" />
+  <meta property="og:image" content="https://alstonshi.com/bus/og-kerbside.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Kerbside live Singapore bus arrivals and 3D map" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Kerbside — live Singapore bus arrivals" />
+  <meta name="twitter:description" content="Live Singapore bus arrival times with machine-learning adjusted predictions." />
+  <meta name="twitter:image" content="https://alstonshi.com/bus/og-kerbside.jpg" />
   <title>Kerbside — live bus arrivals</title>
   <meta name="apple-mobile-web-app-title" content="Kerbside" />
   <meta name="application-name" content="Kerbside" />
-  <link rel="manifest" href="manifest.webmanifest?v=1.2.76" />
+  <link rel="manifest" href="manifest.webmanifest?v=1.2.77" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png?v=2" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2" />
   <!-- The 3D map: open the tile server and fetch MapLibre + its style while the page loads, not after app.js asks. -->
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin="anonymous" />
   <link rel="preload" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" as="script" crossorigin="anonymous" integrity="sha384-5+cfbwT0iiub6VsQAdn6yz16nr6sDiQoHx6tm4O8OVYXHYOxcffFmCJBL0dgdvGp" />
   <link rel="preload" href="https://tiles.openfreemap.org/styles/liberty" as="fetch" crossorigin="anonymous" />
-  <link rel="stylesheet" href="styles.css?v=1.2.76" />
+  <link rel="stylesheet" href="styles.css?v=1.2.77" />
   <link rel="preconnect" href="https://unpkg.com" />
   <link rel="preload" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" as="script" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" />
@@ -143,12 +159,16 @@
         <div id="chips-area" class="chips-area"></div>
         <div id="arr-stops-section" class="hidden">
           <div class="arr-section-hd">
-            Nearby stops
+            <span id="arr-stops-heading">Nearby stops</span>
             <span id="arr-stops-count" class="panel-badge"></span>
             <button id="arr-nearby-refresh" class="arr-refresh-btn" type="button" aria-label="Refresh nearby stops">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
               <span>Refresh</span>
             </button>
+          </div>
+          <div id="arr-loc-notice" class="arr-loc-notice hidden">
+            <span>Location is off — showing stops near central Singapore.</span>
+            <button id="arr-loc-enable-btn" class="arr-loc-btn" type="button">Use my location</button>
           </div>
           <div id="arr-stops-list"></div>
         </div>
@@ -367,7 +387,7 @@
     <!-- not logged in -->
     <div id="saved-auth-prompt" class="hidden">
       <p class="empty">Log in to save bus stops, MRT stations and carparks. They sync to your account across all your devices.</p>
-      <button id="saved-login-btn" class="bigbtn" style="margin-top:0">Log in or create account</button>
+      <button id="saved-login-btn" class="bigbtn">Log in or create account</button>
     </div>
 
     <!-- logged in -->
@@ -836,7 +856,7 @@
           </button>
           <div class="stg-row stg-row-sep">
             <span class="stg-row-label">Version</span>
-            <span class="stg-row-val" id="stg-version-val">1.2.76</span>
+            <span class="stg-row-val" id="stg-version-val">1.2.77</span>
           </div>
           <a class="stg-row stg-row-sep stg-row-btn stg-link" href="privacy.html">
             <span class="stg-row-label">Privacy policy</span>
@@ -846,10 +866,6 @@
             <span class="stg-row-label">More apps by Alston</span>
             <span class="stg-row-val">›</span>
           </a>
-          <div class="stg-row stg-row-sep">
-            <span class="stg-row-label">Screen</span>
-            <span class="stg-row-val stg-screen" id="stg-screen-val"></span>
-          </div>
           <div class="stg-row stg-row-sep">
             <span class="stg-row-label">Data</span>
             <span class="stg-row-val">LTA DataMall · AI-adjusted</span>
@@ -1176,9 +1192,9 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"></script>
-<script src="app.js?v=1.2.76"></script>
-<script src="live-buses.js?v=1.2.76"></script>
-<script src="trees.js?v=1.2.76"></script>
-<script src="weather.js?v=1.2.76"></script>
+<script src="app.js?v=1.2.77"></script>
+<script src="live-buses.js?v=1.2.77"></script>
+<script src="trees.js?v=1.2.77"></script>
+<script src="weather.js?v=1.2.77"></script>
 </body>
 </html>

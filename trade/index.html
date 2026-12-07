@@ -6,6 +6,22 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/ https://accounts.google.com/gsi/client 'sha256-GOpd1kAZ6Ag0tcL6YKdgAE1YrJTl9qmXM6d0+jFnTNo='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://alston-b550mh.tail8c7cb3.ts.net https://data.alpaca.markets https://api.polygon.io https://accounts.google.com/gsi/; frame-src https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <title>ChartDesk · Stock Charts</title>
+  <meta name="description" content="Free interactive stock and crypto charts with unlimited indicators, price alerts, drawings, and synced watchlists.">
+  <link rel="canonical" href="https://alstonshi.com/trade/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ChartDesk">
+  <meta property="og:title" content="ChartDesk · Stock Charts">
+  <meta property="og:description" content="Free interactive stock and crypto charts with unlimited indicators, price alerts, drawings, and synced watchlists.">
+  <meta property="og:url" content="https://alstonshi.com/trade/">
+  <meta property="og:image" content="https://alstonshi.com/trade/og-chartdesk.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ChartDesk candlestick chart with technical indicators and watchlist">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ChartDesk · Stock Charts">
+  <meta name="twitter:description" content="Free interactive stock and crypto charts with unlimited indicators, price alerts, drawings, and synced watchlists.">
+  <meta name="twitter:image" content="https://alstonshi.com/trade/og-chartdesk.jpg">
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -14,14 +30,14 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">ChartDesk</div>
       <form id="symbolForm" class="symbol-form" autocomplete="off">
-        <input id="symbolInput" type="text" placeholder="Ticker or company" maxlength="40" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="symbolMenu" title="Stocks: AAPL or Apple. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
+        <input id="symbolInput" type="text" placeholder="Ticker" maxlength="40" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="symbolMenu" title="Stocks: AAPL or Apple. Crypto: CRYPTO:BTCUSD">
         <button type="submit">Open</button>
         <div id="symbolMenu" class="sym-menu hidden" role="listbox"></div></form>
       <div class="symbol-info">
@@ -153,7 +169,7 @@
             <button type="button" id="wlDelete" title="Delete this watchlist">Delete</button>
           </div>
           <form id="wlForm" autocomplete="off">
-            <input id="wlInput" type="text" placeholder="Add ticker" maxlength="20" spellcheck="false" title="Stocks: AAPL. Forex: FX:EURUSD. Crypto: CRYPTO:BTCUSD">
+            <input id="wlInput" type="text" placeholder="Add ticker" maxlength="20" spellcheck="false" title="Stocks: AAPL. Crypto: CRYPTO:BTCUSD">
             <button type="submit">Add</button>
             <button type="button" id="wlAddCurrent" title="Add the ticker on the chart">+ Chart</button>
           </form>
@@ -380,6 +396,6 @@
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=7"></script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

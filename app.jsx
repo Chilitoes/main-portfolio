@@ -29,6 +29,17 @@ function App() {
     if (leaving) setCurtainKey((k) => k + 1); // new key restarts the CSS animation
   }, [leaving]);
 
+  // Update browser tab title per route
+  React.useEffect(() => {
+    const titles = {
+      home: "Alston Shi — Travel & Editorial Photographer | Singapore",
+      archive: "Archive — Alston Shi Photography",
+      about: "About — Alston Shi Photography",
+      contact: "Contact — Alston Shi Photography",
+    };
+    document.title = titles[route] || titles.home;
+  }, [route]);
+
   // Re-run reveal observer whenever route changes
   window.useReveal([route, leaving]);
 
