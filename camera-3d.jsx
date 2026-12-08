@@ -3,8 +3,10 @@
 // ~50 primitives. Scroll drives explode → hold → reassemble → turn to the back,
 // ending on the photo on the rear LCD (click it to open it). It renders only
 // while something moves, so a settled page costs no GPU.
-// Phones (and touch screens): three pre-rendered stills that crossfade by
-// phase, no WebGL. Reduce Motion: the same stills as a static triptych.
+// Phones (≤900px) get the same scene, framed for portrait and lighter: wider
+// lens, 1.15x pixels, fewer lights and motes, no callouts or cursor tilt.
+// Fallback when THREE is missing or WebGL won't start: three pre-rendered
+// stills that crossfade by phase. Reduce Motion: the stills as a triptych.
 
 const CAM_PHILOSOPHY = [
   { kicker: "I",   title: "How I see.",
@@ -78,16 +80,16 @@ function CamStill({ n, className, alt = "" }) {
 }
 
 function Camera3D({ onOpenLightbox }) {
-  const mode = React.useMemo(() => {
+  const [mode, setMode] = React.useState(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "static";
-    if (window.matchMedia("(hover: none), (max-width: 900px)").matches || typeof THREE === "undefined") return "stills";
+    if (typeof THREE === "undefined") return "stills";
     return "webgl";
-  }, []);
+  });
   const lcdIdx = window.PORTFOLIO.indexOf(window.PORTFOLIO_BY_FILE[CAM_LCD_FILE]);
   const onOpenLcd = onOpenLightbox && lcdIdx >= 0 ? () => onOpenLightbox(lcdIdx) : null;
   if (mode === "static") return <CameraTriptych onOpenLcd={onOpenLcd} />;
   if (mode === "stills") return <CameraStills onOpenLcd={onOpenLcd} />;
-  return <CameraWebGL onOpenLcd={onOpenLcd} />;
+  return <CameraWebGL onOpenLcd={onOpenLcd} onFail={() => setMode("stills")} />;
 }
 
 // Reduce Motion: one static row (stacked on phones), height: auto.
@@ -123,8 +125,8 @@ function CameraTriptych({ onOpenLcd }) {
   );
 }
 
-// Phones: three stills crossfading by phase. One passive scroll listener with
-// cached geometry; React re-renders only when the phase changes.
+// Fallback (no THREE / no WebGL): three stills crossfading by phase. One passive
+// scroll listener with cached geometry; React re-renders only when the phase changes.
 function CameraStills({ onOpenLcd }) {
   const sectionRef = React.useRef(null);
   const [phase, setPhase] = React.useState(0);
@@ -177,31 +179,59 @@ function CameraStills({ onOpenLcd }) {
   );
 }
 
-function CameraWebGL({ onOpenLcd }) {
+function CameraWebGL({ onOpenLcd, onFail }) {
   const sectionRef = React.useRef(null);
   const containerRef = React.useRef(null);
   const lcdBtnRef = React.useRef(null);
   const [phase, setPhase] = React.useState(0);
+  // Build the scene only once the first-load iris has opened (see app.jsx).
+  // Checked in an effect: the iris sets its flag in a layout effect, after render.
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => {
+    if (ready) return undefined;
+    const go = () => setReady(true);
+    if (!window.__asIntroPlaying) { go(); return undefined; }
+    window.addEventListener("as-intro-done", go, { once: true });
+    const t = setTimeout(go, 3000);
+    return () => { window.removeEventListener("as-intro-done", go); clearTimeout(t); };
+  }, [ready]);
 
   React.useEffect(() => {
+    if (!ready) return undefined;
     const container = containerRef.current;
     const section = sectionRef.current;
     if (!container || !section) return;
 
     const easeInOut = (t) => t * t * (3 - 2 * t);
+    // Same 900px phone breakpoint as the rest of the site; touch also covers
+    // tablets, which keep the desktop framing but get the lighter rendering.
+    const isPhone = window.matchMedia("(max-width: 900px)").matches;
+    const isTouch = isPhone || window.matchMedia("(hover: none)").matches;
 
     /* ── scene ───────────────────────────────────────────────────────── */
     const scene = new THREE.Scene();
+    // Phones: wider lens and further back so the whole spread fits portrait.
     const camera = new THREE.PerspectiveCamera(
-      30, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 100
+      isPhone ? 42 : 30, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 100
     );
-    camera.position.set(0, 0.25, 6.0);
+    camera.position.set(0, isPhone ? 0.35 : 0.25, isPhone ? 9.0 : 6.0);
     camera.lookAt(0, -0.05, 0);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true, alpha: true, stencil: false, powerPreference: "high-performance"
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // No WebGL (blocked, out of contexts, old GPU): show the stills instead of
+    // an empty 280vh section.
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true, alpha: true, stencil: false, powerPreference: "high-performance"
+      });
+      if (!renderer.getContext()) throw new Error("no WebGL context");
+    } catch (err) {
+      if (renderer) renderer.dispose();
+      if (onFail) onFail();
+      return undefined;
+    }
+    // Touch: 1.15x keeps MSAA edges crisp at ~40% less shading work than 1.5x.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.15 : 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -211,11 +241,12 @@ function CameraWebGL({ onOpenLcd }) {
     // Render on demand: anything that changes the picture calls kick().
     let raf = null;
     let visible = false;
-    const kick = () => { if (visible && raf == null) { lastNow = 0; raf = requestAnimationFrame(tick); } };
+    let ctxLost = false;
+    const kick = () => { if (visible && !ctxLost && raf == null) { lastNow = 0; raf = requestAnimationFrame(tick); } };
 
     /* ── lighting + environment + model ─────────────────────────────── */
-    const lights = camLights(scene);
-    const envTex = camEnvironment(renderer, scene);
+    const lights = camLights(scene, isTouch);
+    let envTex = camEnvironment(renderer, scene);
     const built = buildModel(renderer.capabilities.getMaxAnisotropy(), () => kick());
     scene.add(built.group);
     camPrepareModel(built);
@@ -251,7 +282,7 @@ function CameraWebGL({ onOpenLcd }) {
     // A sparse, still cloud of warm specks in the light volume (they no
     // longer drift: that kept the GPU busy on a page nobody was scrolling).
     {
-      const COUNT = 110;
+      const COUNT = isTouch ? 50 : 110;
       const posArr = new Float32Array(COUNT * 3);
       for (let i = 0; i < COUNT; i++) {
         posArr[i * 3]     = (((i * 73) % 100) / 100 - 0.5) * 9;
@@ -271,7 +302,8 @@ function CameraWebGL({ onOpenLcd }) {
     // Teardown-diagram labels with leader lines, pinned to key parts in 3D
     // and projected to the screen each rendered frame. They fade in as the
     // explosion reaches its peak.
-    const CALLOUTS = [
+    // Desktop only: on a phone the labels would cover the parts.
+    const CALLOUTS = isPhone ? [] : [
       { anchor: 'anchor-sensor',  num: '01', label: 'FULL-FRAME CMOS', sub: '32.5 MP · DUAL PIXEL AF' },
       { anchor: 'anchor-optics',  num: '02', label: 'RF 24-70 F/2.8 L', sub: '21 ELEMENTS · 15 GROUPS' },
       { anchor: 'anchor-pcb',     num: '03', label: 'DIGIC X',          sub: 'IMAGE PROCESSOR' },
@@ -301,7 +333,7 @@ function CameraWebGL({ onOpenLcd }) {
       overlay.appendChild(el);
       return { ...c, mesh, el, line, dot };
     }).filter((c) => c.mesh);
-    container.appendChild(overlay);
+    if (calloutEls.length) container.appendChild(overlay);
 
     /* ── scroll state ────────────────────────────────────────────────── */
     let scrollP = 0;
@@ -323,6 +355,19 @@ function CameraWebGL({ onOpenLcd }) {
     readScroll();
     const onScroll = () => { readScroll(); kick(); };
     window.addEventListener('scroll', onScroll, { passive: true });
+    // Phones: the Phase IV caption (with its links) fills the lower half, so
+    // the payoff lifts the camera into the gap between the FIG plate and the
+    // caption's measured top.
+    const capEl = section.querySelector('.cam3d-cap');
+    const figEl = section.querySelector('.cam3d-fig');
+    let band = null;
+    const measureBand = () => {
+      band = isPhone && capEl && figEl
+        ? { top: figEl.offsetTop + figEl.offsetHeight, bottom: capEl.offsetTop } : null;
+    };
+    measureBand();
+    const capRo = isPhone && capEl && 'ResizeObserver' in window ? new ResizeObserver(() => { measureBand(); kick(); }) : null;
+    if (capRo) capRo.observe(capEl);
     const roTarget = document.getElementById('app') || document.documentElement;
     const scrollRo = 'ResizeObserver' in window ? new ResizeObserver(() => { measureScroll(); readScroll(); kick(); }) : null;
     if (scrollRo && roTarget) scrollRo.observe(roTarget);
@@ -336,16 +381,18 @@ function CameraWebGL({ onOpenLcd }) {
       mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
       kick();
     };
-    window.addEventListener('mousemove', onMouse, { passive: true });
+    if (!isTouch) window.addEventListener('mousemove', onMouse, { passive: true });
 
     /* ── fit-to-frame ────────────────────────────────────────────────── */
     // Measure the fully exploded pose once (and on resize) and pull the
     // camera back / pan until the whole spread sits inside a safe box that
     // keeps the caption clear.
-    const PEAK_YAW = 0.78;      // fixed 3/4 view for the plate
+    const PEAK_YAW = isPhone ? 0.55 : 0.78;      // fixed 3/4 view for the plate
     const PEAK_PITCH = 0.35;
     const BACK_YAW = Math.PI - 0.38;
-    const SAFE = { x0: -0.22, x1: 0.94, y0: -0.9, y1: 0.74 };    // right of the caption
+    const SAFE = isPhone
+      ? { x0: -0.92, x1: 0.92, y0: -0.2, y1: 0.66 }     // between the FIG plate and the phone caption
+      : { x0: -0.22, x1: 0.94, y0: -0.9, y1: 0.74 };    // right of the desktop caption
     const camBaseZ = camera.position.z, camBaseY = camera.position.y;
     let fit = { z: camBaseZ, px: 0, py: 0 };
     const setCam = (z, px, py) => {
@@ -364,6 +411,7 @@ function CameraWebGL({ onOpenLcd }) {
     /* ── resize ──────────────────────────────────────────────────────── */
     let vw = container.clientWidth, vh = container.clientHeight;
     const onResize = () => {
+      measureBand();
       measureScroll();
       readScroll();
       const w = container.clientWidth;
@@ -403,12 +451,40 @@ function CameraWebGL({ onOpenLcd }) {
     }, { rootMargin: "200px" });
     vio.observe(section);
 
-    // If the WebGL context is lost (GPU pressure), stop and re-render once
-    // it is restored — otherwise the canvas stays permanently blank.
-    const onCtxLost = (e) => { e.preventDefault(); if (raf != null) cancelAnimationFrame(raf); raf = null; };
-    const onCtxRestored = () => kick();
+    // If the WebGL context is lost (GPU pressure, iOS backgrounding the tab),
+    // stop, and on restore rebuild the PMREM studio (a render target, so its
+    // pixels are gone) and re-render. Not back within 4 s while visible: fall
+    // back to stills.
+    let lostTimer = null;
+    const armLostTimer = () => {
+      clearTimeout(lostTimer);
+      lostTimer = null;
+      if (ctxLost && !document.hidden) {
+        lostTimer = setTimeout(() => { if (ctxLost && onFail) onFail(); }, 4000);
+      }
+    };
+    const onCtxLost = (e) => {
+      e.preventDefault();
+      ctxLost = true;
+      if (raf != null) cancelAnimationFrame(raf);
+      raf = null;
+      armLostTimer();
+    };
+    const onCtxRestored = () => {
+      ctxLost = false;
+      clearTimeout(lostTimer);
+      lostTimer = null;
+      try { const t = camEnvironment(renderer, scene); if (envTex) envTex.dispose(); envTex = t; } catch (err) { /* keep the old one */ }
+      kick();
+    };
+    const onVisibility = () => {
+      if (!ctxLost) return;
+      if (document.hidden) { clearTimeout(lostTimer); lostTimer = null; }
+      else armLostTimer();
+    };
     renderer.domElement.addEventListener("webglcontextlost", onCtxLost, false);
     renderer.domElement.addEventListener("webglcontextrestored", onCtxRestored, false);
+    document.addEventListener("visibilitychange", onVisibility);
 
     // Scroll smoothing: the rendered progress chases the raw scroll position
     // each frame, so fast flicks resolve into one fluid motion. The loop
@@ -420,12 +496,13 @@ function CameraWebGL({ onOpenLcd }) {
 
     const tick = (now) => {
       raf = null;
-      if (!visible) return;
+      if (!visible || ctxLost) return;
       readScroll();
       const dt = Math.min(0.05, Math.max(0.001, (now - (lastNow || now - 16.7)) / 1000));
       lastNow = now;
-      // Time-based exponential smoothing: same feel at 60 Hz and 120 Hz.
-      smoothP += (scrollP - smoothP) * (1 - Math.exp(-6 * dt));
+      // Time-based exponential smoothing: same feel at 60 Hz and 120 Hz,
+      // snappier on touch so it tracks iOS momentum scrolling.
+      smoothP += (scrollP - smoothP) * (1 - Math.exp(-(isTouch ? 14 : 6) * dt));
       if (Math.abs(scrollP - smoothP) < 0.0005) smoothP = scrollP;
       const xT = explodeCurve(smoothP);
       const push = pushCurve(smoothP);
@@ -434,13 +511,15 @@ function CameraWebGL({ onOpenLcd }) {
 
       // Camera follows the measured fit: pull back + pan as the spread opens,
       // then eases in toward the back screen for the payoff.
-      const restPx = -0.35;
-      setCam(
-        (camBaseZ + (fit.z - camBaseZ) * xT) * (1 - 0.16 * push),
-        restPx + (fit.px - restPx) * xT,
-        fit.py * xT
-      );
-      lights.rim.intensity = 4.0 + xT * 2.6;
+      const restPx = isPhone ? 0 : -0.35;   // desktop rest pose sits clear of the caption
+      const camZ = (camBaseZ + (fit.z - camBaseZ) * xT) * (1 - 0.16 * push);
+      let lift = 0;
+      if (band && push > 0) {
+        const ndc = 1 - (band.top + band.bottom) / vh;               // band centre, NDC y
+        lift = -ndc * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camZ * push;
+      }
+      setCam(camZ, restPx + (fit.px - restPx) * xT, fit.py * xT + lift);
+      lights.rim.intensity = lights.rim.userData.base + xT * lights.rim.userData.gain;
       if (lights.rim2) lights.rim2.intensity = 2.4 + xT * 1.5;
       if (shadowMesh) {
         shadowMesh.material.opacity = 0.5 - xT * 0.3;
@@ -525,10 +604,13 @@ function CameraWebGL({ onOpenLcd }) {
     /* ── cleanup ─────────────────────────────────────────────────────── */
     return () => {
       if (raf != null) cancelAnimationFrame(raf);
+      clearTimeout(lostTimer);
       vio.disconnect();
       if (scrollRo) scrollRo.disconnect();
+      if (capRo) capRo.disconnect();
       renderer.domElement.removeEventListener("webglcontextlost", onCtxLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onCtxRestored);
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('mousemove', onMouse);
@@ -551,7 +633,7 @@ function CameraWebGL({ onOpenLcd }) {
       });
       renderer.dispose();
     };
-  }, []);
+  }, [ready]);
 
   return (
     <section className="cam3d-section" ref={sectionRef} aria-label="Camera anatomy">
@@ -580,23 +662,34 @@ function CameraWebGL({ onOpenLcd }) {
 }
 
 /* ── shared scene helpers (also used by scripts/camera-stills.html) ───── */
-function camLights(scene) {
+// touch: 5 lights instead of 8 (the PMREM studio does the fill), the rest a
+// little brighter to make up for it — less PBR fragment work per pixel.
+function camLights(scene, touch = false) {
   scene.add(new THREE.AmbientLight(0x383840, 1.35));
-  const key = new THREE.DirectionalLight(0xfff4e4, 3.3);
+  const key = new THREE.DirectionalLight(0xfff4e4, touch ? 4.0 : 3.3);
   key.position.set(2.4, 3.2, 2.4); scene.add(key);
-  const key2 = new THREE.DirectionalLight(0xeaf0ff, 1.8);
-  key2.position.set(-2.6, 2.0, 2.0); scene.add(key2);
+  if (!touch) {
+    const key2 = new THREE.DirectionalLight(0xeaf0ff, 1.8);
+    key2.position.set(-2.6, 2.0, 2.0); scene.add(key2);
+  }
   // Rim light from behind — the warm edge glow that defines the look
-  const rim = new THREE.DirectionalLight(0xE0B070, 4.0);
+  const rimBase = touch ? 5.2 : 4.0;
+  const rim = new THREE.DirectionalLight(0xE0B070, rimBase);
   rim.position.set(-1.6, 1.0, -2.0); scene.add(rim);
-  const rim2 = new THREE.DirectionalLight(0xFFCC88, 2.4);
-  rim2.position.set(1.4, 1.6, -2.2); scene.add(rim2);
-  const fill = new THREE.DirectionalLight(0x5a78b0, 1.0);
+  rim.userData.base = rimBase; rim.userData.gain = touch ? 3.2 : 2.6;
+  let rim2 = null;
+  if (!touch) {
+    rim2 = new THREE.DirectionalLight(0xFFCC88, 2.4);
+    rim2.position.set(1.4, 1.6, -2.2); scene.add(rim2);
+  }
+  const fill = new THREE.DirectionalLight(0x5a78b0, touch ? 1.25 : 1.0);
   fill.position.set(-2.2, -1.0, 1.6); scene.add(fill);
-  const accent = new THREE.PointLight(0xFFD8A0, 3.0, 10, 1.5);
+  const accent = new THREE.PointLight(0xFFD8A0, touch ? 3.8 : 3.0, 10, 1.5);
   accent.position.set(0.8, 1.4, 1.8); scene.add(accent);
-  const accent2 = new THREE.PointLight(0xFFE0B0, 2.0, 8, 1.8);
-  accent2.position.set(-0.6, 0.6, 1.6); scene.add(accent2);
+  if (!touch) {
+    const accent2 = new THREE.PointLight(0xFFE0B0, 2.0, 8, 1.8);
+    accent2.position.set(-0.6, 0.6, 1.6); scene.add(accent2);
+  }
   return { rim, rim2 };
 }
 

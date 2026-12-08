@@ -1,26 +1,32 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   APERTURE IRIS — First-load reveal (desktop) & route transitions
+   APERTURE IRIS — First-load reveal & route transitions
    Replaces the 9 s blurred-logo intro with a 7-blade SVG lens diaphragm
-   (5 blades on phones for route changes; no intro on phones or Reduce Motion).
+   (5 blades on phones; no intro under Reduce Motion or on repeat visits).
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* Initial dark cover held only until React mounts the closed iris on desktop
-   first load; skipped immediately on phones, Reduce Motion, and repeat visits. */
+/* Initial dark cover held only until React mounts the closed iris on first
+   load; skipped immediately under Reduce Motion and on repeat visits. */
 html.intro-seen #intro { display: none !important; }
-@media (prefers-reduced-motion: reduce), (max-width: 900px), (hover: none) {
+@media (prefers-reduced-motion: reduce) {
   #intro { display: none !important; }
 }
 
+/* Both covers take the large viewport (100lvh), so on iOS they also fill the
+   area behind the collapsing toolbar and the safe areas (viewport-fit=cover). */
 .intro {
   position: fixed;
-  inset: 0;
+  top: 0; left: 0; right: 0;
+  height: 100vh;
+  height: 100lvh;
   z-index: 10000;
   background: #0E0D0B;
 }
 
 .iris-overlay {
   position: fixed;
-  inset: 0;
+  top: 0; left: 0; right: 0;
+  height: 100vh;
+  height: 100lvh;
   z-index: 9500;
   pointer-events: none;
   overflow: hidden;
@@ -39,9 +45,9 @@ html.intro-seen #intro { display: none !important; }
   display: block;
 }
 .iris-fstop {
-  position: absolute;
-  right: 42px;
-  bottom: 40px;
+  position: fixed;
+  right: calc(42px + env(safe-area-inset-right, 0px));
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   gap: 10px;
@@ -51,6 +57,9 @@ html.intro-seen #intro { display: none !important; }
   letter-spacing: 0.2em;
   color: var(--ochre);
   pointer-events: none;
+}
+@media (max-width: 900px) {
+  .iris-fstop { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
 }
 .iris-fstop::before {
   content: "";

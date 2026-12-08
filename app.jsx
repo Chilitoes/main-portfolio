@@ -1,7 +1,7 @@
 // ============ Aperture Iris (first-load reveal + route transitions) ============
-// Desktop first load: 7-blade SVG lens diaphragm opens in 0.85 s with a balanced
-// ease-in-out so motion spreads evenly across the full duration, plus a gold f/1.4
-// tick. Skipped on phones, repeat visits, and Reduce Motion.
+// First load: SVG lens diaphragm (7 blades desktop / 5 phones) opens in 0.85 s
+// with a balanced ease-in-out so motion spreads evenly across the full duration,
+// plus a gold f/1.4 tick. Skipped on repeat visits and under Reduce Motion.
 // Route changes: 7 blades desktop / 5 blades phones; closes in 180 ms, swaps
 // behind the closed blades, opens in 260 ms. Under Reduce Motion, skipped in
 // favor of a 100 ms CSS opacity dissolve on .route-stage.
@@ -10,8 +10,8 @@ function ApertureIris({ leaving }) {
   const isPhone = () => window.matchMedia && window.matchMedia("(max-width: 900px), (hover: none)").matches;
 
   const [state, setState] = React.useState(() => {
-    if (isReduce() || isPhone() || sessionStorage.getItem("as-intro-seen")) return null;
-    return { mode: "intro", blades: 7 };
+    if (isReduce() || sessionStorage.getItem("as-intro-seen")) return null;
+    return { mode: "intro", blades: isPhone() ? 5 : 7 };
   });
 
   const ringRef = React.useRef(null);
@@ -50,7 +50,11 @@ function ApertureIris({ leaving }) {
 
     const { mode, blades } = state;
     const tanHalf = Math.tan(Math.PI / blades);
-    const W = window.innerWidth, H = window.innerHeight;
+    // The overlay's own box: on iOS it is the large viewport (behind the
+    // toolbar), which can be taller than innerHeight.
+    const box = ringRef.current && ringRef.current.ownerSVGElement
+      ? ringRef.current.ownerSVGElement.getBoundingClientRect() : null;
+    const W = (box && box.width) || window.innerWidth, H = (box && box.height) || window.innerHeight;
     const maxDim = Math.max(W, H, 1);
     const aMax = Math.hypot((1000 * W) / maxDim, (1000 * H) / maxDim) * 1.05;
 
@@ -74,6 +78,9 @@ function ApertureIris({ leaving }) {
     const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 
     if (mode === "intro") {
+      // Heavy first-load work (the WebGL camera) waits for "as-intro-done",
+      // so a 300 ms shader compile never freezes the opening blades.
+      window.__asIntroPlaying = true;
       apply(0);
       if (fstopRef.current) fstopRef.current.style.opacity = "1";
       sessionStorage.setItem("as-intro-seen", "1");
@@ -103,7 +110,12 @@ function ApertureIris({ leaving }) {
         rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
-      return () => { stopRaf(); window.removeEventListener("keydown", onKey); };
+      return () => {
+        stopRaf();
+        window.removeEventListener("keydown", onKey);
+        window.__asIntroPlaying = false;
+        window.dispatchEvent(new Event("as-intro-done"));
+      };
     }
 
     if (mode === "closing") {
