@@ -18,13 +18,13 @@
   <meta property="og:image:alt" content="Apps by Alston Shi: Kerbside, ChartDesk, and Crate">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Apps · Alston Shi">
-  <meta name="twitter:description" content="Small apps I'''ve built for everyday things: live bus arrivals, stock charts and a vinyl collection tracker.">
+  <meta name="twitter:description" content="Small apps I've built for everyday things: live bus arrivals, stock charts and a vinyl collection tracker.">
   <meta name="twitter:image" content="https://alstonshi.com/apps/media/og-apps.jpg">
   <link rel="icon" href="/personal/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
   <script>
     // The intro plays once per visit, and never for people who prefer less motion.
     try {
@@ -52,14 +52,50 @@
       <div class="hero-text">
         <h1><span class="line"><span class="rise" style="--d: 1">Small apps for</span></span>
           <span class="line"><span class="rise soft" style="--d: 2">everyday things.</span></span></h1>
-        <p class="lead rise" style="--d: 3">Alston Shi — photographer and developer in Singapore. Small apps I've built for everyday things.
-          They're free, open in any browser, and can be added to your home screen like a regular app.</p>
-        <p class="scroll-cue rise" style="--d: 4"><span></span>Scroll to explore</p>
+        <p class="lead rise" style="--d: 3">Live Singapore bus arrivals, unlimited stock charts, and a 3D vinyl crate — free web apps by Alston Shi that open in any browser and install to your home screen.</p>
+        <div class="hero-apps rise" style="--d: 4" aria-label="Launch or jump to an app">
+          <div class="hero-app" style="--tint: #c8102e">
+            <a class="hero-app-main" href="#kerbside">
+              <img src="/bus/icons/icon-192.png?v=2" width="40" height="40" alt="">
+              <span><strong>Kerbside</strong><small>Bus, MRT &amp; parking</small></span>
+            </a>
+            <a class="hero-app-go" href="/bus/" aria-label="Open Kerbside">Open <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-app" style="--tint: #2962ff">
+            <a class="hero-app-main" href="#chartdesk">
+              <img src="/trade/icon-192.png" width="40" height="40" alt="">
+              <span><strong>ChartDesk</strong><small>Stock &amp; crypto charts</small></span>
+            </a>
+            <a class="hero-app-go" href="/trade/" aria-label="Open ChartDesk">Open <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-app" style="--tint: #c93f0e">
+            <a class="hero-app-main" href="#crate">
+              <img src="/vinyl/icon-192.png" width="40" height="40" alt="">
+              <span><strong>Crate</strong><small>3D vinyl collection</small></span>
+            </a>
+            <a class="hero-app-go" href="/vinyl/" aria-label="Open Crate">Open <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <p class="scroll-cue rise" style="--d: 5"><span></span>Scroll to explore</p>
       </div>
-      <figure class="portrait">
-        <div class="portrait-img"><img src="/images/alston%20shi/_MG_5717-960.webp" width="960" height="1440" alt="Alston Shi"></div>
+      <figure class="hero-fan" aria-label="Previews of ChartDesk, Kerbside, and Crate">
+        <a class="fan-phone fan-left" href="#chartdesk" aria-label="Jump to ChartDesk">
+          <img src="media/trade.webp" width="786" height="1318" alt="ChartDesk stock chart preview" fetchpriority="high">
+        </a>
+        <a class="fan-phone fan-center" href="#kerbside" aria-label="Jump to Kerbside">
+          <img src="media/bus.webp?v=4" width="786" height="1318" alt="Kerbside 3D bus map preview" fetchpriority="high">
+        </a>
+        <a class="fan-phone fan-right" href="#crate" aria-label="Jump to Crate">
+          <img src="media/vinyl.webp" width="786" height="1318" alt="Crate 3D vinyl shelf preview" fetchpriority="high">
+        </a>
       </figure>
     </section>
+
+    <nav class="app-switcher" aria-label="Jump to app">
+      <a class="sw-link active" href="#kerbside" data-target="kerbside" style="--tint: #c8102e"><span class="sw-num">01</span> Kerbside</a>
+      <a class="sw-link" href="#chartdesk" data-target="chartdesk" style="--tint: #2962ff"><span class="sw-num">02</span> ChartDesk</a>
+      <a class="sw-link" href="#crate" data-target="crate" style="--tint: #c93f0e"><span class="sw-num">03</span> Crate</a>
+    </nav>
 
     <ol class="apps">
       <li id="kerbside" class="app" style="--tint: #c8102e">
@@ -208,6 +244,6 @@
 
   <button class="mini" type="button" aria-label="Back to the video"><video muted loop playsinline preload="none"></video></button>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

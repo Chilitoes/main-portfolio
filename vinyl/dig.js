@@ -130,11 +130,17 @@ const Dig = (() => {
       root.innerHTML = '<div class="empty"><h3>Nothing to dig through</h3><p>Add some records first.</p></div>';
       return;
     }
+    const isMouse = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     root.innerHTML = `
       <div class="dig">
         <div class="dig-info" aria-live="polite"><span class="mini-disc"></span><div style="min-width:0;flex:1"><div class="t"></div><div class="a"></div></div><div class="v"></div></div>
         <div class="dig-frame">
-        <span class="dig-hint">Scroll to flip · tap to pull out</span><span class="dig-count"></span>
+        <span class="dig-hint">Scroll to flip · ${isMouse ? 'click' : 'tap'} to pull out</span>
+        <div class="dig-nav">
+          <button type="button" class="dig-step dig-prev" aria-label="Previous record">‹</button>
+          <span class="dig-count"></span>
+          <button type="button" class="dig-step dig-next" aria-label="Next record">›</button>
+        </div>
         <div class="dig-scroller" tabindex="0" aria-label="Crate: scroll to flip through records, press Enter to pull one out">
           <div class="dig-stage">
             ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title)}</div><div class="spine-flat"><span>${esc(r.title)} · ${esc(r.artist)}</span></div><div class="shade"></div></div>`).join('')}
@@ -170,6 +176,7 @@ const Dig = (() => {
     const info = {
       t: root.querySelector('.dig-info .t'), a: root.querySelector('.dig-info .a'), v: root.querySelector('.dig-info .v'),
       n: root.querySelector('.dig-count'), disc: root.querySelector('.mini-disc'),
+      prev: root.querySelector('.dig-prev'), next: root.querySelector('.dig-next'),
     };
     let current = -1;
     let frame = null;
@@ -180,6 +187,10 @@ const Dig = (() => {
     const step = () => (sideways ? STEP_X : STEP);
     const pos = () => (sideways ? scroller.scrollLeft : scroller.scrollTop) / step();
     const goTo = (i, smooth = true) => scroller.scrollTo({ [sideways ? 'left' : 'top']: i * step(), behavior: smooth ? 'smooth' : 'auto' });
+    let wanted = null; // target of the last step click, until the scroll reaches it
+    const base = () => (wanted != null ? wanted : current < 0 ? 0 : current);
+    if (info.prev) info.prev.addEventListener('click', (e) => { e.stopPropagation(); wanted = Math.max(0, base() - 1); goTo(wanted); });
+    if (info.next) info.next.addEventListener('click', (e) => { e.stopPropagation(); wanted = Math.min(records.length - 1, base() + 1); goTo(wanted); });
 
     function placeUpright(el, i, d, f) {
       let rot, z, y, shadeA, opacity = 1;
@@ -247,6 +258,7 @@ const Dig = (() => {
         shades[i].style.opacity = shadeA;
       });
       const idx = Math.max(0, Math.min(records.length - 1, Math.round(f)));
+      if (wanted != null && idx === wanted) wanted = null;
       if (idx !== current) {
         current = idx;
         const r = records[idx];
@@ -254,6 +266,8 @@ const Dig = (() => {
         info.a.textContent = [r.artist, r.year, r.colored ? r.color || 'Coloured' : ''].filter(Boolean).join(' · ');
         info.v.innerHTML = r.value != null ? money(r.value) : 'No listings';
         info.n.textContent = `${idx + 1} / ${records.length}`;
+        if (info.prev) info.prev.disabled = idx <= 0;
+        if (info.next) info.next.disabled = idx >= records.length - 1;
         info.disc.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
         // Little pop on the mini disc. Web Animations, not a class toggle: restarting a CSS animation needs a
         // forced layout of the whole page, every time a record passes the front.

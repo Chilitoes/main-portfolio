@@ -89,11 +89,18 @@
     return json;
   }
 
+  function syncAuthNav() {
+    document.body.classList.toggle('signed-out', !state.session);
+  }
   function setSession(s) {
     state.session = s;
     state.mine = null;
     save(SESSION_KEY, s);
+    syncAuthNav();
   }
+  syncAuthNav();
+  const navSignIn = $('#navSignIn');
+  if (navSignIn) navSignIn.onclick = () => openSignIn();
 
   // ---------- sheet ----------
   const sheet = $('#sheet');
@@ -280,15 +287,15 @@
   };
   function landing(kind = 'crate') {
     const l = LANDINGS[kind] || LANDINGS.crate;
+    const isMouse = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     view.innerHTML = `
       <section class="landing">
-        <div class="disc-mark"></div>
         <h1>${l.title}</h1>
         <p>${l.text}</p>
         <ul class="feature-list">${l.points.map(([b, t]) => `<li><b>${b}</b> ${t}</li>`).join('')}</ul>
         <button class="btn primary" id="startBtn">Sign in or create an account</button>
       </section>
-      ${kind === 'crate' ? '<section class="demo"><div class="demo-head"><b>Try it</b><span>Flip through a sample crate. Tap the front record to pull it out.</span></div><div id="demoBox"></div></section>' : ''}`;
+      ${kind === 'crate' ? `<section class="demo"><div class="demo-head"><b>Try it</b><span>Flip through a sample crate. ${isMouse ? 'Click' : 'Tap'} the front record to pull it out.</span></div><div id="demoBox"></div></section>` : ''}`;
     $('#startBtn').onclick = () => openSignIn();
     if (kind === 'crate') showDemo();
   }
@@ -306,7 +313,7 @@
       box.innerHTML = '';
       Dig.mount(box, records, {
         art, esc, money, pctHtml, pct,
-        maxHeight: 520,
+        maxHeight: window.innerWidth >= 900 ? 400 : 480,
         onDetails: () => { toast('Sign in to start your own crate'); openSignIn(); },
         tracks: async (r) => {
           const [rel, pv] = await Promise.all([api('GET', '/releases/' + r.releaseId), api('GET', `/releases/${r.releaseId}/previews`).catch(() => ({ tracks: [] }))]);
