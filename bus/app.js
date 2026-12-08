@@ -5508,17 +5508,31 @@ function _sgTiltBtn(viewId, getMap) {
     b3.classList.toggle("active", is3d);
     b3.setAttribute("aria-pressed", String(is3d));
   };
+  // Keep the toggle true to the map when the user tilts it by hand (pinch / right-drag).
+  const watch = (m) => {
+    if (!(m instanceof GLMap) || m._tiltWatched || !m._gl) return;
+    m._tiltWatched = true;
+    m._gl.on("pitchend", () => {
+      const tilted = m._gl.getPitch() > 5;
+      m._pitched = tilted;
+      m._el.classList.toggle("sg-tilted", tilted);
+      if (getMap() === m) sync(tilted);
+    });
+  };
   const m0 = getMap();
+  watch(m0);
   sync(m0 instanceof GLMap ? !!m0._pitched : true);
   b2.addEventListener("click", () => {
     const m = getMap(); if (!(m instanceof GLMap)) return;
-    if (m._pitched) m.setTilt(false);
-    sync(!!m._pitched);
+    watch(m);
+    m.setTilt(false);
+    sync(false);
   });
   b3.addEventListener("click", () => {
     const m = getMap(); if (!(m instanceof GLMap)) return;
-    if (!m._pitched) m.setTilt(true);
-    sync(!!m._pitched);
+    watch(m);
+    m.setTilt(true);
+    sync(true);
   });
   wrap.append(b2, b3);
   view.appendChild(wrap);
