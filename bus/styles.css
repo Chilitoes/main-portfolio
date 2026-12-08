@@ -1875,12 +1875,24 @@ th.num, td.num { text-align: right; }
 .cp-lvl-bars i:nth-child(4) { height: 11px; }
 .cp-lvl-clear i:nth-child(-n+1), .cp-lvl-moderate i:nth-child(-n+2),
 .cp-lvl-busy i:nth-child(-n+3), .cp-lvl-jammed i { opacity: 1; }
+/* "Tell me when it eases": red outlined pill; once set, a calm grey pill with a
+   green tick (tap again to cancel), so it never reads as a traffic level */
 .cp-lvl-alert {
-  font: inherit; font-size: .72rem; font-weight: 600; color: var(--accent);
-  background: none; border: none; padding: .1rem 0; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 38px; padding: 0 .85rem;
+  font: inherit; font-size: .78rem; font-weight: 700; white-space: nowrap;
+  color: var(--accent); background: var(--surface);
+  border: 1.5px solid var(--accent); border-radius: 999px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .15s, color .15s, opacity .15s;
 }
-.cp-lvl-alert.on { color: var(--ink-2); }
-.cp-lvl-alert:disabled { opacity: .5; }
+.cp-lvl-alert svg { flex-shrink: 0; }
+.cp-lvl-alert:active { background: var(--accent-soft); }
+.cp-lvl-alert:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.cp-lvl-alert.on { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
+.cp-lvl-alert.on svg { color: var(--good); }
+.cp-lvl-alert.on:active { background: var(--line); }
+.cp-lvl-alert:disabled { opacity: .5; cursor: progress; }
 .cp-lvl-note, .cp-lvl-collect { font-size: .72rem; color: var(--ink-3); margin: .6rem 0 0; line-height: 1.4; }
 .cp-lvl-collect { margin-top: .3rem; }
 

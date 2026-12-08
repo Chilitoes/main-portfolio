@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.2.78";
+const APP_VERSION = "1.2.79";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -1325,6 +1325,8 @@ const CP_DAYS     = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const CP_ALERTS_KEY = "sgbus_cp_alerts";   // {"woodlands/in": {id, exp}}
 const CP_ALERT_MS = 3 * 3600_000;          // server keeps it 3 h (push_routes.ALERT_TTL)
 const _cpHist = {};                        // checkpoint → {at, data}
+const CP_BELL  = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+const CP_CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
 function _cpAlerts() {
   let a = {};
@@ -1354,9 +1356,9 @@ function _renderLevels(key, levels) {
     const ago = lv ? Math.max(0, Math.round((Date.now() - new Date(lv.measured_at)) / 60000)) : 0;
     const sub = lv ? `Updated ${ago < 1 ? "just now" : `${ago} min ago`}` : "No camera reading right now";
     const btn = alerts[k]
-      ? `<button class="cp-lvl-alert on" data-cp="${key}" data-dir="${d}">Alert set · Cancel</button>`
+      ? `<button class="cp-lvl-alert on" data-cp="${key}" data-dir="${d}" aria-pressed="true">${CP_CHECK}<span>Alert set · Cancel</span></button>`
       : (lv && lv.level_index >= 2 && canPush)
-        ? `<button class="cp-lvl-alert" data-cp="${key}" data-dir="${d}">Tell me when it eases</button>` : "";
+        ? `<button class="cp-lvl-alert" data-cp="${key}" data-dir="${d}" aria-pressed="false">${CP_BELL}<span>Tell me when it eases</span></button>` : "";
     return `<div class="cp-lvl-row">
       <div class="cp-lvl-info"><div class="cp-lvl-dir">${CP_DIR_TX[d]}</div><div class="cp-lvl-sub">${sub}</div></div>
       <div class="cp-lvl-right">${_cpChip(lv?.level)}${btn}</div>
@@ -1378,6 +1380,8 @@ async function _toggleCpAlert(btn) {
     toast("Alert cancelled");
   } else {
     btn.disabled = true;
+    const label = btn.querySelector("span");
+    if (label) label.textContent = "Setting alert…";
     let id = null;
     try {
       const subscription = await _pushSubscription();
@@ -1389,6 +1393,7 @@ async function _toggleCpAlert(btn) {
     } catch {}
     if (!id) {
       btn.disabled = false;
+      if (label) label.textContent = "Tell me when it eases";
       toast("Couldn't set the alert. Allow notifications for Kerbside (on iPhone, add it to the Home Screen first).");
       return;
     }
