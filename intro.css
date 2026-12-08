@@ -1,17 +1,19 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   APERTURE IRIS — First-load reveal & route transitions
-   Replaces the 9 s blurred-logo intro with a 7-blade SVG lens diaphragm
-   (5 blades on phones; no intro under Reduce Motion or on repeat visits).
+   VIEWFINDER + APERTURE IRIS — First-load reveal (~3.08 s) & route changes
+   Beat 1 (0.00–0.92 s): camera viewfinder draws + AF hunts & locks green
+   Beat 2 (0.92–2.23 s): 3 staggered shutter-capture photos + 150 ms settle
+   Beat 3 (2.23–3.08 s): SVG lens diaphragm opens (7 desktop / 5 phones)
+   Skipped on repeat visits (as-intro-seen) and under Reduce Motion.
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* Initial dark cover held only until React mounts the closed iris on first
+/* Initial dark cover held only until React mounts the intro overlay on first
    load; skipped immediately under Reduce Motion and on repeat visits. */
 html.intro-seen #intro { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #intro { display: none !important; }
 }
 
-/* Both covers take the large viewport (100lvh), so on iOS they also fill the
+/* Outer covers take the large viewport (100lvh), so on iOS they also fill the
    area behind the collapsing toolbar and the safe areas (viewport-fit=cover). */
 .intro {
   position: fixed;
@@ -43,9 +45,318 @@ html.intro-seen #intro { display: none !important; }
   width: 100%;
   height: 100%;
   display: block;
+  z-index: 1;
+  pointer-events: none;
 }
+
+/* ─── Beat 1 & 2 Stage (sits above the closed SVG iris blades) ────────── */
+/* Opacity-only transition on .ivf-stage so it never creates a transform
+   containing block for the position: fixed .ivf-safe viewport frame. */
+.ivf-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #050503;
+  pointer-events: none;
+  transition: opacity 0.15s ease-out;
+}
+.ivf-stage.ivf-out {
+  opacity: 0;
+}
+.ivf-stage.ivf-gone {
+  opacity: 0;
+  visibility: hidden;
+}
+.ivf-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(20, 18, 15, 0.85) 0%, rgba(14, 13, 11, 0.94) 55%, #050503 100%);
+  pointer-events: none;
+}
+
+/* Visible-viewport safe container: anchored to the visible viewport on iOS,
+   not 100lvh, so HUD readouts, corners, AF bracket, and photos stay clear of
+   the dynamic toolbar and safe areas. */
+.ivf-safe {
+  position: fixed;
+  inset: 0;
+  padding:
+    calc(36px + env(safe-area-inset-top, 0px))
+    calc(42px + env(safe-area-inset-right, 0px))
+    calc(36px + env(safe-area-inset-bottom, 0px))
+    calc(42px + env(safe-area-inset-left, 0px));
+  pointer-events: none;
+  transition: transform 0.15s ease-out;
+}
+.ivf-stage.ivf-out .ivf-safe {
+  transform: scale(0.985);
+}
+
+.ivf-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.28s ease-out;
+}
+.ivf-stage.ivf-s1 .ivf-frame {
+  opacity: 0.24;
+}
+
+/* Viewfinder lines — transform-only scaleX / scaleY */
+.ivf-line {
+  position: absolute;
+  display: block;
+}
+.ivf-h {
+  left: 3%;
+  width: 94%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(200, 162, 101, 0.52) 16%, rgba(200, 162, 101, 0.52) 84%, transparent 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: ivf-draw-x 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ivf-v {
+  top: 3%;
+  height: 94%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent 0%, rgba(200, 162, 101, 0.52) 16%, rgba(200, 162, 101, 0.52) 84%, transparent 100%);
+  transform: scaleY(0);
+  transform-origin: top center;
+  animation: ivf-draw-y 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ivf-h.h1 { top: 18%; animation-delay: 0.04s; }
+.ivf-h.h2 { top: 82%; animation-delay: 0.10s; }
+.ivf-v.v1 { left: 20%; animation-delay: 0.14s; }
+.ivf-v.v2 { left: 74%; animation-delay: 0.19s; }
+
+@keyframes ivf-draw-x { to { transform: scaleX(1); } }
+@keyframes ivf-draw-y { to { transform: scaleY(1); } }
+
+/* 4 corner L-brackets — transform-only scaleX / scaleY */
+.ivf-c {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+}
+.ivf-c i {
+  position: absolute;
+  display: block;
+  background: rgba(200, 162, 101, 0.9);
+}
+.ivf-c .h { width: 24px; height: 1px; transform: scaleX(0); animation: ivf-draw-x 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ivf-c .v { width: 1px; height: 24px; transform: scaleY(0); animation: ivf-draw-y 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.ivf-c.tl { top: 0; left: 0; }
+.ivf-c.tl .h { top: 0; left: 0; transform-origin: left center; animation-delay: 0.08s; }
+.ivf-c.tl .v { top: 0; left: 0; transform-origin: top center; animation-delay: 0.08s; }
+
+.ivf-c.tr { top: 0; right: 0; }
+.ivf-c.tr .h { top: 0; right: 0; transform-origin: right center; animation-delay: 0.12s; }
+.ivf-c.tr .v { top: 0; right: 0; transform-origin: top center; animation-delay: 0.12s; }
+
+.ivf-c.bl { bottom: 0; left: 0; }
+.ivf-c.bl .h { bottom: 0; left: 0; transform-origin: left center; animation-delay: 0.16s; }
+.ivf-c.bl .v { bottom: 0; left: 0; transform-origin: bottom center; animation-delay: 0.16s; }
+
+.ivf-c.br { bottom: 0; right: 0; }
+.ivf-c.br .h { bottom: 0; right: 0; transform-origin: right center; animation-delay: 0.20s; }
+.ivf-c.br .v { bottom: 0; right: 0; transform-origin: bottom center; animation-delay: 0.20s; }
+
+/* Center AF focus bracket — 2 hunt pulses, then crisp #7FE0A0 lock */
+.ivf-af {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 112px;
+  height: 112px;
+  transform: translate(-50%, -50%);
+  animation: ivf-af-hunt 0.56s cubic-bezier(0.25, 0.1, 0.25, 1) 0.06s both;
+}
+.ivf-af .b {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid rgba(232, 224, 208, 0.85);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.ivf-af .b.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.ivf-af .b.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+.ivf-af .b.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+.ivf-af .b.br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+
+.ivf-af .dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(232, 224, 208, 0.65);
+  transform: translate(-50%, -50%);
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ivf-af-tag {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 14px);
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  white-space: nowrap;
+  color: rgba(200, 162, 101, 0.72);
+  transition: color 0.16s ease;
+}
+.ivf-af-tag .t-lock { display: none; }
+
+@keyframes ivf-af-hunt {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(1.26); }
+  16%  { opacity: 1; transform: translate(-50%, -50%) scale(1.16); }
+  40%  { opacity: 0.92; transform: translate(-50%, -50%) scale(0.91); }
+  66%  { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  88%  { opacity: 0.95; transform: translate(-50%, -50%) scale(0.95); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+}
+
+.ivf-stage.ivf-locked .ivf-af {
+  animation: ivf-af-lock 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ivf-af-lock {
+  0%   { transform: translate(-50%, -50%) scale(1.10); }
+  55%  { transform: translate(-50%, -50%) scale(0.94); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+.ivf-stage.ivf-locked .ivf-af .b {
+  border-color: #7FE0A0;
+}
+.ivf-stage.ivf-locked .ivf-af .dot {
+  background: #7FE0A0;
+  box-shadow: 0 0 10px #7FE0A0;
+}
+.ivf-stage.ivf-locked .ivf-af-tag {
+  color: #7FE0A0;
+}
+.ivf-stage.ivf-locked .ivf-af-tag .t-hunt { display: none; }
+.ivf-stage.ivf-locked .ivf-af-tag .t-lock { display: inline; }
+
+/* Camera HUD readouts inside safe viewfinder corners */
+.ivf-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ivf-hud-item {
+  position: absolute;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: rgba(200, 162, 101, 0.9);
+  opacity: 0;
+  animation: ivf-hud-in 0.28s ease-out both;
+}
+.ivf-hud-item.ss    { top: 10px;    left: 14px;  animation-delay: 0.14s; }
+.ivf-hud-item.exp   { top: 10px;    right: 14px; animation-delay: 0.20s; }
+.ivf-hud-item.iso   { bottom: 10px; left: 14px;  animation-delay: 0.24s; }
+.ivf-hud-item.fstop { bottom: 10px; right: 14px; animation-delay: 0.28s; }
+@keyframes ivf-hud-in { to { opacity: 1; } }
+
+/* ─── Beat 2: 3 Staggered Photo Captures ──────────────────────────────── */
+.ivf-shots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ivf-shot {
+  position: absolute;
+  overflow: hidden;
+  background: #141210;
+  border: 1px solid rgba(200, 162, 101, 0.24);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.ivf-shot picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ivf-shot-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ivf-shot-left .ivf-shot-img,
+.ivf-shot-right .ivf-shot-img {
+  object-position: center 22%;
+}
+
+/* Desktop asymmetric editorial trio inside the viewfinder */
+.ivf-shot-main {
+  left: 23%;
+  top: 26%;
+  width: min(46vw, 620px);
+  height: 46%;
+  z-index: 2;
+}
+.ivf-shot-left {
+  left: 7%;
+  top: 17%;
+  width: min(20vw, 240px);
+  height: 44%;
+  z-index: 1;
+}
+.ivf-shot-right {
+  right: 7%;
+  top: 20%;
+  width: min(23vw, 290px);
+  height: 54%;
+  z-index: 3;
+}
+
+.ivf-shutter-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(243, 236, 222, 0.2);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes ivf-shot-in {
+  0%   { opacity: 0; transform: scale(1.065); filter: blur(6px) brightness(1.14); }
+  24%  { opacity: 1;                          filter: blur(2.5px) brightness(1.04); }
+  100% { opacity: 1; transform: scale(1);     filter: blur(0) brightness(1); }
+}
+@keyframes ivf-shot-in-phone {
+  0%   { opacity: 0; transform: scale(1.05); filter: blur(2.5px); }
+  35%  { opacity: 1;                         filter: blur(1px); }
+  70%  { opacity: 1;                         filter: blur(0); }
+  100% { opacity: 1; transform: scale(1);    filter: blur(0); }
+}
+@keyframes ivf-flash {
+  0%   { opacity: 0; }
+  25%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.ivf-stage.ivf-s1 .ivf-shot-main  { animation: ivf-shot-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ivf-stage.ivf-s2 .ivf-shot-left  { animation: ivf-shot-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ivf-stage.ivf-s3 .ivf-shot-right { animation: ivf-shot-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.ivf-stage.ivf-s1 .ivf-shot-main .ivf-shutter-flash,
+.ivf-stage.ivf-s2 .ivf-shot-left .ivf-shutter-flash,
+.ivf-stage.ivf-s3 .ivf-shot-right .ivf-shutter-flash {
+  animation: ivf-flash 0.22s ease-out both;
+}
+
+/* ─── Beat 3: Aperture f-stop tick (anchored to visible viewport) ─────── */
 .iris-fstop {
   position: fixed;
+  z-index: 3;
   right: calc(42px + env(safe-area-inset-right, 0px));
   bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   display: flex;
@@ -57,15 +368,81 @@ html.intro-seen #intro { display: none !important; }
   letter-spacing: 0.2em;
   color: var(--ochre);
   pointer-events: none;
-}
-@media (max-width: 900px) {
-  .iris-fstop { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+  opacity: 0;
 }
 .iris-fstop::before {
   content: "";
   width: 22px;
   height: 1px;
   background: var(--ochre);
+}
+
+/* ─── Phones (<= 900px): portrait framing + lighter blur ──────────────── */
+@media (max-width: 900px) {
+  .ivf-safe {
+    padding:
+      calc(22px + env(safe-area-inset-top, 0px))
+      calc(18px + env(safe-area-inset-right, 0px))
+      calc(26px + env(safe-area-inset-bottom, 0px))
+      calc(18px + env(safe-area-inset-left, 0px));
+  }
+  .ivf-h.h1 { top: 20%; }
+  .ivf-h.h2 { top: 80%; }
+  .ivf-v.v1 { left: 26%; }
+  .ivf-v.v2 { left: 74%; }
+  .ivf-c { width: 18px; height: 18px; }
+  .ivf-c .h { width: 18px; }
+  .ivf-c .v { height: 18px; }
+  .ivf-af { width: 92px; height: 92px; }
+  .ivf-af .b { width: 16px; height: 16px; }
+  .ivf-hud-item { font-size: 10px; letter-spacing: 0.16em; }
+  .ivf-hud-item.ss    { top: 8px;    left: 10px; }
+  .ivf-hud-item.exp   { top: 8px;    right: 10px; }
+  .ivf-hud-item.iso   { bottom: 8px; left: 10px; }
+  .ivf-hud-item.fstop { bottom: 8px; right: 10px; }
+
+  /* Centered portrait cluster inside the viewfinder safe area */
+  .ivf-shots {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: min(86vw, 360px);
+    height: min(70svh, 520px);
+    transform: translate(-50%, -50%);
+  }
+  .ivf-shot-main {
+    left: 0;
+    top: 4%;
+    width: 84%;
+    height: 42%;
+    z-index: 2;
+  }
+  .ivf-shot-left {
+    left: 4%;
+    top: auto;
+    bottom: 4%;
+    width: 46%;
+    height: 48%;
+    z-index: 1;
+  }
+  .ivf-shot-right {
+    right: 0;
+    top: auto;
+    bottom: 8%;
+    width: 48%;
+    height: 50%;
+    z-index: 3;
+  }
+
+  /* Shorter, lighter focus pull on phones so 4x CPU stays smooth */
+  .ivf-stage.ivf-s1 .ivf-shot-main  { animation: ivf-shot-in-phone 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .ivf-stage.ivf-s2 .ivf-shot-left  { animation: ivf-shot-in-phone 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .ivf-stage.ivf-s3 .ivf-shot-right { animation: ivf-shot-in-phone 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  .iris-fstop {
+    right: calc(24px + env(safe-area-inset-right, 0px));
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

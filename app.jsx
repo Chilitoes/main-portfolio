@@ -1,10 +1,19 @@
-// ============ Aperture Iris (first-load reveal + route transitions) ============
-// First load: SVG lens diaphragm (7 blades desktop / 5 phones) opens in 0.85 s
-// with a balanced ease-in-out so motion spreads evenly across the full duration,
-// plus a gold f/1.4 tick. Skipped on repeat visits and under Reduce Motion.
-// Route changes: 7 blades desktop / 5 blades phones; closes in 180 ms, swaps
-// behind the closed blades, opens in 260 ms. Under Reduce Motion, skipped in
-// favor of a 100 ms CSS opacity dissolve on .route-stage.
+// ============ Opening Intro + Aperture Iris (first-load & route transitions) ============
+// First load (~3.08 s, desktop & phones):
+//   Beat 1 (0.00–0.92 s): viewfinder frame draws + center AF hunts & locks green
+//   Beat 2 (0.92–2.23 s): 3 staggered shutter-capture photos pop in, then settle
+//   Beat 3 (2.23–3.08 s): SVG lens diaphragm (7 blades desktop / 5 phones) opens
+// Skippable at any beat (click/tap, Escape, Enter). Skipped on repeat visits and
+// under Reduce Motion.
+// Route changes: fast iris-only (7 blades desktop / 5 blades phones; closes in
+// 180 ms, swaps behind closed blades, opens in 260 ms). Under Reduce Motion,
+// skipped in favor of a 100 ms CSS opacity dissolve on .route-stage.
+const INTRO_SHOTS = [
+  { id: "main", base: "images/Japan/IMG_0393" },
+  { id: "left", base: "images/Japan/IMG_1282" },
+  { id: "right", base: "images/Singapore/IMG_6462" },
+];
+
 function ApertureIris({ leaving }) {
   const isReduce = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isPhone = () => window.matchMedia && window.matchMedia("(max-width: 900px), (hover: none)").matches;
@@ -18,6 +27,7 @@ function ApertureIris({ leaving }) {
   const bladeRefs = React.useRef([]);
   const edgeRefs = React.useRef([]);
   const fstopRef = React.useRef(null);
+  const stageRef = React.useRef(null);
   const openRef = React.useRef(state ? 0 : 1);
   const rafRef = React.useRef(null);
   const prevLeaving = React.useRef(false);
@@ -79,14 +89,26 @@ function ApertureIris({ leaving }) {
 
     if (mode === "intro") {
       // Heavy first-load work (the WebGL camera) waits for "as-intro-done",
-      // so a 300 ms shader compile never freezes the opening blades.
+      // so a 300 ms shader compile never freezes the opening sequence.
       window.__asIntroPlaying = true;
       apply(0);
-      if (fstopRef.current) fstopRef.current.style.opacity = "1";
+      if (fstopRef.current) fstopRef.current.style.opacity = "0";
       sessionStorage.setItem("as-intro-seen", "1");
       window.hideLoader();
-      const dur = 850;
-      let elapsed = 0, lastNow = null;
+
+      // Single clamped rAF timeline keeps Beats 1–2 and Beat 3 iris in lockstep
+      // even under CPU throttling, with zero React re-renders.
+      const T_LOCK = 600;
+      const T_S1 = 920;
+      const T_S2 = 1220;
+      const T_S3 = 1520;
+      const T_OUT = 2080;
+      const T_IRIS = 2230;
+      const IRIS_DUR = 850;
+
+      const stage = stageRef.current;
+      let elapsed = 0, lastNow = null, step = 0;
+
       const finish = () => {
         stopRaf();
         openRef.current = 1;
@@ -94,19 +116,34 @@ function ApertureIris({ leaving }) {
       };
       const onKey = (e) => { if (e.key === "Escape" || e.key === "Enter") finish(); };
       window.addEventListener("keydown", onKey);
+
       const tick = (now) => {
-        // Clamp per-frame dt so a first-load WebGL shader compile never causes
-        // the 0.85 s iris opening to jump straight to the end in one frame.
         if (lastNow != null) elapsed += Math.min(40, Math.max(0, now - lastNow));
         lastNow = now;
-        const raw = Math.min(1, elapsed / dur);
-        // Sine ease-in-out spreads the opening evenly across the full 0.85 s
-        apply(easeInOutSine(raw));
-        if (fstopRef.current) {
-          const fo = raw < 0.65 ? 1 : Math.max(0, 1 - (raw - 0.65) / 0.3);
-          fstopRef.current.style.opacity = fo.toFixed(3);
+
+        if (stage) {
+          if (step < 1 && elapsed >= T_LOCK) { stage.classList.add("ivf-locked"); step = 1; }
+          if (step < 2 && elapsed >= T_S1)   { stage.classList.add("ivf-s1"); step = 2; }
+          if (step < 3 && elapsed >= T_S2)   { stage.classList.add("ivf-s2"); step = 3; }
+          if (step < 4 && elapsed >= T_S3)   { stage.classList.add("ivf-s3"); step = 4; }
+          if (step < 5 && elapsed >= T_OUT)  { stage.classList.add("ivf-out"); step = 5; }
+          if (step < 6 && elapsed >= T_IRIS) { stage.classList.add("ivf-gone"); step = 6; }
         }
-        if (raw >= 1) { finish(); return; }
+
+        if (elapsed >= T_OUT && elapsed < T_IRIS) {
+          if (fstopRef.current) {
+            fstopRef.current.style.opacity = Math.min(1, (elapsed - T_OUT) / (T_IRIS - T_OUT)).toFixed(3);
+          }
+        } else if (elapsed >= T_IRIS) {
+          const raw = Math.min(1, (elapsed - T_IRIS) / IRIS_DUR);
+          // Sine ease-in-out spreads the opening evenly across the full 0.85 s
+          apply(easeInOutSine(raw));
+          if (fstopRef.current) {
+            const fo = raw < 0.65 ? 1 : Math.max(0, 1 - (raw - 0.65) / 0.3);
+            fstopRef.current.style.opacity = fo.toFixed(3);
+          }
+          if (raw >= 1) { finish(); return; }
+        }
         rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
@@ -200,6 +237,60 @@ function ApertureIris({ leaving }) {
           ))}
         </g>
       </svg>
+      {mode === "intro" && (
+        <div className="ivf-stage" ref={stageRef}>
+          <div className="ivf-vignette" />
+          <div className="ivf-safe">
+            <div className="ivf-frame">
+              <span className="ivf-line ivf-h h1" />
+              <span className="ivf-line ivf-h h2" />
+              <span className="ivf-line ivf-v v1" />
+              <span className="ivf-line ivf-v v2" />
+              <span className="ivf-c tl"><i className="h" /><i className="v" /></span>
+              <span className="ivf-c tr"><i className="h" /><i className="v" /></span>
+              <span className="ivf-c bl"><i className="h" /><i className="v" /></span>
+              <span className="ivf-c br"><i className="h" /><i className="v" /></span>
+              <div className="ivf-af">
+                <span className="b tl" />
+                <span className="b tr" />
+                <span className="b bl" />
+                <span className="b br" />
+                <span className="dot" />
+                <span className="ivf-af-tag">
+                  <span className="t-hunt">AF</span>
+                  <span className="t-lock">AF LOCK</span>
+                </span>
+              </div>
+              <div className="ivf-hud">
+                <span className="ivf-hud-item ss">1/250</span>
+                <span className="ivf-hud-item exp">EXP +0.3</span>
+                <span className="ivf-hud-item iso">ISO 1600</span>
+                <span className="ivf-hud-item fstop">f/1.4</span>
+              </div>
+            </div>
+            <div className="ivf-shots">
+              {INTRO_SHOTS.map((s) => (
+                <div key={s.id} className={"ivf-shot ivf-shot-" + s.id}>
+                  <picture>
+                    <source media="(max-width: 900px)" type="image/avif" srcSet={s.base + "-480.avif"} />
+                    <source media="(max-width: 900px)" type="image/webp" srcSet={s.base + "-480.webp"} />
+                    <source type="image/avif" srcSet={s.base + "-960.avif"} />
+                    <source type="image/webp" srcSet={s.base + "-960.webp"} />
+                    <img
+                      className="ivf-shot-img"
+                      src={s.base + ".JPG"}
+                      alt=""
+                      decoding="async"
+                      fetchpriority="high"
+                    />
+                  </picture>
+                  <span className="ivf-shutter-flash" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {mode === "intro" && <div className="iris-fstop" ref={fstopRef}>f/1.4</div>}
     </div>
   );
