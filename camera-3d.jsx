@@ -80,7 +80,7 @@ function CamStill({ n, className, alt = "" }) {
 function Camera3D({ onOpenLightbox }) {
   const mode = React.useMemo(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "static";
-    if (window.matchMedia("(hover: none), (max-width: 760px)").matches || typeof THREE === "undefined") return "stills";
+    if (window.matchMedia("(hover: none), (max-width: 900px)").matches || typeof THREE === "undefined") return "stills";
     return "webgl";
   }, []);
   const lcdIdx = window.PORTFOLIO.indexOf(window.PORTFOLIO_BY_FILE[CAM_LCD_FILE]);
