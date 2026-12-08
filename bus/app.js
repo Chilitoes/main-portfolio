@@ -1335,20 +1335,22 @@ function _cpAlerts() {
 function _cpAlertsSave(a) { try { localStorage.setItem(CP_ALERTS_KEY, JSON.stringify(a)); } catch {} }
 
 function _cpChip(level) {
-  if (!CP_LEVEL_TX[level]) return `<span class="cp-lvl cp-lvl-none">No reading</span>`;
+  if (!CP_LEVELS.includes(level)) return `<span class="cp-lvl cp-lvl-none">No reading</span>`;
   return `<span class="cp-lvl cp-lvl-${level}"><span class="cp-lvl-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${CP_LEVEL_TX[level]}</span>`;
 }
 
 function _renderLevels(key, levels) {
   const el = $(`cp-level-${key}`);
   if (!el) return;
-  if (!levels) { hide(el); return; }          // backend without levels yet
+  const hd = $(`cp-now-hd-${key}`);
+  if (!levels) { hide(el); hide(hd); return; }   // backend without levels yet
+  show(hd);
   const alerts = _cpAlerts();
   const canPush = "serviceWorker" in navigator && "PushManager" in window;
   el.innerHTML = ["out", "in"].map((d) => {
     const lv = levels[d];
     const k = `${key}/${d}`;
-    if (lv && lv.level_index <= 1) delete alerts[k];   // eased: the push has gone (or is about to)
+    // Keep the local record until its exp: the server needs two good readings before it sends.
     const ago = lv ? Math.max(0, Math.round((Date.now() - new Date(lv.measured_at)) / 60000)) : 0;
     const sub = lv ? `Updated ${ago < 1 ? "just now" : `${ago} min ago`}` : "No camera reading right now";
     const btn = alerts[k]
@@ -1450,7 +1452,7 @@ function _renderWeek(key, h) {
     heat.setAttribute("aria-label", `Typical traffic ${CP_DIR_MID[dir]}, Monday to Sunday`);
     heat.setAttribute("role", "img");
     heat.innerHTML = h.grid[dir].map((row, i) => `<div class="cp-heat-row"><span class="cp-heat-day">${CP_DAYS[i]}</span><div class="cp-heat-cells">${
-      row.map((v) => `<i class="${v == null ? "lx" : `l${v}`}"></i>`).join("")}</div></div>`).join("");
+      row.map((v) => `<i class="${v == null || !(Number(v) >= 0 && Number(v) <= 3) ? "lx" : `l${Number(v)}`}"></i>`).join("")}</div></div>`).join("");
   };
   const check = () => {
     const day = +wk.querySelector(".cp-check-day").value;
