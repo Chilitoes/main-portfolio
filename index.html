@@ -136,90 +136,28 @@
   <script defer src="lib/react-dom.production.min.js?v=1831"></script>
 </head>
 <body class="theme-dark">
-  <!-- Grain overlay: SVG turbulence filter, fixed to viewport -->
+  <!-- Grain overlay: static 128x128 seamless PNG tile on desktop (off on phones / Reduce Motion) -->
   <div class="grain" aria-hidden="true"></div>
 
-  <!-- Skip cinematic intro on subsequent navigations within the session -->
+  <!-- Skip opening iris on phones, Reduce Motion, or repeat visits in this session -->
   <script>
-    // Reduce Motion: no intro at all (its animations are zeroed, which left a blank
-    // black overlay up for the full 7.5 s timer).
     if (sessionStorage.getItem('as-intro-seen') ||
-        (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        (window.matchMedia && (
+          matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          matchMedia('(max-width: 900px), (hover: none)').matches
+        ))) {
       document.documentElement.classList.add('intro-seen');
     }
-    // Failsafe: if React never loads, hideLoader() is never called and
-    // the intro would cover the site forever. Force-dismiss after 12 s if the
-    // app hasn't mounted.
+    // Failsafe: if React never mounts, remove the initial dark cover after 3 s.
     setTimeout(function () {
       var app = document.getElementById('app');
       var intro = document.getElementById('intro');
       if (intro && app && !app.childElementCount) intro.remove();
-    }, 12000);
+    }, 3000);
   </script>
 
-  <!-- Cinematic intro v2 -->
-  <div id="intro" class="intro" role="presentation" aria-hidden="true">
-
-    <!-- Scene 1: Atmosphere -->
-    <div class="i-grain"></div>
-    <div class="i-vignette"></div>
-    <div class="i-diag-leak"></div>
-    <div class="i-focus-sq"></div>
-
-    <!-- Scene 2: Viewfinder -->
-    <div class="i-vf">
-      <div class="i-vfl i-vfl-h h1"></div>
-      <div class="i-vfl i-vfl-h h2"></div>
-      <div class="i-vfl i-vfl-v v1"></div>
-      <div class="i-vfl i-vfl-v v2"></div>
-      <div class="i-vfl i-vfl-h h3"></div>
-      <div class="i-vfl i-vfl-v v3"></div>
-      <div class="i-vfc tl"><span class="h"></span><span class="v"></span></div>
-      <div class="i-vfc tr"><span class="h"></span><span class="v"></span></div>
-      <div class="i-vfc bl"><span class="h"></span><span class="v"></span></div>
-      <div class="i-vfc br"><span class="h"></span><span class="v"></span></div>
-      <div class="i-vf-fp fp1"></div>
-      <div class="i-vf-fp fp2"></div>
-    </div>
-    <div class="i-ui">
-      <div class="i-ui-item iso">ISO 1600</div>
-      <div class="i-ui-item fstop">f / 1.4</div>
-      <div class="i-ui-item ss">1/250</div>
-      <div class="i-ui-item exp">EXP +0.3</div>
-    </div>
-
-    <!-- Scene 3: Editorial images -->
-    <div class="i-imgs">
-      <div class="i-img-bg"></div>
-      <div class="i-img-main"></div>
-      <div class="i-img-l"></div>
-      <div class="i-img-r"></div>
-      <div class="i-rack-focus"></div>
-    </div>
-
-    <!-- Scene 4: Accents -->
-    <div class="i-edge-t"></div>
-    <div class="i-edge-b"></div>
-    <div class="i-flare"></div>
-
-    <!-- Scene 5: Typography -->
-    <div class="i-tag">
-      <p class="i-name">Alston <em>Shi</em></p>
-      <p class="i-sub">Photography &nbsp;&middot;&nbsp; Est.&nbsp;2020</p>
-    </div>
-
-    <!-- Scene 6: Logo -->
-    <div class="i-logo-bg-leak"></div>
-    <div class="i-logo"><span class="al-a">A</span><em class="al-s">S</em></div>
-
-    <!-- Exit -->
-    <div class="i-snap"></div>
-
-    <!-- Loading progress bar -->
-    <div class="i-loadbar-track"><div class="i-loadbar"></div></div>
-
-    <button class="i-skip">SKIP</button>
-  </div>
+  <!-- Initial dark cover until React mounts the 7-blade aperture iris -->
+  <div id="intro" class="intro" role="presentation" aria-hidden="true"></div>
 
   <div id="app"></div>
 

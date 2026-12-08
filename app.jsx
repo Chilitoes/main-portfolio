@@ -1,3 +1,198 @@
+// ============ Aperture Iris (first-load reveal + route transitions) ============
+// Desktop first load: 7-blade SVG lens diaphragm opens in 0.85 s with a balanced
+// ease-in-out so motion spreads evenly across the full duration, plus a gold f/1.4
+// tick. Skipped on phones, repeat visits, and Reduce Motion.
+// Route changes: 7 blades desktop / 5 blades phones; closes in 180 ms, swaps
+// behind the closed blades, opens in 260 ms. Under Reduce Motion, skipped in
+// favor of a 100 ms CSS opacity dissolve on .route-stage.
+function ApertureIris({ leaving }) {
+  const isReduce = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isPhone = () => window.matchMedia && window.matchMedia("(max-width: 900px), (hover: none)").matches;
+
+  const [state, setState] = React.useState(() => {
+    if (isReduce() || isPhone() || sessionStorage.getItem("as-intro-seen")) return null;
+    return { mode: "intro", blades: 7 };
+  });
+
+  const ringRef = React.useRef(null);
+  const bladeRefs = React.useRef([]);
+  const edgeRefs = React.useRef([]);
+  const fstopRef = React.useRef(null);
+  const openRef = React.useRef(state ? 0 : 1);
+  const rafRef = React.useRef(null);
+  const prevLeaving = React.useRef(false);
+
+  const stopRaf = () => {
+    if (rafRef.current != null) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+  };
+
+  // Trigger iris on route changes (leaving: false → true → false)
+  React.useEffect(() => {
+    if (leaving === prevLeaving.current) return;
+    prevLeaving.current = leaving;
+    if (isReduce()) { setState(null); openRef.current = 1; return; }
+    if (leaving) {
+      setState({ mode: "closing", blades: isPhone() ? 5 : 7 });
+    } else {
+      setState((cur) => (cur ? { mode: "opening", blades: cur.blades } : null));
+    }
+  }, [leaving]);
+
+  // Dismiss initial #intro cover if we aren't playing the intro iris
+  React.useEffect(() => {
+    if (!state) window.hideLoader();
+  }, []);
+
+  // Run the active iris animation (intro / closing / opening); 0 idle rAF once done
+  React.useLayoutEffect(() => {
+    stopRaf();
+    if (!state) return undefined;
+
+    const { mode, blades } = state;
+    const tanHalf = Math.tan(Math.PI / blades);
+    const W = window.innerWidth, H = window.innerHeight;
+    const maxDim = Math.max(W, H, 1);
+    const aMax = Math.hypot((1000 * W) / maxDim, (1000 * H) / maxDim) * 1.05;
+
+    const apply = (open) => {
+      openRef.current = open;
+      const a = open * aMax;
+      const yOff = -a * tanHalf;
+      const rot = (1 - open) * 38 + (blades === 5 ? 12 : 6);
+      const tr = `translate(${a.toFixed(1)} ${yOff.toFixed(1)})`;
+      if (ringRef.current) ringRef.current.setAttribute("transform", `rotate(${rot.toFixed(2)})`);
+      const edgeOp = (0.18 + Math.min(1, open * 5) * (1 - open * 0.65) * 0.82).toFixed(3);
+      for (let i = 0; i < blades; i++) {
+        const b = bladeRefs.current[i];
+        if (b) b.setAttribute("transform", tr);
+        const e = edgeRefs.current[i];
+        if (e) { e.setAttribute("transform", tr); e.style.opacity = edgeOp; }
+      }
+    };
+
+    const easeInOutSine = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+    if (mode === "intro") {
+      apply(0);
+      if (fstopRef.current) fstopRef.current.style.opacity = "1";
+      sessionStorage.setItem("as-intro-seen", "1");
+      window.hideLoader();
+      const dur = 850;
+      let elapsed = 0, lastNow = null;
+      const finish = () => {
+        stopRaf();
+        openRef.current = 1;
+        setState(null);
+      };
+      const onKey = (e) => { if (e.key === "Escape" || e.key === "Enter") finish(); };
+      window.addEventListener("keydown", onKey);
+      const tick = (now) => {
+        // Clamp per-frame dt so a first-load WebGL shader compile never causes
+        // the 0.85 s iris opening to jump straight to the end in one frame.
+        if (lastNow != null) elapsed += Math.min(40, Math.max(0, now - lastNow));
+        lastNow = now;
+        const raw = Math.min(1, elapsed / dur);
+        // Sine ease-in-out spreads the opening evenly across the full 0.85 s
+        apply(easeInOutSine(raw));
+        if (fstopRef.current) {
+          const fo = raw < 0.65 ? 1 : Math.max(0, 1 - (raw - 0.65) / 0.3);
+          fstopRef.current.style.opacity = fo.toFixed(3);
+        }
+        if (raw >= 1) { finish(); return; }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+      return () => { stopRaf(); window.removeEventListener("keydown", onKey); };
+    }
+
+    if (mode === "closing") {
+      const from = openRef.current;
+      apply(from);
+      const dur = 180;
+      let elapsed = 0, lastNow = null;
+      const tick = (now) => {
+        if (lastNow != null) elapsed += Math.min(40, Math.max(0, now - lastNow));
+        lastNow = now;
+        const raw = Math.min(1, elapsed / dur);
+        apply(from * (1 - easeInOutSine(raw)));
+        if (raw >= 1) { rafRef.current = null; return; }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+      return stopRaf;
+    }
+
+    if (mode === "opening") {
+      const from = openRef.current;
+      apply(from);
+      const dur = 260;
+      let elapsed = 0, lastNow = null;
+      const tick = (now) => {
+        if (lastNow != null) elapsed += Math.min(40, Math.max(0, now - lastNow));
+        lastNow = now;
+        const raw = Math.min(1, elapsed / dur);
+        apply(from + (1 - from) * easeOutCubic(raw));
+        if (raw >= 1) { rafRef.current = null; openRef.current = 1; setState(null); return; }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+      return stopRaf;
+    }
+
+    return stopRaf;
+  }, [state]);
+
+  if (!state) return null;
+
+  const { mode, blades } = state;
+  const skipIntro = mode === "intro" ? () => { stopRaf(); openRef.current = 1; setState(null); } : undefined;
+
+  return (
+    <div
+      className={"iris-overlay" + (mode === "intro" ? " iris-intro" : "")}
+      aria-hidden="true"
+      onClick={skipIntro}
+    >
+      <svg className="iris-svg" viewBox="-1000 -1000 2000 2000" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="iris-blade-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#1c1915" />
+            <stop offset="55%" stopColor="#0f0d0b" />
+            <stop offset="100%" stopColor="#070605" />
+          </linearGradient>
+        </defs>
+        <g ref={ringRef}>
+          {Array.from({ length: blades }).map((_, i) => (
+            <g key={"b" + i} transform={`rotate(${(i * 360) / blades})`}>
+              <g ref={(el) => { bladeRefs.current[i] = el; }}>
+                <path
+                  d="M 0 0 L 0 2800 L 2800 2800 L 2800 0 Z"
+                  fill="url(#iris-blade-grad)"
+                  stroke="#000"
+                  strokeWidth="2.5"
+                />
+              </g>
+            </g>
+          ))}
+          {Array.from({ length: blades }).map((_, i) => (
+            <g key={"e" + i} transform={`rotate(${(i * 360) / blades})`}>
+              <g ref={(el) => { edgeRefs.current[i] = el; }}>
+                <line
+                  x1="0" y1="0" x2="0" y2="2800"
+                  stroke="rgba(200,162,101,0.5)"
+                  strokeWidth="1.5"
+                />
+              </g>
+            </g>
+          ))}
+        </g>
+      </svg>
+      {mode === "intro" && <div className="iris-fstop" ref={fstopRef}>f/1.4</div>}
+    </div>
+  );
+}
+
 // ============ App root ============
 
 function App() {
@@ -18,17 +213,6 @@ function App() {
   // Lightbox state (shared across pages)
   const [lbIndex, setLbIndex] = React.useState(null);
 
-  // Page-transition curtain — slides up over the screen, content swaps
-  // mid-animation under the cover, then it slides up and out.
-  // Triggered the instant 'leaving' goes true (i.e. on click) so the
-  // curtain is rising BEFORE the route swap, not after it.
-  const [curtainKey, setCurtainKey] = React.useState(0);
-  const firstLeavingRender = React.useRef(true);
-  React.useEffect(() => {
-    if (firstLeavingRender.current) { firstLeavingRender.current = false; return; }
-    if (leaving) setCurtainKey((k) => k + 1); // new key restarts the CSS animation
-  }, [leaving]);
-
   // Update browser tab title per route
   React.useEffect(() => {
     const titles = {
@@ -42,12 +226,6 @@ function App() {
 
   // Re-run reveal observer whenever route changes
   window.useReveal([route, leaving]);
-
-  // Hide loader on first paint
-  React.useEffect(() => {
-    const t = setTimeout(() => window.hideLoader(), 50);
-    return () => clearTimeout(t);
-  }, []);
 
   const onOpenLightbox = (i) => setLbIndex(i);
   const onCloseLightbox = () => setLbIndex(null);
@@ -65,21 +243,11 @@ function App() {
     <React.Fragment>
       <window.Nav route={route} go={go} />
 
-      <div className={leaving ? "route-leaving" : "route-entering"} style={{ opacity: leaving ? 0 : 1, transition: "opacity 0.45s cubic-bezier(0.22,1,0.36,1)" }}>
+      <div className={"route-stage " + (leaving ? "route-leaving" : "route-entering")}>
         <Page go={go} query={query} onOpenLightbox={onOpenLightbox} />
       </div>
 
-      {curtainKey > 0 && (
-        <div key={curtainKey} className="route-curtain" aria-hidden="true">
-          <div className="rc-fill" />
-          <div className="rc-glow" />
-        </div>
-      )}
-
-      {/* Top-edge loading bar — fills while a route is in flight, sitting above
-          the curtain so there's a clear "loading" cue on slower devices where
-          the swap + heavy-page mount takes a perceptible beat. */}
-      {leaving && <div className="route-progress" aria-hidden="true" />}
+      <ApertureIris leaving={leaving} />
 
       <window.Lightbox
         items={window.PORTFOLIO}
