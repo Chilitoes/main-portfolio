@@ -17,41 +17,26 @@ function useReveal(deps = []) {
   }, deps);
 }
 
-// ---- Cinematic intro (shown once per session) ----
+// ---- Darkroom develop: a photo clears from an amber safelight veil once,
+// the first time a quarter of it is on screen (CSS does the rest). ----
+function useDevelop(ref) {
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!("IntersectionObserver" in window)) { el.classList.add("developed"); return; }
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { el.classList.add("developed"); io.disconnect(); }
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+}
+
+// ---- Initial cover cleanup (aperture iris in app.jsx handles the reveal) ----
 function hideLoader() {
   const el = document.getElementById("intro");
-  if (!el) return;
-  // Already seen this session — bail without playing
-  if (sessionStorage.getItem("as-intro-seen") ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    el.remove();
-    return;
-  }
-
-  const dismiss = () => {
-    if (el.classList.contains("gone")) return;
-    el.classList.add("gone");
-    sessionStorage.setItem("as-intro-seen", "1");
-    document.documentElement.classList.add("intro-seen");
-    setTimeout(() => el.remove(), 800);
-  };
-
-  // Auto-dismiss when the AS logo splits — bg fade overlaps the split
-  const total = 7500;
-  const autoTimer = setTimeout(dismiss, total);
-
-  const skipNow = () => { clearTimeout(autoTimer); dismiss(); };
-  const skipBtn = el.querySelector(".i-skip");
-  if (skipBtn) skipBtn.addEventListener("click", skipNow, { once: true });
-  const onKey = (e) => {
-    if (e.key === "Escape" || e.key === "Enter") skipNow();
-  };
-  window.addEventListener("keydown", onKey);
-  // Remove the key listener whenever the intro goes away (skip, key, or the
-  // auto-timer) — previously it survived auto-dismiss for the whole session,
-  // holding the removed #intro subtree via closure.
-  el.addEventListener("transitionend", () => window.removeEventListener("keydown", onKey), { once: true });
-  setTimeout(() => window.removeEventListener("keydown", onKey), total + 1000);
+  if (el) el.remove();
+  document.documentElement.classList.add("intro-seen");
 }
 
 // ---- Router (hash-based multi-page) with fade transition ----
@@ -84,13 +69,17 @@ function useRouter() {
         setLeaving(false);
         return;
       }
+      // Swap when the aperture iris finishes closing (180 ms), or halfway
+      // through the 100 ms opacity dissolve under Reduce Motion.
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const swapMs = reduce ? 50 : 180;
       setLeaving(true);
       pendingTmr.current = setTimeout(() => {
         pendingTmr.current = null;
         setState(next);
         setLeaving(false);
         window.scrollTo({ top: 0, behavior: "instant" });
-      }, 450);
+      }, swapMs);
     };
     window.addEventListener("hashchange", onHash);
     return () => {
@@ -184,5 +173,5 @@ function useMouseParallax(ref, strength = 12) {
 }
 
 Object.assign(window, {
-  useReveal, hideLoader, useRouter, useMagnetic, useMouseParallax
+  useReveal, useDevelop, hideLoader, useRouter, useMagnetic, useMouseParallax
 });

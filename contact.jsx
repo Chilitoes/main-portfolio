@@ -175,16 +175,20 @@ function Contact({ go }) {
         <p style={{ marginTop: 24, fontFamily: "var(--serif)", fontSize: "clamp(20px, 2vw, 28px)", color: "var(--fg-dim)" }}>
           Available for travel, editorial, and event shoots.
         </p>
+        {/* Phones: one tap to email, before the six fields */}
+        <a className="contact-mail-quick" href={`mailto:${PUBLIC_EMAIL}`} data-cursor="hover">
+          <span aria-hidden="true">✉</span> {PUBLIC_EMAIL}
+        </a>
       </div>
 
       <div className="contact-grid">
         <form ref={formRef} className="contact-form" onSubmit={handleSubmit} onChange={revalidate} noValidate>
           <Field key={`name-${resetKey}`} label="Name" name="name" placeholder="Your name" required error={errors.name} />
           <Field key={`email-${resetKey}`} label="Email" name="email" type="email" placeholder="your@email.com" required error={errors.email} />
-          <Field key={`project-${resetKey}`} label="Project type" name="project" placeholder="Editorial · travel · personal · print · other" />
+          <Field key={`project-${resetKey}`} label="Project type" name="project" placeholder="Editorial, travel, event" />
           <div className="field-row">
-            <Field key={`timeline-${resetKey}`} label="Timeline" name="timeline" placeholder="Shoot date or range — e.g. early August, flexible" />
-            <Field key={`budget-${resetKey}`} label="Budget range" name="budget" placeholder="Optional — helps me tailor a proposal" />
+            <Field key={`timeline-${resetKey}`} label="Timeline" name="timeline" placeholder="e.g. Aug 2026" />
+            <Field key={`budget-${resetKey}`} label="Budget range" name="budget" placeholder="Optional" />
           </div>
           <Field key={`message-${resetKey}`} label="Message" name="message" placeholder="Tell me about your project — location, vision, anything useful..." as="textarea" required error={errors.message} />
           {/* Honeypot field — bots fill it, humans don't see it */}
