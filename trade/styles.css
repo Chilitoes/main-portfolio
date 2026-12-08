@@ -371,7 +371,7 @@ input:focus { border-color: var(--accent); }
 /* colour tag popover */
 .tag-menu {
   position: fixed;
-  z-index: 30;
+  z-index: 50;
   width: 136px;
   display: flex;
   flex-wrap: wrap;
@@ -406,7 +406,7 @@ input:focus { border-color: var(--accent); }
   background: rgba(0, 0, 0, 0.55);
   display: grid;
   place-items: center;
-  z-index: 20;
+  z-index: 50;
 }
 .modal.hidden { display: none; }
 .modal-card {

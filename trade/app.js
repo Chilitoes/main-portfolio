@@ -1296,10 +1296,15 @@
     if (wlBackdrop) wlBackdrop.addEventListener('click', () => setWatchlistOpen(false, false));
     if (wlClose) wlClose.addEventListener('click', () => setWatchlistOpen(false, false));
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && isNarrow() && !el.main.classList.contains('wl-collapsed')) {
+      if (e.key === 'Escape' && isNarrow() && !el.main.classList.contains('wl-collapsed')
+          && !document.querySelector('.modal:not(.hidden)')) {
         setWatchlistOpen(false, false);
       }
     });
+    // Follow breakpoint changes (iPad rotation, window resize across 768px).
+    const wlMq = window.matchMedia('(max-width: 767px)');
+    const onWlMq = () => setWatchlistOpen(wlMq.matches ? false : loadJSON(PREF.watchlistOpen, true) !== false, false);
+    if (wlMq.addEventListener) wlMq.addEventListener('change', onWlMq);
     setWatchlistOpen(isNarrow() ? false : loadJSON(PREF.watchlistOpen, true) !== false, false);
     Updates.init();
     SymbolSearch.init();

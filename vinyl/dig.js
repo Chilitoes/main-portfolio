@@ -187,8 +187,10 @@ const Dig = (() => {
     const step = () => (sideways ? STEP_X : STEP);
     const pos = () => (sideways ? scroller.scrollLeft : scroller.scrollTop) / step();
     const goTo = (i, smooth = true) => scroller.scrollTo({ [sideways ? 'left' : 'top']: i * step(), behavior: smooth ? 'smooth' : 'auto' });
-    if (info.prev) info.prev.addEventListener('click', (e) => { e.stopPropagation(); goTo(Math.max(0, (current < 0 ? 0 : current) - 1)); });
-    if (info.next) info.next.addEventListener('click', (e) => { e.stopPropagation(); goTo(Math.min(records.length - 1, (current < 0 ? 0 : current) + 1)); });
+    let wanted = null; // target of the last step click, until the scroll reaches it
+    const base = () => (wanted != null ? wanted : current < 0 ? 0 : current);
+    if (info.prev) info.prev.addEventListener('click', (e) => { e.stopPropagation(); wanted = Math.max(0, base() - 1); goTo(wanted); });
+    if (info.next) info.next.addEventListener('click', (e) => { e.stopPropagation(); wanted = Math.min(records.length - 1, base() + 1); goTo(wanted); });
 
     function placeUpright(el, i, d, f) {
       let rot, z, y, shadeA, opacity = 1;
@@ -256,6 +258,7 @@ const Dig = (() => {
         shades[i].style.opacity = shadeA;
       });
       const idx = Math.max(0, Math.min(records.length - 1, Math.round(f)));
+      if (wanted != null && idx === wanted) wanted = null;
       if (idx !== current) {
         current = idx;
         const r = records[idx];
