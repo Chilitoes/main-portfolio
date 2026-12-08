@@ -57,7 +57,11 @@ input[type="text"], input[type="password"] {
   outline: none;
   min-width: 0;
 }
+input::placeholder, textarea::placeholder { color: #9aa7bd; opacity: 1; }
+:root[data-theme="light"] input::placeholder,
+:root[data-theme="light"] textarea::placeholder { color: #525f75; opacity: 1; }
 input:focus { border-color: var(--accent); }
+.ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; flex-shrink: 0; }
 
 .up { color: var(--up); }
 .down { color: var(--down); }
@@ -83,8 +87,14 @@ input:focus { border-color: var(--accent); }
 }
 .brand { font-weight: 700; color: var(--strong); letter-spacing: 0.3px; }
 .brand-logo { width: 28px; height: 28px; border-radius: 6px; vertical-align: middle; margin-right: 8px; }
-.symbol-form { display: flex; gap: 6px; }
+.symbol-form { display: flex; gap: 6px; align-items: center; }
 .symbol-form input { width: 170px; text-transform: uppercase; }
+.sym-open-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px; font-weight: 500; white-space: nowrap;
+  background: var(--panel-2); border: 1px solid var(--border); color: var(--strong);
+}
+.sym-open-btn:hover { background: var(--hover); border-color: var(--accent); }
 .symbol-info { display: flex; align-items: baseline; gap: 10px; }
 .symbol-name { font-weight: 700; font-size: 16px; color: var(--strong); }
 .last-price { font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -167,10 +177,22 @@ input:focus { border-color: var(--accent); }
   z-index: 3;
   pointer-events: none;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  max-width: calc(100% - 88px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgba(11, 15, 23, 0.84);
+  border: 1px solid rgba(34, 48, 73, 0.65);
 }
+:root[data-theme="light"] .ohlc {
+  background: rgba(244, 246, 250, 0.9);
+  border-color: rgba(213, 219, 229, 0.9);
+}
+.ohlc:empty { display: none; }
 .ohlc b { color: var(--text); font-weight: 500; }
 .ohlc b.up { color: var(--up); }
 .ohlc b.down { color: var(--down); }
@@ -549,10 +571,49 @@ input:focus { border-color: var(--accent); }
 .splitter:hover::after { background: var(--accent); }
 
 /* Collapsed watchlist: the list is hidden and the chart takes the full width. */
-.main.wl-collapsed .watchlist { display: none; }
+.main.wl-collapsed .watchlist,
+.main.wl-collapsed .wl-backdrop { display: none; }
 .main.wl-collapsed .chart-area { flex: 1 1 auto; }
-@media (max-width: 720px) {
-  .splitter { display: none; } /* the list sits below the chart here; the toolbar button toggles it */
+.wl-backdrop, .wl-close { display: none; }
+@media (max-width: 767px) {
+  .splitter { display: none; }
+  .chart-area { flex: 1 1 auto !important; min-height: 0; }
+  .wl-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 34;
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .watchlist {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: 100% !important;
+    height: 74dvh;
+    max-height: 74dvh;
+    z-index: 35;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.5);
+    animation: sheet-up 0.18s ease-out;
+  }
+  .wl-close {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
 }
 
 /* Timeframes, chart type, indicators and the watchlist button share one row.
@@ -586,10 +647,41 @@ input:focus { border-color: var(--accent); }
 .credit { font-size: 11px !important; }
 .credit a { color: var(--accent); }
 
-/* Watchlist header: list picker on top, its actions in an even row of buttons (every width). */
-.wl-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-.wl-row select { grid-column: 1 / -1; }
-.wl-row button { padding: 5px 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Watchlist header: selector, New, and ••• overflow menu on one clean row. */
+.wl-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.wl-row select { flex: 1; min-width: 0; }
+.wl-row > button, .wl-more-btn { padding: 5px 9px; font-size: 12px; white-space: nowrap; flex-shrink: 0; border: 1px solid var(--border); }
+.wl-more-wrap { position: relative; flex-shrink: 0; }
+.wl-more-btn { letter-spacing: 1px; font-weight: 700; min-width: 34px; text-align: center; }
+.wl-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 45;
+  min-width: 164px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+}
+.wl-more-menu.hidden { display: none; }
+.wl-more-menu button {
+  text-align: left;
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  border: none;
+  border-radius: 6px;
+  color: var(--text);
+}
+.wl-more-menu button:hover { background: var(--hover); }
+.wl-more-menu button.wl-danger { color: var(--down); }
+.wl-more-menu button.wl-danger:hover { background: rgba(239, 83, 80, 0.14); }
+.wl-menu-sep { height: 1px; background: var(--border); margin: 3px 4px; }
 .account-card > .modal-head { flex-direction: row; }
 
 /* ---------- phones and narrow windows ---------- */
@@ -606,8 +698,8 @@ input:focus { border-color: var(--accent); }
   .account-btn { height: 38px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 10px; font-size: 13px; }
 
   .wl-row select { padding: 8px; }
-  .wl-row button { padding: 7px 2px; font-size: 12px; border-radius: 8px; }
-  .ohlc { right: 78px !important; } /* stay clear of the price scale */
+  .wl-row > button, .wl-more-btn { padding: 7px 10px; font-size: 12px; border-radius: 8px; }
+  .ohlc { right: auto; max-width: calc(100% - 82px); padding: 3px 7px; font-size: 11px; } /* stay clear of the price scale */
   #wlForm button { border-radius: 8px; }
 
   /* Windows slide up from the bottom like a phone sheet. */
@@ -631,7 +723,7 @@ input:focus { border-color: var(--accent); }
 }
 
 /* ---------- top bar icon buttons (narrow and medium widths) ---------- */
-.updates-btn { position: relative; font-size: 15px; padding: 4px 8px; }
+.updates-btn { position: relative; font-size: 15px; padding: 6px 8px; display: inline-grid; place-items: center; }
 .updates-btn .dot { position: absolute; top: 4px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--down); box-shadow: 0 0 0 2px var(--panel); }
 @media (max-width: 1100px) {
   #themeBtn, #settingsBtn { font-size: 0 !important; width: 38px; height: 38px; padding: 0 !important; border: 1px solid var(--border); border-radius: 10px; flex-shrink: 0; }
@@ -698,7 +790,7 @@ input:focus { border-color: var(--accent); }
 .ig-num { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; }
 .ig-ico { display: inline-block; padding: 0 5px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; background: var(--panel-2); }
 .modal-card .modal-head { flex-direction: row; }
-@media (min-width: 721px) {
+@media (min-width: 768px) {
   .watchlist { width: var(--wl-width, 290px); }
 }
 

@@ -30,7 +30,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
   <div class="app">
@@ -38,7 +38,7 @@
       <div class="brand">ChartDesk</div>
       <form id="symbolForm" class="symbol-form" autocomplete="off">
         <input id="symbolInput" type="text" placeholder="Ticker" maxlength="40" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="symbolMenu" title="Stocks: AAPL or Apple. Crypto: CRYPTO:BTCUSD">
-        <button type="submit">Open</button>
+        <button type="submit" class="sym-open-btn" title="Open ticker on chart">Open <span aria-hidden="true">→</span></button>
         <div id="symbolMenu" class="sym-menu hidden" role="listbox"></div></form>
       <div class="symbol-info">
         <span id="symbolName" class="symbol-name"></span>
@@ -52,7 +52,7 @@
       </div>
       <div class="spacer"></div>
       <span id="sourceBadge" class="badge">Connecting…</span>
-      <button id="updatesBtn" class="updates-btn" title="What's new" aria-label="What's new">🔔<span id="updatesDot" class="dot hidden"></span></button>
+      <button id="updatesBtn" class="updates-btn" title="What's new" aria-label="What's new"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="updatesDot" class="dot hidden"></span></button>
       <button id="themeBtn" title="Switch between light and dark mode">Light</button>
       <button id="settingsBtn" title="Data settings">Data settings</button>
       <button id="accountBtn" class="account-btn" title="Sign in to save your watchlists">Sign in</button>
@@ -94,8 +94,8 @@
         <button id="undoBtn" title="Undo last drawing (Ctrl/Cmd+Z)">↶</button>
         <button id="clearBtn" title="Remove all drawings on this symbol">Clr</button>
         <div class="sep-h"></div>
-        <button id="alertBtn" class="alert-btn" title="Price alerts" aria-label="Price alerts">⏰</button>
-        <button id="noteBtn" class="note-btn" title="Add a note for this ticker" aria-label="Note">✎</button>
+        <button id="alertBtn" class="alert-btn" title="Price alerts" aria-label="Price alerts"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg></button>
+        <button id="noteBtn" class="note-btn" title="Add a note for this ticker" aria-label="Note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
       </nav>
 
       <section class="chart-area" id="chartArea">
@@ -158,15 +158,24 @@
 
       <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" title="Swipe right to hide the watchlist, left to show it"></div>
 
-      <aside class="watchlist">
+      <div id="wlBackdrop" class="wl-backdrop" aria-hidden="true"></div>
+
+      <aside class="watchlist" aria-label="Watchlist">
         <div class="wl-head">
           <div class="wl-row">
             <select id="wlSelect" title="Switch watchlist"></select>
             <button type="button" id="wlNew" title="Create a new watchlist">New</button>
-            <button type="button" id="wlImport" title="Import a TradingView or pasted symbol list">Import</button>
-            <button type="button" id="wlShare" title="Send a link that copies this watchlist">Share</button>
-            <button type="button" id="wlRename" title="Rename this watchlist">Rename</button>
-            <button type="button" id="wlDelete" title="Delete this watchlist">Delete</button>
+            <div class="wl-more-wrap">
+              <button type="button" id="wlMoreBtn" class="wl-more-btn" aria-haspopup="true" aria-expanded="false" aria-controls="wlMoreMenu" aria-label="More watchlist options" title="Import, share, rename or delete">•••</button>
+              <div id="wlMoreMenu" class="wl-more-menu hidden" role="menu">
+                <button type="button" id="wlImport" role="menuitem" title="Import a TradingView or pasted symbol list">Import…</button>
+                <button type="button" id="wlShare" role="menuitem" title="Send a link that copies this watchlist">Share link</button>
+                <button type="button" id="wlRename" role="menuitem" title="Rename this watchlist">Rename</button>
+                <div class="wl-menu-sep" role="separator"></div>
+                <button type="button" id="wlDelete" class="wl-danger" role="menuitem" title="Delete this watchlist">Delete watchlist</button>
+              </div>
+            </div>
+            <button type="button" id="wlClose" class="wl-close" aria-label="Close watchlist" title="Close watchlist">×</button>
           </div>
           <form id="wlForm" autocomplete="off">
             <input id="wlInput" type="text" placeholder="Add ticker" maxlength="20" spellcheck="false" title="Stocks: AAPL. Crypto: CRYPTO:BTCUSD">
@@ -391,11 +400,11 @@
   <script src="data.js?v=8"></script>
   <script src="indicators.js?v=1"></script>
   <script src="drawings.js?v=4"></script>
-  <script src="watchlists.js?v=6"></script>
+  <script src="watchlists.js?v=7"></script>
   <script src="extras.js?v=10"></script>
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=7"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

@@ -929,11 +929,12 @@
   }
 
   // ---------- watchlist show / hide ----------
-  function setWatchlistOpen(open) {
+  const isNarrow = () => window.matchMedia('(max-width: 767px)').matches;
+  function setWatchlistOpen(open, persist = true) {
     el.main.classList.toggle('wl-collapsed', !open);
     el.wlToggle.classList.toggle('active', open);
     el.wlToggle.setAttribute('aria-pressed', String(open));
-    saveJSON(PREF.watchlistOpen, open);
+    if (persist && !isNarrow()) saveJSON(PREF.watchlistOpen, open);
   }
 
   // Swipe or drag the splitter: right hides the watchlist, left shows it again.
@@ -1290,7 +1291,16 @@
     bindIndicatorMenu();
     bindSplitter();
     el.wlToggle.addEventListener('click', () => setWatchlistOpen(el.main.classList.contains('wl-collapsed')));
-    setWatchlistOpen(loadJSON(PREF.watchlistOpen, true) !== false);
+    const wlBackdrop = $('#wlBackdrop');
+    const wlClose = $('#wlClose');
+    if (wlBackdrop) wlBackdrop.addEventListener('click', () => setWatchlistOpen(false, false));
+    if (wlClose) wlClose.addEventListener('click', () => setWatchlistOpen(false, false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isNarrow() && !el.main.classList.contains('wl-collapsed')) {
+        setWatchlistOpen(false, false);
+      }
+    });
+    setWatchlistOpen(isNarrow() ? false : loadJSON(PREF.watchlistOpen, true) !== false, false);
     Updates.init();
     SymbolSearch.init();
     InstallGuide.init();
@@ -1329,7 +1339,7 @@
       noteFor: (sym) => Notes.get(sym),
       onSave: (data) => Account.onWatchlistsSaved(data),
       getState: () => ({ quotes: state.quotes, failed: state.failed, symbol: state.symbol }),
-      onSelect: (sym) => setSymbol(sym),
+      onSelect: (sym) => { setSymbol(sym); if (isNarrow()) setWatchlistOpen(false, false); },
       onItemsChanged: () => refreshWatchlist(),
       onListChange: () => refreshWatchlist(),
       normalize: normalizeSymbol,

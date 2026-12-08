@@ -568,6 +568,8 @@ const Watchlists = (() => {
     data = load();
     els.select = document.getElementById('wlSelect');
     els.newBtn = document.getElementById('wlNew');
+    els.moreBtn = document.getElementById('wlMoreBtn');
+    els.moreMenu = document.getElementById('wlMoreMenu');
     els.renameBtn = document.getElementById('wlRename');
     els.deleteBtn = document.getElementById('wlDelete');
     els.importBtn = document.getElementById('wlImport');
@@ -595,6 +597,27 @@ const Watchlists = (() => {
     buildFilters();
     buildTagMenu();
     bind();
+    if (els.moreBtn && els.moreMenu) {
+      const closeMore = () => {
+        els.moreMenu.classList.add('hidden');
+        els.moreBtn.setAttribute('aria-expanded', 'false');
+      };
+      els.moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = els.moreMenu.classList.toggle('hidden');
+        els.moreBtn.setAttribute('aria-expanded', String(!open));
+      });
+      els.moreMenu.addEventListener('click', () => closeMore());
+      document.addEventListener('click', (e) => {
+        if (!els.moreMenu.classList.contains('hidden') && !e.target.closest('.wl-more-wrap')) closeMore();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !els.moreMenu.classList.contains('hidden')) {
+          closeMore();
+          els.moreBtn.focus();
+        }
+      });
+    }
     bindDrag();
     save();
     renderSelect();
