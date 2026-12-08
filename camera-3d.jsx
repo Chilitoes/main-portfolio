@@ -241,7 +241,8 @@ function CameraWebGL({ onOpenLcd, onFail }) {
     // Render on demand: anything that changes the picture calls kick().
     let raf = null;
     let visible = false;
-    const kick = () => { if (visible && raf == null) { lastNow = 0; raf = requestAnimationFrame(tick); } };
+    let ctxLost = false;
+    const kick = () => { if (visible && !ctxLost && raf == null) { lastNow = 0; raf = requestAnimationFrame(tick); } };
 
     /* ── lighting + environment + model ─────────────────────────────── */
     const lights = camLights(scene, isTouch);
@@ -452,22 +453,38 @@ function CameraWebGL({ onOpenLcd, onFail }) {
 
     // If the WebGL context is lost (GPU pressure, iOS backgrounding the tab),
     // stop, and on restore rebuild the PMREM studio (a render target, so its
-    // pixels are gone) and re-render. Not back within 4 s: fall back to stills.
+    // pixels are gone) and re-render. Not back within 4 s while visible: fall
+    // back to stills.
     let lostTimer = null;
+    const armLostTimer = () => {
+      clearTimeout(lostTimer);
+      lostTimer = null;
+      if (ctxLost && !document.hidden) {
+        lostTimer = setTimeout(() => { if (ctxLost && onFail) onFail(); }, 4000);
+      }
+    };
     const onCtxLost = (e) => {
       e.preventDefault();
+      ctxLost = true;
       if (raf != null) cancelAnimationFrame(raf);
       raf = null;
-      clearTimeout(lostTimer);
-      lostTimer = setTimeout(() => { if (onFail) onFail(); }, 4000);
+      armLostTimer();
     };
     const onCtxRestored = () => {
+      ctxLost = false;
       clearTimeout(lostTimer);
+      lostTimer = null;
       try { const t = camEnvironment(renderer, scene); if (envTex) envTex.dispose(); envTex = t; } catch (err) { /* keep the old one */ }
       kick();
     };
+    const onVisibility = () => {
+      if (!ctxLost) return;
+      if (document.hidden) { clearTimeout(lostTimer); lostTimer = null; }
+      else armLostTimer();
+    };
     renderer.domElement.addEventListener("webglcontextlost", onCtxLost, false);
     renderer.domElement.addEventListener("webglcontextrestored", onCtxRestored, false);
+    document.addEventListener("visibilitychange", onVisibility);
 
     // Scroll smoothing: the rendered progress chases the raw scroll position
     // each frame, so fast flicks resolve into one fluid motion. The loop
@@ -479,7 +496,7 @@ function CameraWebGL({ onOpenLcd, onFail }) {
 
     const tick = (now) => {
       raf = null;
-      if (!visible) return;
+      if (!visible || ctxLost) return;
       readScroll();
       const dt = Math.min(0.05, Math.max(0.001, (now - (lastNow || now - 16.7)) / 1000));
       lastNow = now;
@@ -593,6 +610,7 @@ function CameraWebGL({ onOpenLcd, onFail }) {
       if (capRo) capRo.disconnect();
       renderer.domElement.removeEventListener("webglcontextlost", onCtxLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onCtxRestored);
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('mousemove', onMouse);

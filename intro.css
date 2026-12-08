@@ -45,7 +45,7 @@ html.intro-seen #intro { display: none !important; }
   display: block;
 }
 .iris-fstop {
-  position: absolute;
+  position: fixed;
   right: calc(42px + env(safe-area-inset-right, 0px));
   bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   display: flex;
