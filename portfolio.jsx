@@ -15,6 +15,16 @@ function Portfolio({ go, query, onOpenLightbox }) {
   // colorTarget is null until the user first touches the scope, so it
   // starts with no effect on sort order.
   const [colorTarget, setColorTarget] = React.useState(null);
+  // Phones: the scope folds behind a "Color wheel" button and opens as a
+  // bottom sheet, so the first row of photos shows on load.
+  const [scopeOpen, setScopeOpen] = React.useState(false);
+  const scopeBtnRef = React.useRef(null);
+  React.useEffect(() => {
+    if (!scopeOpen) return;
+    const onKey = (e) => { if (e.key === "Escape") { setScopeOpen(false); scopeBtnRef.current?.focus(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [scopeOpen]);
 
   // Clear the stored country after using it
   React.useEffect(() => {
@@ -52,26 +62,20 @@ function Portfolio({ go, query, onOpenLightbox }) {
         <div className="meta-row">
           <div className="filters" ref={pillsRef}>
             <div className="filters-bg" style={pillStyle} />
-            {window.COUNTRIES.map((c) => {
-              const countryPhotos = c === "All" ? items : items.filter(i => i.country === c);
-              const hasPhotos = countryPhotos.length > 0;
-              return (
+            {/* Only countries that have photos; "Coming soon" ones are left out. */}
+            {window.COUNTRIES
+              .filter((c) => c === "All" || items.some((i) => i.country === c))
+              .map((c) => (
                 <button
                   key={c}
-                  className={"filter-pill" + (filter === c ? " active" : "") + (!hasPhotos ? " disabled" : "")}
-                  onClick={() => hasPhotos && setFilter(c)}
-                  data-cursor={hasPhotos ? "hover" : "auto"}
-                  disabled={!hasPhotos}
-                  style={{
-                    opacity: hasPhotos ? 1 : 0.5,
-                    cursor: hasPhotos ? "pointer" : "default",
-                  }}
-                  title={!hasPhotos ? "Coming Soon" : ""}
+                  className={"filter-pill" + (filter === c ? " active" : "")}
+                  onClick={() => setFilter(c)}
+                  data-cursor="hover"
+                  aria-pressed={filter === c}
                 >
                   {c}
                 </button>
-              );
-            })}
+              ))}
           </div>
           <div className="meta-row-right">
             <div className="label">
@@ -84,13 +88,30 @@ function Portfolio({ go, query, onOpenLightbox }) {
         </div>
       </header>
 
+      <div className="scope-toggle-wrap">
+        <button
+          ref={scopeBtnRef}
+          type="button"
+          className="scope-toggle"
+          aria-expanded={scopeOpen}
+          aria-controls="archive-scope"
+          onClick={() => setScopeOpen((o) => !o)}
+        >
+          <i aria-hidden="true" style={colorTarget ? { background: `hsl(${colorTarget.h}deg ${colorTarget.s}% 55%)` } : undefined} />
+          Color wheel
+        </button>
+      </div>
+
       <div className="archive-layout">
-        <aside className="archive-scope">
+        {scopeOpen && <div className="scope-backdrop" aria-hidden="true" onClick={() => setScopeOpen(false)} />}
+        <aside id="archive-scope" className={"archive-scope" + (scopeOpen ? " open" : "")}>
+          <span className="scope-grab" aria-hidden="true" />
           <window.Vectorscope
             items={items}
             target={colorTarget}
             onTargetChange={setColorTarget}
           />
+          <button type="button" className="scope-done" onClick={() => { setScopeOpen(false); scopeBtnRef.current?.focus(); }}>Done</button>
         </aside>
 
         <PortfolioGrid
@@ -149,6 +170,17 @@ function PortfolioGrid({ items, filter, colorTarget, onOpenLightbox }) {
       window.vsColorDistance(window.vsGetColor(b.item), debouncedTarget)
     );
   }, [items, debouncedTarget]);
+
+  // A short opacity settle on the re-sorted tiles (alternating class names
+  // restart the animation without a forced reflow).
+  const settle = React.useRef(0);
+  React.useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || !debouncedTarget) return;
+    settle.current ^= 1;
+    grid.classList.toggle("vs-a", settle.current === 1);
+    grid.classList.toggle("vs-b", settle.current === 0);
+  }, [debouncedTarget]);
 
   // Staggered scroll reveal: tiles cascade in as they enter the viewport
   // (previously every tile was hardcoded ".in" and never animated). Once a

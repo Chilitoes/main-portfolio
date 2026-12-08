@@ -135,6 +135,18 @@ function Vectorscope({ items, target, onTargetChange }) {
   };
   const endDrag = () => { dragging.current = false; };
 
+  // Keyboard: ←/→ turn the hue by 15°, ↑/↓ change saturation by 10 points.
+  const onKeyDown = (e) => {
+    const step = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const cur = target || { h: 0, s: 50 };
+    onTargetChange({
+      h: (((cur.h + step[0]) % 360) + 360) % 360,
+      s: Math.max(0, Math.min(100, cur.s + step[1])),
+    });
+  };
+
   React.useEffect(() => () => { if (rafId.current) cancelAnimationFrame(rafId.current); }, []);
 
   const closeCount = target
@@ -172,8 +184,10 @@ function Vectorscope({ items, target, onTargetChange }) {
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
+          onKeyDown={onKeyDown}
+          tabIndex={0}
           role="application"
-          aria-label="Color scope — drag to browse the archive by hue and saturation"
+          aria-label="Color scope. Drag, or use the arrow keys (left and right for hue, up and down for saturation), to sort the archive by color."
         >
           <circle className="vscope-face" cx={VS_CENTER} cy={VS_CENTER} r={VS_MAX_R} />
           {rings.map((r) => (
