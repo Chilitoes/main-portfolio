@@ -124,13 +124,19 @@
   }
   videos.forEach((v) => v.parentElement.addEventListener('click', () => (v.paused ? v.play().catch(() => {}) : v.pause())));
 
-  // ---------- the portrait drifts a little slower than the page ----------
-  const portrait = document.querySelector('.portrait-img img');
-  if (portrait && !still) {
-    let pq = false;
-    addEventListener('scroll', () => {
-      if (pq) return; pq = true;
-      requestAnimationFrame(() => { pq = false; if (scrollY < vh * 1.5) portrait.style.transform = `translate3d(0, ${scrollY * 0.12}px, 0) scale(1.08)`; });
-    }, { passive: true });
+  // ---------- sticky 3-app switcher: highlight whichever app is in view ----------
+  const swLinks = [...document.querySelectorAll('.app-switcher .sw-link')];
+  const appSections = swLinks.map((a) => document.getElementById(a.dataset.target)).filter(Boolean);
+  if (swLinks.length && 'IntersectionObserver' in window) {
+    const setActive = (id) => swLinks.forEach((a) => {
+      const on = a.dataset.target === id;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    });
+    const swObs = new IntersectionObserver((es) => {
+      es.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
+    }, { rootMargin: '-30% 0px -60% 0px' });
+    appSections.forEach((s) => swObs.observe(s));
   }
 })();
