@@ -10,108 +10,80 @@ function Home({ go, onOpenLightbox }) {
   const splitTextRef = React.useRef(null);
   window.useMouseParallax(heroBgRef, 14);
 
+  // Scroll-linked hero zoom and the about-teaser reveal (desktop only).
+  // Geometry is measured once and on resize (ResizeObserver), never inside
+  // the scroll handler; scroll only schedules one rAF that writes styles.
   React.useEffect(() => {
-    // Hero: zoom 1.2 → 1.0; content drifts up and fades as it hands over to
-    // the next section (rather than being abruptly covered).
-    const zone = heroScrollRef.current;
+    const heroZone = heroScrollRef.current;
     const zoom = heroZoomRef.current;
-    if (!zone || !zoom) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (window.matchMedia('(max-width: 900px)').matches) return;
-    const content = zone.querySelector('.hero-content');
-    const onScroll = () => {
-      const progress = Math.max(0, Math.min(1, -zone.getBoundingClientRect().top / window.innerHeight));
-      zoom.style.transform = `scale(${1.2 - 0.2 * progress})`;
-      if (content) {
-        content.style.opacity = String(Math.max(0, 1 - progress * 1.6));
-        content.style.transform = `translateY(${progress * -46}px)`;
-      }
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  React.useEffect(() => {
-    // Split: card slides up + fades in, image has subtle ken-burns. Text and button reveal much later.
     const zone = splitScrollRef.current;
     const card = splitImgRef.current;
-    const zoom = splitZoomRef.current;
+    const kb = splitZoomRef.current;
     const text = splitTextRef.current;
-    if (!zone || !card) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const btn = text?.querySelector('.btn-arrow');
+    if (!heroZone || !zone || !card) return;
+    const showSplit = () => {
       card.style.opacity = '1';
       card.style.transform = 'none';
-      if (zoom) zoom.style.transform = 'none';
+      if (kb) kb.style.transform = 'none';
       if (text) { text.style.opacity = '1'; text.style.transform = 'none'; }
-      return;
-    }
-    if (window.matchMedia('(max-width: 900px)').matches) {
-      card.style.opacity = '1';
-      card.style.transform = 'none';
-      if (zoom) zoom.style.transform = 'none';
-      if (text) { text.style.opacity = '1'; text.style.transform = 'none'; }
-      const btn = text?.querySelector('.btn-arrow');
       if (btn) { btn.style.opacity = '1'; btn.style.transform = 'none'; }
-      return;
-    }
-
-    const quoteEl = quoteRef.current;
-    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
-
-    const getPositions = () => {
-      const scrolled = window.scrollY;
-      const zoneTop = zone.getBoundingClientRect().top + scrolled;
-      const stickyRange = zone.offsetHeight - window.innerHeight;
-      // Card starts when the quote is 60% scrolled past (well before split zone)
-      const quoteBottom = quoteEl
-        ? quoteEl.getBoundingClientRect().top + scrolled + quoteEl.offsetHeight
-        : zoneTop;
-      const cardStart = quoteBottom - window.innerHeight * 0.6;
-      const cardEnd = zoneTop; // fully in by the time split zone starts
-      return { zoneTop, stickyRange, cardStart, cardEnd };
     };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        window.matchMedia('(max-width: 900px)').matches) { showSplit(); return; }
 
-    const onScroll = () => {
-      const scrolled = window.scrollY;
-      const { zoneTop, stickyRange, cardStart, cardEnd } = getPositions();
-
-      // p goes 0 → 1 across the sticky range
-      const p = Math.max(0, Math.min(1, (scrolled - zoneTop) / stickyRange));
-
-      // Card: starts as quote scrolls off, finishes when split zone begins
-      const cardProg = easeOut(Math.max(0, Math.min(1, (scrolled - cardStart) / (cardEnd - cardStart))));
-      card.style.opacity = cardProg;
-      card.style.transform = `translateY(${(1 - cardProg) * 80}px) scale(${0.95 + 0.05 * cardProg})`;
-
-      // Ken-burns: same start as card, finishes at 40% into sticky range
-      if (zoom) {
-        const kenEnd = zoneTop + stickyRange * 0.4;
-        const kenProg = Math.max(0, Math.min(1, (scrolled - cardStart) / (kenEnd - cardStart)));
-        zoom.style.transform = `scale(${1.3 - 0.3 * kenProg})`;
-      }
-
-      if (text) {
-        // Text reveals 20% → 55% of sticky
-        const textProg = easeOut(Math.max(0, Math.min(1, (p - 0.2) / 0.35)));
-        text.style.opacity = textProg;
-        text.style.transform = `translateX(${(1 - textProg) * -120}px)`;
-
-        // Button reveals 45% → 80% of sticky — fully out before split slides off
-        const btnProg = easeOut(Math.max(0, Math.min(1, (p - 0.45) / 0.35)));
-        const btn = text.querySelector('.btn-arrow');
-        if (btn) {
-          btn.style.opacity = btnProg;
-          btn.style.transform = `translateX(${(1 - btnProg) * -100}px)`;
+    const content = heroZone.querySelector('.hero-content');
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    let heroTop = 0, splitTop = 0, vh = window.innerHeight, raf = null;
+    const measure = () => {
+      vh = window.innerHeight;
+      heroTop = heroZone.getBoundingClientRect().top + window.scrollY;
+      splitTop = zone.getBoundingClientRect().top + window.scrollY;
+    };
+    const write = () => {
+      raf = null;
+      const y = window.scrollY;
+      // Hero: zoom 1.2 → 1.0; content drifts up and fades as it scrolls away.
+      const hp = clamp01((y - heroTop) / vh);
+      if (hp < 1 || zoom.style.transform !== 'scale(1)') {
+        zoom.style.transform = `scale(${(1.2 - 0.2 * hp).toFixed(4)})`;
+        if (content) {
+          content.style.opacity = String(Math.max(0, 1 - hp * 1.6));
+          content.style.transform = `translateY(${(hp * -46).toFixed(1)}px)`;
         }
       }
+      // About teaser: e = 0 when its top meets the bottom of the screen,
+      // 1 when it reaches the top. Card, then text, then button.
+      const e = clamp01((y - (splitTop - vh)) / vh);
+      const cardP = easeOut(clamp01(e / 0.55));
+      card.style.opacity = cardP;
+      card.style.transform = `translateY(${(1 - cardP) * 80}px) scale(${0.95 + 0.05 * cardP})`;
+      if (kb) kb.style.transform = `scale(${(1.3 - 0.3 * e).toFixed(4)})`;
+      if (text) {
+        const tp = easeOut(clamp01((e - 0.35) / 0.45));
+        text.style.opacity = tp;
+        text.style.transform = `translateX(${(1 - tp) * -120}px)`;
+      }
+      if (btn) {
+        const bp = easeOut(clamp01((e - 0.55) / 0.4));
+        btn.style.opacity = bp;
+        btn.style.transform = `translateX(${(1 - bp) * -100}px)`;
+      }
     };
-    onScroll();
+    const onScroll = () => { if (raf == null) raf = requestAnimationFrame(write); };
+    const onResize = () => { measure(); onScroll(); };
+    measure();
+    write();
+    const ro = 'ResizeObserver' in window ? new ResizeObserver(onResize) : null;
+    if (ro) ro.observe(document.getElementById('app') || document.documentElement);
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    window.addEventListener('resize', onResize);
     return () => {
+      if (ro) ro.disconnect();
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
+      if (raf != null) cancelAnimationFrame(raf);
     };
   }, []);
 
@@ -126,12 +98,12 @@ function Home({ go, onOpenLightbox }) {
         if (e.isIntersecting) {
           el.classList.add("in");
           words.forEach((w, i) => {
-            w.style.transitionDelay = (0.05 + i * 0.06) + "s";
+            w.style.transitionDelay = (0.05 + i * 0.025) + "s";   // ~0.85 s for the whole line
           });
           io.unobserve(e.target);
         }
       });
-    }, { threshold: 0.4 });
+    }, { threshold: 0.2 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -150,6 +122,7 @@ function Home({ go, onOpenLightbox }) {
             />
           </div>
         </div>
+        <div className="hero-scrim" aria-hidden="true" />
         <div className="hero-content">
           <div className="stagger">
             <div className="hero-meta">
@@ -180,6 +153,7 @@ function Home({ go, onOpenLightbox }) {
             </div>
           </div>
         </div>
+        <div className="hero-scroll-hint" aria-hidden="true">Scroll <i /></div>
       </section>
       </div>{/* end hero-scroll-zone */}
 
@@ -209,7 +183,7 @@ function Home({ go, onOpenLightbox }) {
       </section>
 
       {/* Camera anatomy — Three.js pinned scene */}
-      <window.Camera3D />
+      <window.Camera3D onOpenLightbox={onOpenLightbox} />
 
       {/* About teaser */}
       <div className="split-scroll-zone" ref={splitScrollRef}>
@@ -254,7 +228,12 @@ function Home({ go, onOpenLightbox }) {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "20px", marginBottom: "60px" }}>
-            {(window.COUNTRIES || []).filter(c => c !== "All").map((country) => {
+            {/* Countries with photos first; "Coming soon" ones go last so they
+                never interrupt the grid. */}
+            {(window.COUNTRIES || []).filter(c => c !== "All")
+              .map((c) => [c, (window.PORTFOLIO || []).some((p) => p.country === c)])
+              .sort((a, b) => b[1] - a[1])
+              .map(([country]) => {
               const countryPhotos = (window.PORTFOLIO || []).filter(p => p.country === country);
               const firstPhoto = countryPhotos[0];
               const hasPhotos = countryPhotos.length > 0;
@@ -307,12 +286,12 @@ function Home({ go, onOpenLightbox }) {
                     justifyContent: "center",
                   }}
                 >
-                  <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)" }} />
+                  <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.62)" }} />
                   <div style={{ position: "relative", zIndex: 2, textAlign: "center" }}>
                     <div style={{ fontSize: "24px", fontFamily: "var(--serif)", fontWeight: "300", marginBottom: "8px", color: "#F3ECDE" }}>
                       {country}
                     </div>
-                    <div style={{ fontSize: "12px", letterSpacing: "0.1em", color: "var(--fg-dim)" }}>
+                    <div style={{ fontSize: "12px", letterSpacing: "0.1em", color: "#E8E0D0" }}>
                       {String(countryPhotos.length).padStart(2, "0")} PHOTOS
                     </div>
                   </div>
