@@ -1,6 +1,7 @@
 // ============ 3D Carousel with vertical wave ============
 // Cards orbit on a ring with gentle vertical sine-wave bobbing.
-// Translucent frosted glass cards. Scroll-driven.
+// Solid cards; depth comes from a dark shade inside each card, so back photos
+// never bleed through front ones. Scroll-driven.
 // Adapted from the Claude Design handoff to use the local PORTFOLIO data.
 
 // Real <picture>/<img> inside each carousel card so iOS Safari composites a
@@ -62,41 +63,11 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
   const sectionRef = React.useRef(null);
   const stageRef = React.useRef(null);
   const progressRef = React.useRef(null);
-  const capCountryRef = React.useRef(null);
-  const capCityRef = React.useRef(null);
-  const capTitleRef = React.useRef(null);
-  const [expanded, setExpanded] = React.useState(null);
-  const [expandAnim, setExpandAnim] = React.useState(false);
   const isTouch = React.useMemo(
     () => window.matchMedia("(hover: none), (pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0,
     []
   );
 
-  // Static background, built once: React skips it when the caption changes.
-  // Stars twinkle in 3 groups (3 animated layers) instead of 80 separately
-  // animated dots, which cost frame rate on phones.
-  const background = React.useMemo(() => (
-    <div className="c3d-bg" aria-hidden="true">
-      <div className="c3d-bg-grad" />
-      <div className="c3d-nebula n1" />
-      <div className="c3d-nebula n2" />
-      <div className="c3d-nebula n3" />
-      <div className="c3d-stars">
-        {[0, 1, 2].map((g) => (
-          <div key={g} className={"c3d-star-group g" + g}>
-            {Array.from({ length: 80 }).map((_, i) => (i % 3 !== g ? null : (
-              <span key={i} className="c3d-star" style={{
-                left: `${(i * 37 + 13) % 100}%`,
-                top: `${(i * 53 + 7) % 100}%`,
-                width: `${1.5 + (i % 3)}px`,
-                height: `${1.5 + (i % 3)}px`,
-              }} />
-            )))}
-          </div>
-        ))}
-      </div>
-    </div>
-  ), []);
 
   // Scroll-driven rotation on EVERY device, smoothed in a single rAF loop.
   // Scroll events only move a TARGET angle; each frame the displayed angle
@@ -135,6 +106,7 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     const nCards = cards.length;
     const lastZ = new Array(nCards).fill(-1);
     const lastOp = new Array(nCards).fill("");
+    const shades = cards.map((c) => c.querySelector(".c3d-card-shade"));
     const zVals = new Array(nCards);
     const order = Array.from({ length: nCards }, (_, i) => i);
 
@@ -169,8 +141,9 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
         el.style.transform =
           `translate3d(${(x * radius).toFixed(2)}px, ${(Math.sin(rad * 2) * wave).toFixed(2)}px, 0) ` +
           `scale(${s.toFixed(4)})`;
-        const op = (0.35 + depthT * 0.65).toFixed(3);
-        if (op !== lastOp[i]) { lastOp[i] = op; el.style.opacity = op; }
+        // Cards stay opaque; the inner shade darkens the ones further back.
+        const op = ((1 - depthT) * 0.65).toFixed(3);
+        if (op !== lastOp[i]) { lastOp[i] = op; if (shades[i]) shades[i].style.opacity = op; }
         if (z > bestZ) { bestZ = z; best = i; }
       }
       // Assign exact stacking rank (1..N) instead of 0..100 so z-index only
@@ -192,12 +165,6 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
         if (lastFront >= 0 && cards[lastFront]) cards[lastFront].classList.remove("front");
         cards[best].classList.add("front");
         lastFront = best;
-        const item = items[best];
-        if (item) {
-          if (capCountryRef.current) capCountryRef.current.textContent = item.country;
-          if (capCityRef.current) capCityRef.current.textContent = item.city;
-          if (capTitleRef.current) capTitleRef.current.textContent = item.title;
-        }
       }
     };
 
@@ -273,73 +240,42 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
     };
   }, []);
 
-  const onCardClick = (i) => {
-    setExpanded(i);
-    requestAnimationFrame(() => requestAnimationFrame(() => setExpandAnim(true)));
-  };
-  const onClose = () => {
-    setExpandAnim(false);
-    setTimeout(() => setExpanded(null), 500);
-  };
-  React.useEffect(() => {
-    if (expanded !== null) document.body.style.overflow = "hidden";
-    else document.body.style.overflow = "";
-    return () => { document.body.style.overflow = ""; };
-  }, [expanded]);
+  // Opens the shared Lightbox (Escape, arrow keys, focus restore).
+  const open = (item) => onOpenLightbox && onOpenLightbox(window.PORTFOLIO.indexOf(item));
 
-  // Card transforms/opacity/z-index, .front class, and caption text are all
-  // updated imperatively by the rAF loop above (zero React re-renders during scroll).
-  const initialItem = items[0];
-
+  // Card transforms, shades, z-index and the .front class are all updated
+  // imperatively by the rAF loop above (zero React re-renders during scroll).
   if (N === 0) return null;
-
-  const expandPortal = expanded !== null ? ReactDOM.createPortal(
-    <div
-      className={"c3d-expand-overlay" + (expandAnim ? " open" : "")}
-      onClick={onClose}
-    >
-      <div className="c3d-expand-card" onClick={(e) => e.stopPropagation()}>
-        <div className="c3d-expand-img" style={{ backgroundImage: window.bgImage(items[expanded].src, 1920) }} />
-        <div className="c3d-expand-info">
-          <div className="label ochre">{items[expanded].country} · {items[expanded].city}</div>
-          <h3 className="c3d-expand-title serif">{items[expanded].title}</h3>
-        </div>
-        <button className="c3d-expand-close" onClick={onClose} data-cursor="hover" aria-label="Close">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-    </div>,
-    document.body
-  ) : null;
 
   return (
     <React.Fragment>
       <section className="c3d" ref={sectionRef}>
         <div className="c3d-sticky">
-          {background}
+          <div className="c3d-bg" aria-hidden="true" />
 
           <div className="c3d-head">
             <div className="label ochre">Selected Work</div>
             <h2 className="section-title">
               From the <span className="italic">archive.</span>
             </h2>
-            <div className="label dim">{isTouch ? "Scroll to orbit · tap to expand" : "Scroll to orbit · click to expand"}</div>
+            <div className="label dim">{isTouch ? "Scroll to orbit · tap to open" : "Scroll to orbit · click to open"}</div>
           </div>
 
           {/* Carousel ring — per-card transforms are driven by the rAF loop */}
           <div className="c3d-ring-stage" ref={stageRef}>
             {items.map((item, i) => {
               return (
-                <div
+                <button
+                  type="button"
                   key={item.id}
                   className="c3d-card"
-                  onClick={() => onCardClick(i)}
+                  onClick={() => open(item)}
+                  aria-label={`Open ${item.title}`}
                   data-cursor="view"
-                  data-cursor-label="Expand"
+                  data-cursor-label="Open"
                 >
-                  <CardPhoto src={item.src} alt={item.title} />
+                  <CardPhoto src={item.src} alt="" />
+                  <div className="c3d-card-shade" />
                   <div className="c3d-card-border" />
                   <div className="c3d-card-meta">
                     <div className="c3d-meta-top">
@@ -351,20 +287,9 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
                       <div className="label dim">{item.title}</div>
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })}
-          </div>
-
-          {/* Live caption mirroring whichever card faces the camera */}
-          <div className="c3d-caption">
-            <div className="c3d-caption-inner">
-              <span className="label ochre" ref={capCountryRef}>{initialItem.country}</span>
-              <span className="c3d-caption-dot" />
-              <span className="serif italic" ref={capCityRef}>{initialItem.city}</span>
-              <span className="c3d-caption-dot" />
-              <span className="label dim" ref={capTitleRef}>{initialItem.title}</span>
-            </div>
           </div>
 
           {/* Vertical progress bar — fill driven by the rAF loop */}
@@ -373,7 +298,6 @@ function Cinematic3DCarousel({ onOpenLightbox }) {
           </div>
         </div>
       </section>
-      {expandPortal}
     </React.Fragment>
   );
 }
