@@ -184,15 +184,15 @@ function CameraWebGL({ onOpenLcd, onFail }) {
   const containerRef = React.useRef(null);
   const lcdBtnRef = React.useRef(null);
   const [phase, setPhase] = React.useState(0);
-  // Build the scene only once the first-load iris has opened (see app.jsx).
-  // Checked in an effect: the iris sets its flag in a layout effect, after render.
+  // Build the scene only once the first-load intro has finished (see app.jsx).
+  // Checked in an effect: the intro sets its flag in a layout effect, after render.
   const [ready, setReady] = React.useState(false);
   React.useEffect(() => {
     if (ready) return undefined;
     const go = () => setReady(true);
     if (!window.__asIntroPlaying) { go(); return undefined; }
     window.addEventListener("as-intro-done", go, { once: true });
-    const t = setTimeout(go, 3000);
+    const t = setTimeout(go, 5500);
     return () => { window.removeEventListener("as-intro-done", go); clearTimeout(t); };
   }, [ready]);
 
