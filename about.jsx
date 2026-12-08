@@ -4,6 +4,8 @@
 // CTAs (Get in Touch + Instagram), and a six-image photo strip below.
 
 function About({ go, onOpenLightbox }) {
+  const portraitRef = React.useRef(null);
+  window.useDevelop(portraitRef);
   // Same six shots as the live about page's strip, in the same order.
   const stripFiles = [
     "Japan/IMG_5583.JPG",       // Dotonbori
@@ -20,9 +22,11 @@ function About({ go, onOpenLightbox }) {
   return (
     <div className="page">
       <section className="about-hero">
-        <div className="about-portrait">
+        <div className="about-portrait darkroom" ref={portraitRef}>
           <div className="about-portrait-img" style={{ backgroundImage: window.bgImage(window.PORTRAIT_IMG, 960) }} />
           <div className="about-portrait-grain"></div>
+          <span className="dr-veil" aria-hidden="true" />
+          <span className="dr-sheen" aria-hidden="true" />
         </div>
         <div className="about-body">
           <h1 className="reveal in">
@@ -42,6 +46,22 @@ function About({ go, onOpenLightbox }) {
             </p>
           </div>
 
+          {/* Next steps right after the bio */}
+          <div className="about-ctas">
+            <a className="btn-arrow about-cta-primary" href="#/archive" data-cursor="hover"
+               onClick={(e) => { e.preventDefault(); go("archive"); }}>
+              View Archive
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+            </a>
+            <a className="btn-arrow" href="#/contact" data-cursor="hover"
+               onClick={(e) => { e.preventDefault(); go("contact"); }}>
+              Get in Touch
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+            </a>
+            <a className="about-social-link" href="https://instagram.com/alstonsjpeg"
+               target="_blank" rel="noopener" data-cursor="hover">Instagram <span aria-hidden="true">↗</span></a>
+          </div>
+
           <div className="about-gear-inline reveal">
             <div className="label" style={{ marginBottom: 14 }}>Gear</div>
             <div className="gear-tags">
@@ -49,20 +69,6 @@ function About({ go, onOpenLightbox }) {
                 <span key={i} className="gear-tag">{g}</span>
               ))}
             </div>
-          </div>
-
-          <div className="about-ctas reveal">
-            <a className="btn-arrow" href="#/contact" data-cursor="hover"
-               onClick={(e) => { e.preventDefault(); go("contact"); }}>
-              Get in Touch
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-            </a>
-            <a className="about-social-link" href="https://instagram.com/alstonsjpeg"
-               target="_blank" rel="noopener" data-cursor="hover">Instagram</a>
-          </div>
-
-          <div className="about-qr">
-            <window.QrTree size={240} />
           </div>
         </div>
       </section>
