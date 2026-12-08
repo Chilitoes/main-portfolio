@@ -1,174 +1,225 @@
-// ============ Camera Anatomy — Three.js scene ============
-// Canon EOS R6 Mark III + RF 24-70mm f/2.8 L IS USM built from real 3D
-// primitives (~50 distinct meshes). Scroll drives a smooth assemble →
-// explode → reassemble cycle, with the whole assembly oscillating in 3D
-// throughout. Rim lighting from behind for the warm edge glow.
+// ============ Camera Anatomy ============
+// Desktop: a Three.js Canon EOS R6 Mark III + RF 24-70mm f/2.8 L built from
+// ~50 primitives. Scroll drives explode → hold → reassemble → turn to the back,
+// ending on the photo on the rear LCD (click it to open it). It renders only
+// while something moves, so a settled page costs no GPU.
+// Phones (and touch screens): three pre-rendered stills that crossfade by
+// phase, no WebGL. Reduce Motion: the same stills as a static triptych.
 
-function Camera3D() {
+const CAM_PHILOSOPHY = [
+  { kicker: "I",   title: "How I see.",
+    desc: "Travel photographer based in Singapore, shooting across Asia since 2020.",
+    spec: "32.5MP FULL-FRAME · DUAL PIXEL AF" },
+  { kicker: "II",  title: "What I look for.",
+    desc: "Quiet streets, soft light, the in-between moments most people walk past.",
+    spec: "RF 24-70MM F/2.8 L · 21 ELEMENTS" },
+  { kicker: "III", title: "Ordinary places, extraordinary moments.",
+    desc: "Street, travel, and editorial photography.",
+    spec: "IBIS 8 STOPS · DIGIC X" },
+  { kicker: "IV",  title: "The photo is what stays.",
+    desc: "Browse the archive, or get in touch for work.",
+    spec: "EST. 2020 · SINGAPORE" },
+];
+// Section progress → caption phase. 0–.05 rest, .05–.32 explode, .32–.55 hold,
+// .55–.78 reassemble + turn, .78–1 the photo on the back screen.
+const camPhaseAt = (p) => (p < 0.2 ? 0 : p < 0.55 ? 1 : p < 0.78 ? 2 : 3);
+// The photo shown on the rear LCD (opens in the lightbox).
+const CAM_LCD_FILE = "Japan/IMG_6090.JPG";
+// Pre-rendered stills (scripts/camera-stills.html) and part pins on the
+// exploded still, in % of the image.
+const CAM_STILL = (n) => `images/camera/r6-${n}`;
+const CAM_PINS = [
+  { num: "01", label: "CMOS",     x: 49.0, y: 50.5 },
+  { num: "02", label: "RF 24-70", x: 72.7, y: 58.5 },
+  { num: "03", label: "DIGIC X",  x: 36.5, y: 41.5 },
+  { num: "04", label: "LP-E6P",   x: 18.0, y: 70.0 },
+  { num: "05", label: "EVF",      x: 36.7, y: 15.6 },
+];
+
+function CamCaption({ phase, onOpenLcd }) {
+  const cur = CAM_PHILOSOPHY[phase];
+  return (
+    <div className="cam3d-cap">
+      <div className="cam3d-kicker">{cur.kicker}</div>
+      <h2 className="cam3d-title" key={"t" + phase}>{cur.title}</h2>
+      <p className="cam3d-desc" key={"d" + phase}>{cur.desc}</p>
+      <div className="cam3d-spec" key={"s" + phase}>{cur.spec}</div>
+      {phase === 3 && <CamLinks onOpenLcd={onOpenLcd} />}
+      <div className="cam3d-progress" aria-hidden="true">
+        {CAM_PHILOSOPHY.map((_, i) => (
+          <span key={i} className={"c3d-dot" + (i === phase ? " on" : (i < phase ? " past" : ""))} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CamLinks({ onOpenLcd }) {
+  return (
+    <div className="cam3d-links">
+      <a href="#/archive" data-cursor="hover">View Archive <span aria-hidden="true">→</span></a>
+      <a href="#/contact" data-cursor="hover">Get in Touch <span aria-hidden="true">→</span></a>
+      {onOpenLcd && (
+        <button type="button" className="cam3d-lcd-link" onClick={onOpenLcd} data-cursor="hover">
+          See the photo on the screen
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CamStill({ n, className, alt = "" }) {
+  return (
+    <picture>
+      <source type="image/avif" srcSet={CAM_STILL(n) + ".avif"} />
+      <img className={className} src={CAM_STILL(n) + ".webp"} alt={alt} loading="lazy" decoding="async" />
+    </picture>
+  );
+}
+
+function Camera3D({ onOpenLightbox }) {
+  const mode = React.useMemo(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "static";
+    if (window.matchMedia("(hover: none), (max-width: 760px)").matches || typeof THREE === "undefined") return "stills";
+    return "webgl";
+  }, []);
+  const lcdIdx = window.PORTFOLIO.indexOf(window.PORTFOLIO_BY_FILE[CAM_LCD_FILE]);
+  const onOpenLcd = onOpenLightbox && lcdIdx >= 0 ? () => onOpenLightbox(lcdIdx) : null;
+  if (mode === "static") return <CameraTriptych onOpenLcd={onOpenLcd} />;
+  if (mode === "stills") return <CameraStills onOpenLcd={onOpenLcd} />;
+  return <CameraWebGL onOpenLcd={onOpenLcd} />;
+}
+
+// Reduce Motion: one static row (stacked on phones), height: auto.
+function CameraTriptych({ onOpenLcd }) {
+  const panels = [[1, 0], [2, 1], [3, 3]];   // [still, caption]
+  return (
+    <section className="cam3d-section cam3d-static" aria-label="Camera anatomy">
+      <div className="cam3d-fig" aria-hidden="true">
+        <span className="cam3d-fig-no">FIG. 01</span>
+        <span className="cam3d-fig-name">EOS R6 MARK III — EXPLODED VIEW</span>
+      </div>
+      <div className="cam3d-tri">
+        {panels.map(([n, ph]) => {
+          const c = CAM_PHILOSOPHY[ph];
+          const still = <CamStill n={n} className="cam3d-tri-img" alt={n === 3 ? "The photo on the camera's back screen" : ""} />;
+          return (
+            <figure key={n} className="cam3d-tri-panel">
+              {n === 3 && onOpenLcd
+                ? <button type="button" className="cam3d-tri-photo" onClick={onOpenLcd} aria-label="Open the photo on the back screen">{still}</button>
+                : <div className="cam3d-tri-photo">{still}</div>}
+              <figcaption>
+                <div className="cam3d-kicker">{c.kicker}</div>
+                <h2 className="cam3d-title">{c.title}</h2>
+                <p className="cam3d-desc">{c.desc}</p>
+                <div className="cam3d-spec">{c.spec}</div>
+                {ph === 3 && <CamLinks onOpenLcd={onOpenLcd} />}
+              </figcaption>
+            </figure>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// Phones: three stills crossfading by phase. One passive scroll listener with
+// cached geometry; React re-renders only when the phase changes.
+function CameraStills({ onOpenLcd }) {
+  const sectionRef = React.useRef(null);
+  const [phase, setPhase] = React.useState(0);
+  React.useEffect(() => {
+    const sec = sectionRef.current;
+    if (!sec) return;
+    let top = 0, runway = 1, last = -1;
+    const measure = () => {
+      top = sec.getBoundingClientRect().top + window.scrollY;
+      runway = Math.max(1, sec.offsetHeight - window.innerHeight);
+    };
+    const read = () => {
+      const ph = camPhaseAt(Math.max(0, Math.min(1, (window.scrollY - top) / runway)));
+      if (ph !== last) { last = ph; setPhase(ph); }
+    };
+    measure(); read();
+    const ro = "ResizeObserver" in window ? new ResizeObserver(() => { measure(); read(); }) : null;
+    if (ro) ro.observe(document.getElementById("app") || document.documentElement);
+    window.addEventListener("scroll", read, { passive: true });
+    return () => { if (ro) ro.disconnect(); window.removeEventListener("scroll", read); };
+  }, []);
+  const still = phase === 0 ? 1 : phase === 3 ? 3 : 2;
+  return (
+    <section className="cam3d-section cam3d-stills" ref={sectionRef} aria-label="Camera anatomy">
+      <div className="cam3d-sticky">
+        <div className="cam3d-stage">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className={"cam3d-still" + (n === still ? " on" : "")} aria-hidden={n !== still}>
+              <div className="cam3d-still-frame">
+                <CamStill n={n} className="cam3d-still-img" />
+                {n === 2 && CAM_PINS.map((pin) => (
+                  <span key={pin.num} className="cam3d-pin" style={{ left: pin.x + "%", top: pin.y + "%" }}>
+                    <b>{pin.num}</b>{pin.label}
+                  </span>
+                ))}
+                {n === 3 && onOpenLcd && (
+                  <button type="button" className="cam3d-lcd-hit" onClick={onOpenLcd}
+                          tabIndex={still === 3 ? 0 : -1} aria-label="Open the photo on the back screen" />
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="cam3d-fig" aria-hidden="true">
+          <span className="cam3d-fig-no">FIG. 01</span>
+        </div>
+        <CamCaption phase={phase} onOpenLcd={onOpenLcd} />
+      </div>
+    </section>
+  );
+}
+
+function CameraWebGL({ onOpenLcd }) {
   const sectionRef = React.useRef(null);
   const containerRef = React.useRef(null);
-  const ctxRef = React.useRef(null);
+  const lcdBtnRef = React.useRef(null);
   const [phase, setPhase] = React.useState(0);
 
-  const PHILOSOPHY = [
-    { kicker: "I",   title: "How I see.",
-      desc: "Travel photographer based in Singapore, shooting across Asia since 2020.",
-      spec: "32.5MP FULL-FRAME · DUAL PIXEL AF" },
-    { kicker: "II",  title: "What I look for.",
-      desc: "Quiet streets, soft light, the in-between moments most people walk past.",
-      spec: "RF 24-70MM F/2.8 L · 21 ELEMENTS" },
-    { kicker: "III", title: "Ordinary places, extraordinary moments.",
-      desc: "Street, travel, and editorial photography.",
-      spec: "IBIS 8 STOPS · DIGIC X" },
-    { kicker: "IV",  title: "The photo is what stays.",
-      desc: "Browse the archive, or get in touch for work.",
-      spec: "EST. 2020 · SINGAPORE" },
-  ];
-
   React.useEffect(() => {
-    if (typeof THREE === 'undefined') return;
     const container = containerRef.current;
     const section = sectionRef.current;
     if (!container || !section) return;
 
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const easeInOut = (t) => t * t * (3 - 2 * t);
-    const isMobile = window.matchMedia('(max-width: 760px)').matches;
-    const isTouch = isMobile || window.matchMedia('(hover: none)').matches;
 
     /* ── scene ───────────────────────────────────────────────────────── */
     const scene = new THREE.Scene();
-    // Mobile gets a wider FOV and further pull-back so the full
-    // explosion (~3 units wide either side, ~3 units forward) actually
-    // fits inside a portrait viewport without clipping.
     const camera = new THREE.PerspectiveCamera(
-      isMobile ? 42 : 30,
-      container.clientWidth / Math.max(1, container.clientHeight),
-      0.1, 100
+      30, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 100
     );
-    camera.position.set(0, isMobile ? 0.35 : 0.25, isMobile ? 9.0 : 6.0);
+    camera.position.set(0, 0.25, 6.0);
     camera.lookAt(0, -0.05, 0);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true, alpha: true, stencil: false, powerPreference: "high-performance"
     });
-    // Phones/tablets render at 1.15x (with MSAA it stays crisp while cutting pixel
-    // shading work by ~40% vs 1.5x so scroll stays fluid at 60-120 Hz).
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.15 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.55;            // brighter overall curve
     container.appendChild(renderer.domElement);
 
-    /* ── lighting ────────────────────────────────────────────────────── */
-    // Warmer + brighter ambient so the body never sinks into black
-    scene.add(new THREE.AmbientLight(0x383840, 1.35));
+    // Render on demand: anything that changes the picture calls kick().
+    let raf = null;
+    let visible = false;
+    const kick = () => { if (visible && raf == null) { lastNow = 0; raf = requestAnimationFrame(tick); } };
 
-    // Main key — brighter, gives the strong primary specular highlight
-    const keyLight = new THREE.DirectionalLight(0xfff4e4, isTouch ? 4.0 : 3.3);
-    keyLight.position.set(2.4, 3.2, 2.4);
-    scene.add(keyLight);
-
-    // Secondary key (desktop only — on phones the PMREM studio handles fill)
-    if (!isTouch) {
-      const keyLight2 = new THREE.DirectionalLight(0xeaf0ff, 1.8);
-      keyLight2.position.set(-2.6, 2.0, 2.0);
-      scene.add(keyLight2);
-    }
-
-    // Rim light from behind — the warm edge glow that defines the look
-    const rimLight = new THREE.DirectionalLight(0xE0B070, isTouch ? 5.2 : 4.0);
-    rimLight.position.set(-1.6, 1.0, -2.0);
-    scene.add(rimLight);
-
-    // Second rim (desktop only; keeps PBR fragment cost down on phones)
-    let rimLight2 = null;
-    if (!isTouch) {
-      rimLight2 = new THREE.DirectionalLight(0xFFCC88, 2.4);
-      rimLight2.position.set(1.4, 1.6, -2.2);
-      scene.add(rimLight2);
-    }
-
-    // Cool fill from below for shape definition
-    const fillLight = new THREE.DirectionalLight(0x5a78b0, isTouch ? 1.25 : 1.0);
-    fillLight.position.set(-2.2, -1.0, 1.6);
-    scene.add(fillLight);
-
-    // Warm point accent near the lens for bright glass speculars
-    const accentLight = new THREE.PointLight(0xFFD8A0, isTouch ? 3.8 : 3.0, 10, 1.5);
-    accentLight.position.set(0.8, 1.4, 1.8);
-    scene.add(accentLight);
-
-    if (!isTouch) {
-      const accentLight2 = new THREE.PointLight(0xFFE0B0, 2.0, 8, 1.8);
-      accentLight2.position.set(-0.6, 0.6, 1.6);
-      scene.add(accentLight2);
-    }
-
-    /* ── environment reflections ─────────────────────────────────────────
-       A tiny hand-built "studio" (softbox panels around the origin) baked
-       through PMREM. Metals and lens glass pick up real reflections from it
-       instead of relying on point speculars alone — this is what makes the
-       chrome read as chrome. Baked once; costs nothing per frame. */
-    let envTex = null;
-    {
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const envScene = new THREE.Scene();
-      envScene.background = new THREE.Color(0x0b0a09);
-      const panel = (color, w, h, pos) => {
-        const m = new THREE.Mesh(
-          new THREE.PlaneGeometry(w, h),
-          new THREE.MeshBasicMaterial({ color })
-        );
-        m.position.set(pos[0], pos[1], pos[2]);
-        m.lookAt(0, 0, 0);
-        envScene.add(m);
-      };
-      panel(0xfff2dc, 6, 3, [3, 5, 3]);      // warm overhead key softbox
-      panel(0x9fb2d8, 4, 5, [-6, 1, 2]);     // cool side fill
-      panel(0xe0b070, 5, 2.5, [-2, 2, -6]);  // warm rim card behind
-      panel(0x2a2a33, 8, 8, [0, -6, 0]);     // dim floor bounce
-      envTex = pmrem.fromScene(envScene, 0.05).texture;
-      scene.environment = envTex;
-      pmrem.dispose();
-      envScene.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) o.material.dispose();
-      });
-    }
-
-    /* ── model ───────────────────────────────────────────────────────── */
-    const built = buildModel(renderer.capabilities.getMaxAnisotropy());
+    /* ── lighting + environment + model ─────────────────────────────── */
+    const lights = camLights(scene);
+    const envTex = camEnvironment(renderer, scene);
+    const built = buildModel(renderer.capabilities.getMaxAnisotropy(), () => kick());
     scene.add(built.group);
-    // Initial pose: slightly angled so we see the lens depth
-    built.group.rotation.y = -0.55;
-    built.group.rotation.x = 0.15;
-
-    // Temper the baked environment so it layers under the existing light rig
-    // instead of blowing it out.
-    built.group.traverse((o) => {
-      if (o.material && o.material.isMeshStandardMaterial) {
-        o.material.envMapIntensity = 0.55;
-      }
-      // Glass without transmission: transmission makes three.js render the
-      // whole scene a second time every frame. Plain transparency + a stronger
-      // env reflection reads the same at this size for half the GPU work.
-      if (o.material && o.material.isMeshPhysicalMaterial && o.material.transmission > 0) {
-        o.material.transmission = 0;
-        o.material.opacity = 0.62;
-        o.material.envMapIntensity = 1.4;
-      }
-    });
-
-    // Ordered teardown: each part moves along one axis only, and parts leave
-    // in layers: the shell lifts first (layer 0), then the lens slides apart
-    // (1), then the internals step out of the mount (2). Reassembly runs the
-    // same order backwards for free. A tiny index jitter keeps it from
-    // looking robotic.
-    built.parts.forEach((p, i) => {
-      p.delay = (p.layer || 0) * 0.14 + ((i * 37) % 23) / 23 * 0.04;
-    });
+    camPrepareModel(built);
+    const lcdMesh = built.group.getObjectByName("lcd-photo");
 
     /* ── contact shadow ──────────────────────────────────────────────── */
     // Soft radial disc under the assembly. Spreads and thins out as the
@@ -197,11 +248,10 @@ function Camera3D() {
     }
 
     /* ── dust motes ──────────────────────────────────────────────────── */
-    // A sparse cloud of warm specks drifting through the light volume —
-    // gives the black void depth and atmosphere.
-    let motes = null;
-    if (!reduce) {
-      const COUNT = isTouch ? 50 : 110;
+    // A sparse, still cloud of warm specks in the light volume (they no
+    // longer drift: that kept the GPU busy on a page nobody was scrolling).
+    {
+      const COUNT = 110;
       const posArr = new Float32Array(COUNT * 3);
       for (let i = 0; i < COUNT; i++) {
         posArr[i * 3]     = (((i * 73) % 100) / 100 - 0.5) * 9;
@@ -210,52 +260,48 @@ function Camera3D() {
       }
       const moteGeo = new THREE.BufferGeometry();
       moteGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-      motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({
+      scene.add(new THREE.Points(moteGeo, new THREE.PointsMaterial({
         color: 0xC8A265, size: 0.02, sizeAttenuation: true,
         transparent: true, opacity: 0.4, depthWrite: false,
         blending: THREE.AdditiveBlending,
-      }));
-      scene.add(motes);
+      })));
     }
 
     /* ── technical callouts ──────────────────────────────────────────── */
     // Teardown-diagram labels with leader lines, pinned to key parts in 3D
-    // and projected to the screen every frame. They fade in as the
-    // explosion approaches its peak. Desktop only — too dense for phones.
+    // and projected to the screen each rendered frame. They fade in as the
+    // explosion reaches its peak.
     const CALLOUTS = [
-      { anchor: 'anchor-sensor',  num: '01', label: 'FULL-FRAME CMOS', sub: '32.5 MP · DUAL PIXEL AF', dx: 150,  dy: -80 },
-      { anchor: 'anchor-optics',  num: '02', label: 'RF 24-70 F/2.8 L', sub: '21 ELEMENTS · 15 GROUPS', dx: 140,  dy: 90 },
-      { anchor: 'anchor-pcb',     num: '03', label: 'DIGIC X',          sub: 'IMAGE PROCESSOR',         dx: -50,  dy: -150 },
-      { anchor: 'anchor-battery', num: '04', label: 'LP-E6P',           sub: 'POWER CELL',              dx: 170,  dy: 40 },
-      { anchor: 'anchor-evf',     num: '05', label: 'OLED EVF',         sub: '5.76M DOTS',              dx: 60,   dy: -90 },
+      { anchor: 'anchor-sensor',  num: '01', label: 'FULL-FRAME CMOS', sub: '32.5 MP · DUAL PIXEL AF' },
+      { anchor: 'anchor-optics',  num: '02', label: 'RF 24-70 F/2.8 L', sub: '21 ELEMENTS · 15 GROUPS' },
+      { anchor: 'anchor-pcb',     num: '03', label: 'DIGIC X',          sub: 'IMAGE PROCESSOR' },
+      { anchor: 'anchor-battery', num: '04', label: 'LP-E6P',           sub: 'POWER CELL' },
+      { anchor: 'anchor-evf',     num: '05', label: 'OLED EVF',         sub: '5.76M DOTS' },
     ];
-    let calloutEls = null;
     const _v = new THREE.Vector3();
-    if (!isMobile && !reduce) {
-      const overlay = document.createElement('div');
-      overlay.className = 'cam3d-callouts';
-      const svgNS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(svgNS, 'svg');
-      svg.setAttribute('class', 'cam3d-callout-lines');
-      overlay.appendChild(svg);
-      calloutEls = CALLOUTS.map((c) => {
-        const mesh = built.group.getObjectByName(c.anchor);
-        const line = document.createElementNS(svgNS, 'polyline');   // elbow leader
-        const dot = document.createElementNS(svgNS, 'circle');
-        dot.setAttribute('r', '3');
-        svg.appendChild(line);
-        svg.appendChild(dot);
-        const el = document.createElement('div');
-        el.className = 'cam3d-callout';
-        el.innerHTML =
-          `<span class="cam3d-callout-num">${c.num}</span>` +
-          `<span class="cam3d-callout-label">${c.label}</span>` +
-          `<span class="cam3d-callout-sub">${c.sub}</span>`;
-        overlay.appendChild(el);
-        return { ...c, mesh, el, line, dot };
-      }).filter((c) => c.mesh);
-      container.appendChild(overlay);
-    }
+    const overlay = document.createElement('div');
+    overlay.className = 'cam3d-callouts';
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'cam3d-callout-lines');
+    overlay.appendChild(svg);
+    const calloutEls = CALLOUTS.map((c) => {
+      const mesh = built.group.getObjectByName(c.anchor);
+      const line = document.createElementNS(svgNS, 'polyline');   // elbow leader
+      const dot = document.createElementNS(svgNS, 'circle');
+      dot.setAttribute('r', '3');
+      svg.appendChild(line);
+      svg.appendChild(dot);
+      const el = document.createElement('div');
+      el.className = 'cam3d-callout';
+      el.innerHTML =
+        `<span class="cam3d-callout-num">${c.num}</span>` +
+        `<span class="cam3d-callout-label">${c.label}</span>` +
+        `<span class="cam3d-callout-sub">${c.sub}</span>`;
+      overlay.appendChild(el);
+      return { ...c, mesh, el, line, dot };
+    }).filter((c) => c.mesh);
+    container.appendChild(overlay);
 
     /* ── scroll state ────────────────────────────────────────────────── */
     let scrollP = 0;
@@ -270,94 +316,48 @@ function Camera3D() {
     };
     const readScroll = () => {
       scrollP = Math.max(0, Math.min(1, (window.scrollY - secTop) / runway));
-      const ph = scrollP < 0.25 ? 0 : scrollP < 0.55 ? 1 : scrollP < 0.85 ? 2 : 3;
+      const ph = camPhaseAt(scrollP);
       if (ph !== lastPhase) { lastPhase = ph; setPhase(ph); }
     };
     measureScroll();
     readScroll();
-    const onScroll = () => { readScroll(); };
+    const onScroll = () => { readScroll(); kick(); };
     window.addEventListener('scroll', onScroll, { passive: true });
     const roTarget = document.getElementById('app') || document.documentElement;
-    const scrollRo = 'ResizeObserver' in window ? new ResizeObserver(() => { measureScroll(); readScroll(); }) : null;
+    const scrollRo = 'ResizeObserver' in window ? new ResizeObserver(() => { measureScroll(); readScroll(); kick(); }) : null;
     if (scrollRo && roTarget) scrollRo.observe(roTarget);
 
-    /* ── mouse parallax (desktop only) ───────────────────────────────── */
-    // The whole assembly leans a few degrees toward the cursor, lerped in
+    /* ── mouse parallax ──────────────────────────────────────────────── */
+    // The whole assembly leans a few degrees toward the cursor, eased in
     // the tick so it feels weighted rather than glued to the pointer.
     let mouseX = 0, mouseY = 0;
     const onMouse = (e) => {
       mouseX = (e.clientX / window.innerWidth - 0.5) * 2;   // -1 … 1
       mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      kick();
     };
-    if (!reduce && !isMobile) window.addEventListener('mousemove', onMouse, { passive: true });
+    window.addEventListener('mousemove', onMouse, { passive: true });
 
     /* ── fit-to-frame ────────────────────────────────────────────────── */
-    // Instead of hand-tuned dolly constants per breakpoint, measure the fully
-    // exploded pose once (and on resize) and pull the camera back / pan until
-    // the whole spread sits inside a safe box that keeps the caption clear.
-    const PEAK_YAW = isMobile ? 0.55 : 0.78;      // fixed 3/4 view for the plate
+    // Measure the fully exploded pose once (and on resize) and pull the
+    // camera back / pan until the whole spread sits inside a safe box that
+    // keeps the caption clear.
+    const PEAK_YAW = 0.78;      // fixed 3/4 view for the plate
     const PEAK_PITCH = 0.35;
-    const SAFE = isMobile
-      ? { x0: -0.92, x1: 0.92, y0: -0.2, y1: 0.66 }     // between the FIG plate and the phone caption
-      : { x0: -0.22, x1: 0.94, y0: -0.9, y1: 0.74 };    // right of the desktop caption
+    const BACK_YAW = Math.PI - 0.38;
+    const SAFE = { x0: -0.22, x1: 0.94, y0: -0.9, y1: 0.74 };    // right of the caption
     const camBaseZ = camera.position.z, camBaseY = camera.position.y;
     let fit = { z: camBaseZ, px: 0, py: 0 };
-    const _bb = new THREE.Box3(), _bc = new THREE.Vector3();
     const setCam = (z, px, py) => {
       camera.position.set(px, camBaseY + py, z);
       camera.lookAt(px, -0.05 + py, 0);
       camera.updateMatrixWorld(true);
     };
-    const screenBounds = () => {
-      built.group.updateMatrixWorld(true);
-      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-      built.group.traverse((o) => {
-        if (!o.isMesh || !o.geometry) return;
-        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-        _bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
-        for (let i = 0; i < 8; i++) {
-          _bc.set(i & 1 ? _bb.max.x : _bb.min.x, i & 2 ? _bb.max.y : _bb.min.y, i & 4 ? _bb.max.z : _bb.min.z).project(camera);
-          x0 = Math.min(x0, _bc.x); x1 = Math.max(x1, _bc.x);
-          y0 = Math.min(y0, _bc.y); y1 = Math.max(y1, _bc.y);
-        }
-      });
-      return { x0, x1, y0, y1 };
-    };
-    const applyParts = (xT) => {
-      const parts = built.parts;
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i];
-        const d = p.delay || 0;
-        const local = Math.max(0, Math.min(1, (xT - d) / (1 - d)));
-        const t = easeInOut(local) * (p.weight || 1);
-        p.mesh.position.x = p.rest.position.x + (p.target.position.x - p.rest.position.x) * t;
-        p.mesh.position.y = p.rest.position.y + (p.target.position.y - p.rest.position.y) * t;
-        p.mesh.position.z = p.rest.position.z + (p.target.position.z - p.rest.position.z) * t;
-        p.mesh.rotation.x = p.rest.rotation.x + (p.target.rotation.x - p.rest.rotation.x) * t;
-        p.mesh.rotation.y = p.rest.rotation.y + (p.target.rotation.y - p.rest.rotation.y) * t;
-        p.mesh.rotation.z = p.rest.rotation.z + (p.target.rotation.z - p.rest.rotation.z) * t;
-      }
-    };
     const computeFit = () => {
       built.group.rotation.set(PEAK_PITCH, PEAK_YAW + 0.11, 0);
       built.group.position.set(0, 0, 0);
-      applyParts(1);
-      const sw = SAFE.x1 - SAFE.x0, sh = SAFE.y1 - SAFE.y0;
-      let z = camBaseZ;
-      setCam(z, 0, 0);
-      for (let k = 0; k < 60; k++) {
-        const b = screenBounds();
-        if (b.x1 - b.x0 <= sw && b.y1 - b.y0 <= sh) break;
-        z += 0.25; setCam(z, 0, 0);
-      }
-      const b = screenBounds();
-      const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * z, halfW = halfH * camera.aspect;
-      fit = {
-        z,
-        px: -(((SAFE.x0 + SAFE.x1) / 2) - ((b.x0 + b.x1) / 2)) * halfW,
-        py: -(((SAFE.y0 + SAFE.y1) / 2) - ((b.y0 + b.y1) / 2)) * halfH,
-      };
-      // put the resting pose back (matters for reduced motion, where tick never sets rotation)
+      camApplyParts(built.parts, 1);
+      fit = camFitBox(built.group, camera, SAFE, camBaseZ, setCam);
       built.group.rotation.set(0.15, -0.55, 0);
     };
 
@@ -368,109 +368,102 @@ function Camera3D() {
       readScroll();
       const w = container.clientWidth;
       const h = container.clientHeight;
-      if (w === 0 || h === 0 || (w === vw && h === vh)) return;
+      if (w === 0 || h === 0 || (w === vw && h === vh)) { kick(); return; }
       vw = w; vh = h;
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       computeFit();
-      if (calloutEls) calloutEls.forEach((c) => { c._bw = 0; });   // re-measure label boxes
+      calloutEls.forEach((c) => { c._bw = 0; });   // re-measure label boxes
+      kick();
     };
     window.addEventListener('resize', onResize);
 
-    /* ── animation loop ──────────────────────────────────────────────── */
-    // explode 0.06→0.36, HOLD 0.36→0.66 (the readable plate), close 0.66→0.92
+    /* ── animation curves ────────────────────────────────────────────── */
     const explodeCurve = (p) => {
-      if (p < 0.36) return easeInOut(Math.max(0, (p - 0.06) / 0.30));
-      if (p < 0.66) return 1;
-      return 1 - easeInOut(Math.min(1, (p - 0.66) / 0.26));
+      if (p < 0.32) return easeInOut(Math.max(0, (p - 0.05) / 0.27));
+      if (p < 0.55) return 1;
+      return 1 - easeInOut(Math.min(1, (p - 0.55) / 0.23));
     };
     // Turn to a fixed 3/4 view while opening, drift slowly during the hold,
-    // then swing round to the back so the section ends on the photo on the
-    // LCD, under "The photo is what stays."
+    // swing round to the back while closing, then hold on the LCD photo.
     const yawCurve = (p) => {
-      if (p < 0.36) return -0.55 + (PEAK_YAW + 0.55) * easeInOut(p / 0.36);
-      if (p < 0.66) return PEAK_YAW + 0.22 * ((p - 0.36) / 0.30);
-      return PEAK_YAW + 0.22 + (Math.PI - 0.38 - PEAK_YAW - 0.22) * easeInOut(Math.min(1, (p - 0.66) / 0.30));
+      if (p < 0.32) return -0.55 + (PEAK_YAW + 0.55) * easeInOut(Math.max(0, (p - 0.05) / 0.27));
+      if (p < 0.55) return PEAK_YAW + 0.22 * ((p - 0.32) / 0.23);
+      return PEAK_YAW + 0.22 + (BACK_YAW - PEAK_YAW - 0.22) * easeInOut(Math.min(1, (p - 0.55) / 0.23));
     };
+    // The payoff: a gentle push in on the back screen over .78 → .92.
+    const pushCurve = (p) => easeInOut(Math.max(0, Math.min(1, (p - 0.78) / 0.14)));
     computeFit();
 
-    let raf;
-    // Only render while the section is anywhere near the viewport — Home is a
-    // long page, and an always-on rAF loop burns GPU/battery the entire time
-    // the user is reading other sections.
-    let visible = false;
     const vio = new IntersectionObserver(([entry]) => {
-      const was = visible;
       visible = entry.isIntersecting;
-      if (visible && !was) { lastNow = 0; raf = requestAnimationFrame(tick); }
+      if (visible) { readScroll(); kick(); }
+      else if (raf != null) { cancelAnimationFrame(raf); raf = null; }
     }, { rootMargin: "200px" });
     vio.observe(section);
 
-    // If the WebGL context is lost (GPU pressure, tab backgrounding on
-    // mobile), stop the loop and re-render once it's restored — otherwise the
-    // canvas stays permanently blank.
-    const onCtxLost = (e) => { e.preventDefault(); cancelAnimationFrame(raf); };
-    const onCtxRestored = () => { raf = requestAnimationFrame(tick); };
+    // If the WebGL context is lost (GPU pressure), stop and re-render once
+    // it is restored — otherwise the canvas stays permanently blank.
+    const onCtxLost = (e) => { e.preventDefault(); if (raf != null) cancelAnimationFrame(raf); raf = null; };
+    const onCtxRestored = () => kick();
     renderer.domElement.addEventListener("webglcontextlost", onCtxLost, false);
     renderer.domElement.addEventListener("webglcontextrestored", onCtxRestored, false);
 
     // Scroll smoothing: the rendered progress chases the raw scroll position
-    // each frame, so fast flicks and touch momentum resolve into one fluid
-    // motion instead of the assembly snapping between scroll events.
+    // each frame, so fast flicks resolve into one fluid motion. The loop
+    // stops as soon as progress and tilt have settled.
     let smoothP = scrollP;
     let tiltX = 0, tiltY = 0;
     let lastNow = 0;
+    const lcdCorners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
-    const tick = () => {
+    const tick = (now) => {
+      raf = null;
       if (!visible) return;
       readScroll();
-      const now = performance.now();
       const dt = Math.min(0.05, Math.max(0.001, (now - (lastNow || now - 16.7)) / 1000));
       lastNow = now;
-      // Time-based exponential smoothing: identical feel at 60 Hz and 120 Hz,
-      // snappier on touch so it tracks iOS momentum scrolling cleanly.
-      const k = isTouch ? 14 : 6;
-      smoothP += (scrollP - smoothP) * (1 - Math.exp(-k * dt));
+      // Time-based exponential smoothing: same feel at 60 Hz and 120 Hz.
+      smoothP += (scrollP - smoothP) * (1 - Math.exp(-6 * dt));
+      if (Math.abs(scrollP - smoothP) < 0.0005) smoothP = scrollP;
       const xT = explodeCurve(smoothP);
+      const push = pushCurve(smoothP);
 
-      // Straight-line, eased, layer-staggered moves (see the delay setup above).
-      applyParts(xT);
+      camApplyParts(built.parts, xT);
 
-      // Camera follows the measured fit: pull back + pan as the spread opens.
-      // (desktop rest pose sits a touch right so it never touches the caption)
-      const restPx = isMobile ? 0 : -0.35;
-      setCam(camBaseZ + (fit.z - camBaseZ) * xT, restPx + (fit.px - restPx) * xT, fit.py * xT);
-      rimLight.intensity = (isTouch ? 5.2 : 4.0) + xT * (isTouch ? 3.2 : 2.6);
-      if (rimLight2) rimLight2.intensity = 2.4 + xT * 1.5;
-      accentLight.intensity = (isTouch ? 3.8 : 3.0) + Math.sin(now * 0.0035) * 0.5 * xT;
-
-      // Contact shadow spreads and thins as parts leave the ground plane
+      // Camera follows the measured fit: pull back + pan as the spread opens,
+      // then eases in toward the back screen for the payoff.
+      const restPx = -0.35;
+      setCam(
+        (camBaseZ + (fit.z - camBaseZ) * xT) * (1 - 0.16 * push),
+        restPx + (fit.px - restPx) * xT,
+        fit.py * xT
+      );
+      lights.rim.intensity = 4.0 + xT * 2.6;
+      if (lights.rim2) lights.rim2.intensity = 2.4 + xT * 1.5;
       if (shadowMesh) {
         shadowMesh.material.opacity = 0.5 - xT * 0.3;
         const ss = 1 + xT * 0.9;
         shadowMesh.scale.set(ss, ss, 1);
       }
-      if (motes) motes.rotation.y = now * 0.000018;
 
-      if (!reduce) {
-        // Cursor tilt eases toward the pointer (zero on mobile — no cursor).
-        // Damped during the hold so the plate stays readable.
-        const damp = 1 - 0.6 * xT;
-        tiltX += (mouseX * 0.07 * damp - tiltX) * 0.04;
-        tiltY += (mouseY * 0.05 * damp - tiltY) * 0.04;
-        const pitch = 0.15 + 0.2 * xT;
-        built.group.rotation.y = yawCurve(smoothP) + tiltX + Math.sin(now * 0.00045) * 0.012;
-        built.group.rotation.x = pitch + tiltY + Math.sin(now * 0.00062) * 0.008;
-        built.group.position.y = Math.sin(now * 0.0008) * 0.022 * (1 - xT);
-      }
+      // Cursor tilt eases toward the pointer, damped during the hold so the
+      // plate stays readable.
+      const damp = 1 - 0.6 * xT;
+      const tx = mouseX * 0.07 * damp, ty = mouseY * 0.05 * damp;
+      tiltX += (tx - tiltX) * (1 - Math.exp(-2.4 * dt));
+      tiltY += (ty - tiltY) * (1 - Math.exp(-2.4 * dt));
+      const tiltDone = Math.abs(tx - tiltX) < 0.0004 && Math.abs(ty - tiltY) < 0.0004;
+      if (tiltDone) { tiltX = tx; tiltY = ty; }
+      built.group.rotation.y = yawCurve(smoothP) + tiltX;
+      built.group.rotation.x = 0.15 + 0.2 * xT + tiltY;
 
-      // Teardown callouts: labels live in two gutters either side of the
-      // spread, sorted by height so leaders never cross, with elbow leaders
-      // like a printed plate. They only show during the hold.
-      if (calloutEls) {
+      // Teardown callouts: labels in two gutters either side of the spread,
+      // sorted by height so leaders never cross. Only during the hold.
+      const show = Math.max(0, Math.min(1, (xT - 0.85) / 0.15));
+      if (show > 0 || calloutEls.some((c) => c._o > 0)) {
         built.group.updateMatrixWorld(true);
-        const show = Math.max(0, Math.min(1, (xT - 0.85) / 0.15));
         const cx = vw * 0.62;
         const left = [], right = [];
         for (const c of calloutEls) {
@@ -487,7 +480,6 @@ function Camera3D() {
           let lastY = 150;   // clear of the FIG. 01 plate
           const gx = side === 'l' ? Math.max(vw * 0.30, 430) : vw - 64;
           for (const c of list) {
-            // right-hand labels sit above the lens stack (empty sky), left ones level with their part
             const want = side === 'r' ? c._py - 120 : c._py;
             const ly = Math.max(lastY, Math.min(vh * 0.62, want));
             lastY = ly + 64;
@@ -506,16 +498,33 @@ function Camera3D() {
         place(left, 'l'); place(right, 'r');
       }
 
+      // Click target over the back screen during the payoff.
+      const btn = lcdBtnRef.current;
+      if (btn && lcdMesh) {
+        if (smoothP >= 0.8) {
+          built.group.updateMatrixWorld(true);
+          const g = lcdMesh.geometry.parameters;
+          let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy], i) => {
+            lcdCorners[i].set(sx * g.width / 2, sy * g.height / 2, 0).applyMatrix4(lcdMesh.matrixWorld).project(camera);
+            const px = (lcdCorners[i].x * 0.5 + 0.5) * vw, py = (-lcdCorners[i].y * 0.5 + 0.5) * vh;
+            x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+          });
+          btn.style.transform = `translate(${x0}px, ${y0}px)`;
+          btn.style.width = (x1 - x0) + "px";
+          btn.style.height = (y1 - y0) + "px";
+          btn.hidden = false;
+        } else if (!btn.hidden) btn.hidden = true;
+      }
+
       renderer.render(scene, camera);
-      raf = requestAnimationFrame(tick);
+      if (smoothP !== scrollP || !tiltDone) raf = requestAnimationFrame(tick);
     };
     renderer.render(scene, camera);
 
-    ctxRef.current = { scene, renderer, camera, model: built };
-
     /* ── cleanup ─────────────────────────────────────────────────────── */
     return () => {
-      cancelAnimationFrame(raf);
+      if (raf != null) cancelAnimationFrame(raf);
       vio.disconnect();
       if (scrollRo) scrollRo.disconnect();
       renderer.domElement.removeEventListener("webglcontextlost", onCtxLost);
@@ -524,12 +533,10 @@ function Camera3D() {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('mousemove', onMouse);
       if (envTex) envTex.dispose();
-      container.querySelector('.cam3d-callouts')?.remove();
+      overlay.remove();
       container.removeChild(renderer.domElement);
-      // Dispose geometries + materials + their textures. material.dispose()
-      // does NOT free attached textures — without disposing maps, the label
-      // canvases and the full-size LCD photo leak GPU memory on every
-      // Home-route remount.
+      // Dispose geometries + materials + their textures (material.dispose()
+      // does not free attached textures).
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) {
@@ -546,12 +553,13 @@ function Camera3D() {
     };
   }, []);
 
-  const cur = PHILOSOPHY[phase];
-
   return (
-    <section className="cam3d-section" ref={sectionRef}>
+    <section className="cam3d-section" ref={sectionRef} aria-label="Camera anatomy">
       <div className="cam3d-sticky">
         <div className="cam3d-canvas" ref={containerRef} aria-hidden="true" />
+        <button ref={lcdBtnRef} type="button" className="cam3d-lcd-hit" hidden
+                onClick={onOpenLcd || undefined} aria-label="Open the photo on the back screen"
+                data-cursor="view" data-cursor-label="Open" />
 
         {/* Figure plate — technical-drawing framing for the teardown */}
         <div className="cam3d-fig" aria-hidden="true">
@@ -565,20 +573,129 @@ function Camera3D() {
           <span className="cc bl" /><span className="cc br" />
         </div>
 
-        <div className="cam3d-cap">
-          <div className="cam3d-kicker">{cur.kicker}</div>
-          <h2 className="cam3d-title" key={"t" + phase}>{cur.title}</h2>
-          <p className="cam3d-desc" key={"d" + phase}>{cur.desc}</p>
-          <div className="cam3d-spec" key={"s" + phase}>{cur.spec}</div>
-          <div className="cam3d-progress" aria-hidden="true">
-            {PHILOSOPHY.map((_, i) => (
-              <span key={i} className={"c3d-dot" + (i === phase ? " on" : (i < phase ? " past" : ""))} />
-            ))}
-          </div>
-        </div>
+        <CamCaption phase={phase} onOpenLcd={onOpenLcd} />
       </div>
     </section>
   );
+}
+
+/* ── shared scene helpers (also used by scripts/camera-stills.html) ───── */
+function camLights(scene) {
+  scene.add(new THREE.AmbientLight(0x383840, 1.35));
+  const key = new THREE.DirectionalLight(0xfff4e4, 3.3);
+  key.position.set(2.4, 3.2, 2.4); scene.add(key);
+  const key2 = new THREE.DirectionalLight(0xeaf0ff, 1.8);
+  key2.position.set(-2.6, 2.0, 2.0); scene.add(key2);
+  // Rim light from behind — the warm edge glow that defines the look
+  const rim = new THREE.DirectionalLight(0xE0B070, 4.0);
+  rim.position.set(-1.6, 1.0, -2.0); scene.add(rim);
+  const rim2 = new THREE.DirectionalLight(0xFFCC88, 2.4);
+  rim2.position.set(1.4, 1.6, -2.2); scene.add(rim2);
+  const fill = new THREE.DirectionalLight(0x5a78b0, 1.0);
+  fill.position.set(-2.2, -1.0, 1.6); scene.add(fill);
+  const accent = new THREE.PointLight(0xFFD8A0, 3.0, 10, 1.5);
+  accent.position.set(0.8, 1.4, 1.8); scene.add(accent);
+  const accent2 = new THREE.PointLight(0xFFE0B0, 2.0, 8, 1.8);
+  accent2.position.set(-0.6, 0.6, 1.6); scene.add(accent2);
+  return { rim, rim2 };
+}
+
+// A tiny hand-built "studio" (softbox panels) baked once through PMREM so
+// metals and lens glass pick up real reflections.
+function camEnvironment(renderer, scene) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x0b0a09);
+  const panel = (color, w, h, pos) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color }));
+    m.position.set(pos[0], pos[1], pos[2]);
+    m.lookAt(0, 0, 0);
+    envScene.add(m);
+  };
+  panel(0xfff2dc, 6, 3, [3, 5, 3]);      // warm overhead key softbox
+  panel(0x9fb2d8, 4, 5, [-6, 1, 2]);     // cool side fill
+  panel(0xe0b070, 5, 2.5, [-2, 2, -6]);  // warm rim card behind
+  panel(0x2a2a33, 8, 8, [0, -6, 0]);     // dim floor bounce
+  // sigma 0.04 stays within three.js's 20-sample blur limit (0.05 clipped
+  // and logged two console warnings).
+  const envTex = pmrem.fromScene(envScene, 0.04).texture;
+  scene.environment = envTex;
+  pmrem.dispose();
+  envScene.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) o.material.dispose();
+  });
+  return envTex;
+}
+
+function camPrepareModel(built) {
+  built.group.rotation.y = -0.55;
+  built.group.rotation.x = 0.15;
+  built.group.traverse((o) => {
+    if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = 0.55;
+    // Glass without transmission (transmission renders the scene twice a frame).
+    if (o.material && o.material.isMeshPhysicalMaterial && o.material.transmission > 0) {
+      o.material.transmission = 0;
+      o.material.opacity = 0.62;
+      o.material.envMapIntensity = 1.4;
+    }
+  });
+  // Ordered teardown: the shell lifts first (layer 0), then the lens slides
+  // apart (1), then the internals step out (2).
+  built.parts.forEach((p, i) => {
+    p.delay = (p.layer || 0) * 0.14 + ((i * 37) % 23) / 23 * 0.04;
+  });
+}
+
+function camApplyParts(parts, xT) {
+  const ease = (t) => t * t * (3 - 2 * t);
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    const d = p.delay || 0;
+    const t = ease(Math.max(0, Math.min(1, (xT - d) / (1 - d)))) * (p.weight || 1);
+    p.mesh.position.x = p.rest.position.x + (p.target.position.x - p.rest.position.x) * t;
+    p.mesh.position.y = p.rest.position.y + (p.target.position.y - p.rest.position.y) * t;
+    p.mesh.position.z = p.rest.position.z + (p.target.position.z - p.rest.position.z) * t;
+    p.mesh.rotation.x = p.rest.rotation.x + (p.target.rotation.x - p.rest.rotation.x) * t;
+    p.mesh.rotation.y = p.rest.rotation.y + (p.target.rotation.y - p.rest.rotation.y) * t;
+    p.mesh.rotation.z = p.rest.rotation.z + (p.target.rotation.z - p.rest.rotation.z) * t;
+  }
+}
+
+// Pull the camera back until the group's screen bounds fit the SAFE box (NDC),
+// then return the pan that centres it there.
+function camFitBox(group, camera, SAFE, baseZ, setCam) {
+  const _bb = new THREE.Box3(), _bc = new THREE.Vector3();
+  const bounds = () => {
+    group.updateMatrixWorld(true);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    group.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      _bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+      for (let i = 0; i < 8; i++) {
+        _bc.set(i & 1 ? _bb.max.x : _bb.min.x, i & 2 ? _bb.max.y : _bb.min.y, i & 4 ? _bb.max.z : _bb.min.z).project(camera);
+        x0 = Math.min(x0, _bc.x); x1 = Math.max(x1, _bc.x);
+        y0 = Math.min(y0, _bc.y); y1 = Math.max(y1, _bc.y);
+      }
+    });
+    return { x0, x1, y0, y1 };
+  };
+  const sw = SAFE.x1 - SAFE.x0, sh = SAFE.y1 - SAFE.y0;
+  let z = baseZ;
+  setCam(z, 0, 0);
+  for (let k = 0; k < 60; k++) {
+    const b = bounds();
+    if (b.x1 - b.x0 <= sw && b.y1 - b.y0 <= sh) break;
+    z += 0.25; setCam(z, 0, 0);
+  }
+  const b = bounds();
+  const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * z, halfW = halfH * camera.aspect;
+  return {
+    z,
+    px: -(((SAFE.x0 + SAFE.x1) / 2) - ((b.x0 + b.x1) / 2)) * halfW,
+    py: -(((SAFE.y0 + SAFE.y1) / 2) - ((b.y0 + b.y1) / 2)) * halfH,
+  };
 }
 
 /* ──────────────────────────────────────────────────────────────────────
@@ -586,7 +703,7 @@ function Camera3D() {
    each { mesh, rest, target, weight } so the animation loop can lerp
    per-mesh between rest and target on every scroll frame.
    ────────────────────────────────────────────────────────────────────── */
-function buildModel(maxAnisotropy = 4) {
+function buildModel(maxAnisotropy = 4, onTexture) {
   const group = new THREE.Group();
   const parts = [];
 
@@ -856,7 +973,7 @@ function buildModel(maxAnisotropy = 4) {
     // Sakura After Dark — night cherry blossoms over a canal, glowing
     // pink. An archive-only frame (not on the home page), reads vividly on
     // the small LCD. Max anisotropy keeps it sharp at glancing angles.
-    const photoTex = texLoader.load('images/Japan/IMG_6090.JPG');
+    const photoTex = texLoader.load('images/Japan/IMG_6090-1920.webp', onTexture);
     photoTex.colorSpace = THREE.SRGBColorSpace;
     photoTex.anisotropy = maxAnisotropy;
     photoTex.colorSpace = THREE.SRGBColorSpace;
@@ -886,6 +1003,7 @@ function buildModel(maxAnisotropy = 4) {
       new THREE.PlaneGeometry(0.92, 0.62),
       matScreen
     );
+    lcd.name = 'lcd-photo';
     addPart(lcd, {
       pos: [0, 0, -0.86],
       rot: [0, Math.PI, 0],   // face backwards so the photo isn't mirrored when you see the back
@@ -1208,3 +1326,5 @@ function buildModel(maxAnisotropy = 4) {
 }
 
 window.Camera3D = Camera3D;
+// For scripts/camera-stills.html (renders the phone / Reduce Motion stills).
+window.CAM3D = { buildModel, camLights, camEnvironment, camPrepareModel, camApplyParts, camFitBox };

@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  Renders the three camera stills used on phones and under Reduce Motion
+  (images/camera/r6-1..3), from the same Three.js model as the desktop scene.
+  Run `npm run build` first, serve the repo root, open /scripts/camera-stills.html,
+  then save each PNG and convert it:  npx sharp-cli? — or see the note in
+  scripts/optimize-images.js. The part-pin positions for camera-3d.jsx
+  (CAM_PINS) are printed below the images.
+-->
+<html lang="en"><head><meta charset="utf-8"><base href="../"><title>Camera stills</title>
+<style>body{background:#0E0D0B;color:#E8E0D0;font:13px/1.5 monospace;margin:24px}canvas{width:300px;margin-right:12px;background:#222;vertical-align:top}</style>
+</head><body>
+<div id="out"></div><pre id="pins"></pre>
+<script src="lib/three.min.js"></script>
+<script>window.React = { createElement() {} }; window.PORTFOLIO = []; window.PORTFOLIO_BY_FILE = {};</script>
+<script src="dist/camera-3d.js"></script>
+<script>
+(() => {
+const W = 900, H = 1100;
+const { buildModel, camLights, camEnvironment, camPrepareModel, camApplyParts, camFitBox } = window.CAM3D;
+const POSES = [
+  { n: 1, rx: 0.15, ry: -0.55, xT: 0 },                 // assembled, front three-quarter
+  { n: 2, rx: 0.35, ry: 0.66, xT: 1, pins: true },      // exploded diagram
+  { n: 3, rx: 0.15, ry: Math.PI - 0.38, xT: 0 },        // back screen with the photo
+];
+const PINS = [["01", "anchor-sensor"], ["02", "anchor-optics"], ["03", "anchor-pcb"], ["04", "anchor-battery"], ["05", "anchor-evf"]];
+let pending = 1;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.55;
+const scene = new THREE.Scene();
+camLights(scene);
+camEnvironment(renderer, scene);
+const built = buildModel(renderer.capabilities.getMaxAnisotropy(), () => { pending = 0; go(); });
+camPrepareModel(built);
+scene.add(built.group);
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
+const setCam = (z, px, py) => { camera.position.set(px, 0.25 + py, z); camera.lookAt(px, -0.05 + py, 0); camera.updateMatrixWorld(true); };
+const SAFE = { x0: -0.9, x1: 0.9, y0: -0.86, y1: 0.86 };
+window.__stills = null;
+function go() {
+  if (pending) return;
+  const out = {}, pins = [];
+  for (const p of POSES) {
+    built.group.rotation.set(p.rx, p.ry, 0);
+    camApplyParts(built.parts, p.xT);
+    const fit = camFitBox(built.group, camera, SAFE, 3, setCam);
+    setCam(fit.z, fit.px, fit.py);
+    renderer.render(scene, camera);
+    out[p.n] = renderer.domElement.toDataURL("image/png");
+    const img = new Image(); img.src = out[p.n]; document.getElementById("out").appendChild(img); img.style.width = "300px";
+    if (p.pins) {
+      built.group.updateMatrixWorld(true);
+      const v = new THREE.Vector3();
+      for (const [num, name] of PINS) {
+        built.group.getObjectByName(name).getWorldPosition(v); v.project(camera);
+        pins.push({ num, x: +((v.x * 0.5 + 0.5) * 100).toFixed(1), y: +((-v.y * 0.5 + 0.5) * 100).toFixed(1) });
+      }
+    }
+  }
+  document.getElementById("pins").textContent = JSON.stringify(pins, null, 1);
+  window.__stills = { images: out, pins };
+}
+})();
+</script>
+</body></html>
