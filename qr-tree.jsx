@@ -114,14 +114,26 @@ function qrtBuildBlocks() {
 const qrtEase = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const qrtClamp = (v) => Math.max(0, Math.min(1, v));
 
+// Touch screens get a plain Instagram card instead: nobody can scan a QR code
+// on their own phone, and it saves a WebGL context.
+function InstagramCard() {
+  return (
+    <a className="ig-card" href={QR_URL} target="_blank" rel="noopener" data-cursor="hover">
+      <span className="ig-card-handle">@alstonsjpeg</span>
+      <span className="label">Open Instagram <span aria-hidden="true">↗</span></span>
+    </a>
+  );
+}
+
 function QrTree({ size = 340 }) {
   const stageRef = React.useRef(null);
   const apiRef = React.useRef(null);
   const [isQr, setIsQr] = React.useState(false);
   const [webglFailed, setWebglFailed] = React.useState(false);
-  const coarse = React.useMemo(() => window.matchMedia("(hover: none), (pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0, []);
+  const touch = React.useMemo(() => window.matchMedia("(hover: none)").matches, []);
 
   React.useEffect(() => {
+    if (touch) return;
     const stage = stageRef.current;
     const THREE = window.THREE;
     if (!stage || !THREE) { setWebglFailed(true); return; }
@@ -169,6 +181,10 @@ function QrTree({ size = 340 }) {
     let spinFrom = spin, spinTo = 0;
     let visible = false, raf = null, last = 0;
     let autoTimer = null, autoDone = reduce;
+    // The tree turns only until the first reveal and while the pointer is
+    // over it; otherwise it is a still image (no idle loop).
+    let hovered = false;
+    const spinning = () => t === 0 && !reduce && (hovered || !autoDone);
 
     const layout = () => {
       for (let i = 0; i < blocks.length; i++) {
@@ -228,13 +244,13 @@ function QrTree({ size = 340 }) {
         t = target > t ? Math.min(target, t + step) : Math.max(target, t - step);
         if (t === 1) setIsQr(true);
         if (t === 0) setIsQr(false);
-      } else if (t === 0 && !reduce) {
+      } else if (spinning()) {
         spin += dt * 0.35;
       }
       draw();
-      // Keep looping only while something moves: the turntable (tree) or a
-      // morph in progress. A settled QR is a still image — no loop.
-      if (t !== target || (t === 0 && !reduce)) raf = requestAnimationFrame(tick);
+      // Keep looping only while something moves: a morph in progress or the
+      // hovered tree. A settled QR or a resting tree is a still image.
+      if (t !== target || spinning()) raf = requestAnimationFrame(tick);
     };
     const kick = () => { if (visible && raf == null) { last = 0; raf = requestAnimationFrame(tick); } };
 
@@ -252,6 +268,10 @@ function QrTree({ size = 340 }) {
       if (reduce) { t = target; setIsQr(t === 1); draw(); return; }
       kick();
     };
+    const onEnter = () => { hovered = true; kick(); };
+    const onLeave = () => { hovered = false; };
+    stage.addEventListener("pointerenter", onEnter);
+    stage.addEventListener("pointerleave", onLeave);
     apiRef.current = { toggle };
 
     const resize = () => {
@@ -283,6 +303,8 @@ function QrTree({ size = 340 }) {
 
     return () => {
       apiRef.current = null;
+      stage.removeEventListener("pointerenter", onEnter);
+      stage.removeEventListener("pointerleave", onLeave);
       if (raf) cancelAnimationFrame(raf);
       clearTimeout(autoTimer);
       io.disconnect();
@@ -296,6 +318,8 @@ function QrTree({ size = 340 }) {
     };
   }, []);
 
+  if (touch) return <InstagramCard />;
+
   if (webglFailed) {
     return (
       <a className="social-chip" href={QR_URL} target="_blank" rel="noopener" data-cursor="hover">
@@ -304,16 +328,10 @@ function QrTree({ size = 340 }) {
     );
   }
 
-  // Phones can't scan their own screen, so there a tap on the finished code
-  // opens Instagram; elsewhere a click flips between tree and code.
-  const onStage = () => {
-    if (isQr && coarse) { window.open(QR_URL, "_blank", "noopener"); return; }
-    apiRef.current?.toggle();
-  };
+  // A click flips between tree and code.
+  const onStage = () => apiRef.current?.toggle();
 
-  const caption = isQr
-    ? (coarse ? "Tap to open @alstonsjpeg" : "Scan to open @alstonsjpeg")
-    : (coarse ? "Tap the tree" : "Click the tree");
+  const caption = isQr ? "Scan to open @alstonsjpeg" : "Click the tree";
 
   return (
     <figure className="qrt" style={{ maxWidth: size }}>
@@ -324,16 +342,11 @@ function QrTree({ size = 340 }) {
         onClick={onStage}
         data-cursor="hover"
         aria-label={isQr
-          ? (coarse ? "Open Instagram @alstonsjpeg" : "QR code for Instagram @alstonsjpeg — click to show the tree")
-          : (coarse ? "Tree — tap to turn it into a QR code for Instagram @alstonsjpeg" : "Tree — click to turn it into a QR code for Instagram @alstonsjpeg")}
+          ? "QR code for Instagram @alstonsjpeg — click to show the tree"
+          : "Tree — click to turn it into a QR code for Instagram @alstonsjpeg"}
       />
       <figcaption className="qrt-cap">
         <span className="label dim">{caption}</span>
-        {isQr && coarse && (
-          <button type="button" className="qrt-replay" onClick={() => apiRef.current?.toggle(0)} data-cursor="hover">
-            Replay
-          </button>
-        )}
       </figcaption>
     </figure>
   );
