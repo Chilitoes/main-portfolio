@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.2.78";
+const APP_VERSION = "1.2.79";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -1080,13 +1080,20 @@ function removeRecent(code) {
   renderChips();
 }
 
+let _popularExpanded = false;
 function renderChips() {
   const area = $("chips-area");
   const groups = [];
   if (S.favs.length) groups.push(["Saved", S.favs.slice(0, 8), false]);
   if (S.recent.length) groups.push(["Recent", S.recent.filter((r) => !isFav(r.code)).slice(0, 4), true]);
-  if (!S.favs.length && !S.recent.length) groups.push(["Popular", POPULAR, false]);
-  area.innerHTML = groups
+  const showPopular = !S.favs.length && !S.recent.length;
+  if (showPopular && (!_arrHasLocation || _popularExpanded)) {
+    groups.push(["Popular", POPULAR, false]);
+  }
+  const collapseToggle = showPopular && _arrHasLocation
+    ? `<div class="popular-toggle-row"><button type="button" class="popular-toggle-chip" aria-expanded="${_popularExpanded ? "true" : "false"}">${_popularExpanded ? "Hide popular ▴" : "Popular stops ▾"}</button></div>`
+    : "";
+  area.innerHTML = collapseToggle + groups
     .filter(([, items]) => items.length)
     .map(([label, items, deletable]) => `
       <div class="chips-group">
@@ -1105,6 +1112,8 @@ function renderChips() {
   requestAnimationFrame(_syncChipFades);
 }
 $("chips-area").addEventListener("click", (e) => {
+  const pop = e.target.closest(".popular-toggle-chip");
+  if (pop) { _popularExpanded = !_popularExpanded; renderChips(); return; }
   const more = e.target.closest(".chips-more");
   if (more) { const row = more.parentElement.querySelector(".chips-row"); row.scrollBy({ left: row.clientWidth * 0.7, behavior: "smooth" }); return; }
   const del = e.target.closest(".chip-del");
@@ -5191,21 +5200,29 @@ function _renderArrNearbyList(stops, hasLoc = _arrHasLocation) {
   const section = $("arr-stops-section");
   const list    = $("arr-stops-list");
   if (!stops.length) return;
+  renderChips();
   const heading = $("arr-stops-heading");
   if (heading) heading.textContent = hasLoc ? "Nearby stops" : "Stops in Singapore";
   const notice = $("arr-loc-notice");
   if (notice) notice.classList.toggle("hidden", hasLoc);
   $("arr-stops-count").textContent = stops.length;
-  list.innerHTML = stops.map((s) => `
+  list.innerHTML = stops.map((s) => {
+    const svcs = Array.isArray(s.services) ? s.services : [];
+    const pills = svcs.length
+      ? `<span class="arr-stop-svcs" aria-label="Buses ${esc(svcs.join(", "))}">${svcs.slice(0, 4).map((n) => `<span class="arr-svc-pill">${esc(n)}</span>`).join("")}${svcs.length > 4 ? `<span class="arr-svc-more">+${svcs.length - 4}</span>` : ""}</span>`
+      : "";
+    return `
     <button class="arr-stop-item" data-code="${esc(s.bus_stop_code)}">
       <span class="arr-stop-code-badge">${esc(s.bus_stop_code)}</span>
       <span class="arr-stop-info">
         <span class="arr-stop-name">${esc(s.description || "Bus stop")}</span>
         <span class="arr-stop-road">${esc(s.road_name || "")}</span>
+        ${pills}
       </span>
       ${hasLoc ? `<span class="arr-stop-dist">${_cpDist(Math.round(s.distance_m))}</span>` : ""}
       <svg class="arr-stop-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
-    </button>`).join("");
+    </button>`;
+  }).join("");
   show(section);
 }
 
@@ -5472,21 +5489,39 @@ function _mapFocus(m, viewId, latlng) {
   m.panTo(m.unproject(target), { animate: true, duration: 0.4 });
 }
 
-// 2D / 3D toggle (GL maps only): one button per map view.
+// 2D | 3D segmented toggle (GL maps only): clear active mode highlight.
 function _sgTiltBtn(viewId, getMap) {
   if (_sgMode !== "gl") return;
   const view = $(viewId);
   if (!view || view.querySelector(".sg-tilt-btn")) return;
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "sg-tilt-btn"; b.textContent = "2D";
-  b.setAttribute("aria-label", "Switch to a flat 2D map");
-  b.addEventListener("click", () => {
+  const wrap = document.createElement("div");
+  wrap.className = "sg-tilt-btn";
+  wrap.setAttribute("role", "group");
+  wrap.setAttribute("aria-label", "Map view mode");
+  const b2 = document.createElement("button");
+  b2.type = "button"; b2.className = "sg-tilt-opt"; b2.textContent = "2D";
+  const b3 = document.createElement("button");
+  b3.type = "button"; b3.className = "sg-tilt-opt"; b3.textContent = "3D";
+  const sync = (is3d) => {
+    b2.classList.toggle("active", !is3d);
+    b2.setAttribute("aria-pressed", String(!is3d));
+    b3.classList.toggle("active", is3d);
+    b3.setAttribute("aria-pressed", String(is3d));
+  };
+  const m0 = getMap();
+  sync(m0 instanceof GLMap ? !!m0._pitched : true);
+  b2.addEventListener("click", () => {
     const m = getMap(); if (!(m instanceof GLMap)) return;
-    m.setTilt(!m._pitched);
-    b.textContent = m._pitched ? "2D" : "3D";
-    b.setAttribute("aria-label", m._pitched ? "Switch to a flat 2D map" : "Switch to the 3D map");
+    if (m._pitched) m.setTilt(false);
+    sync(!!m._pitched);
   });
-  view.appendChild(b);
+  b3.addEventListener("click", () => {
+    const m = getMap(); if (!(m instanceof GLMap)) return;
+    if (!m._pitched) m.setTilt(true);
+    sync(!!m._pitched);
+  });
+  wrap.append(b2, b3);
+  view.appendChild(wrap);
 }
 
 function _isDark() {

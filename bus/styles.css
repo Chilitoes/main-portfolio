@@ -572,12 +572,16 @@ th.num, td.num { text-align: right; }
   padding: .3rem .5rem calc(.3rem + env(safe-area-inset-bottom));
 }
 .nav-item {
-  flex: 1; max-width: 90px;
+  flex: 1; max-width: 96px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0;
+  gap: 3px;
   border: none; background: none; color: var(--ink-3);
-  padding: .5rem 0; border-radius: 10px;
+  padding: .34rem .15rem; border-radius: 10px;
   position: relative; transition: color .12s, background .12s;
+}
+.nav-label {
+  font-size: 10px; font-weight: 600; line-height: 1;
+  letter-spacing: .01em; white-space: nowrap;
 }
 .nav-item::before {
   content: ""; position: absolute; top: 0;
@@ -1342,17 +1346,25 @@ th.num, td.num { text-align: right; }
   transition: opacity .12s, bottom .05s linear;
 }
 .arr-locate-btn:active { opacity: .8; }
-/* 2D / 3D toggle, stacked above the locate button (MapLibre maps only) */
+/* 2D | 3D segmented toggle, stacked above the locate button (MapLibre maps only) */
 .sg-tilt-btn {
   position: fixed; right: 14px; z-index: 16;
   bottom: calc(var(--sheet-h) + 12px + 54px);
-  width: 44px; height: 44px; border-radius: 50%;
-  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-  font: 800 .78rem/1 system-ui, sans-serif; letter-spacing: .02em;
-  box-shadow: 0 2px 12px rgba(0,0,0,.3); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface);
+  box-shadow: 0 2px 12px rgba(0,0,0,.3);
   transition: opacity .12s, bottom .05s linear;
 }
-.sg-tilt-btn:active { opacity: .8; }
+.sg-tilt-opt {
+  min-width: 34px; height: 30px; padding: 0 9px;
+  border: none; border-radius: 999px; background: transparent;
+  color: var(--ink-2); font: 800 .74rem/1 system-ui, sans-serif;
+  letter-spacing: .02em; cursor: pointer;
+  transition: background .14s, color .14s;
+}
+.sg-tilt-opt.active { background: var(--accent); color: #fff; }
+.sg-tilt-opt:active { opacity: .82; }
 @media (max-width: 719px), (orientation: portrait) {
   .sheet-high .arr-locate-btn, .sheet-high .sg-tilt-btn { opacity: 0; pointer-events: none; }
 }
@@ -1489,6 +1501,36 @@ th.num, td.num { text-align: right; }
   transition: background .1s;
 }
 .arr-stop-item:active { background: var(--surface-2); }
+
+/* Collapsed Popular toggle chip (shown when geolocation is active) */
+.popular-toggle-row { display: flex; align-items: center; margin-bottom: .35rem; }
+.popular-toggle-chip {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .34rem .72rem; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink-2); font-size: .74rem; font-weight: 600;
+  cursor: pointer; transition: background .12s, color .12s, border-color .12s;
+}
+.popular-toggle-chip:hover, .popular-toggle-chip[aria-expanded="true"] {
+  border-color: var(--accent); color: var(--accent);
+}
+
+/* Bus service number preview pills on nearby stop rows */
+.arr-stop-svcs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .25rem;
+  margin-top: .28rem;
+}
+.arr-svc-pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.65rem; padding: .1rem .36rem; border-radius: 5px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--ink-2); font-size: .68rem; font-weight: 700;
+  font-variant-numeric: tabular-nums; line-height: 1.25;
+}
+.arr-svc-more {
+  font-size: .68rem; font-weight: 600; color: var(--ink-3);
+  padding-left: .12rem; font-variant-numeric: tabular-nums;
+}
 
 .arr-stop-code-badge {
   font-size: .84rem;
