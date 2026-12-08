@@ -1843,6 +1843,81 @@ th.num, td.num { text-align: right; }
   text-align: center;
 }
 
+/* ── Checkpoint traffic level ────────────────────────── */
+.cp-level {
+  background: var(--surface); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm); padding: .2rem 1rem .7rem; margin-bottom: .65rem;
+}
+.cp-lvl-row {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .65rem 0; border-bottom: 1px solid var(--line);
+}
+.cp-lvl-info { min-width: 0; }
+.cp-lvl-dir { font-size: .9rem; font-weight: 600; }
+.cp-lvl-sub { font-size: .72rem; color: var(--ink-3); margin-top: .15rem; }
+.cp-lvl-right { display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; flex-shrink: 0; }
+.cp-lvl {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-size: .82rem; font-weight: 700; white-space: nowrap;
+  border-radius: 8px; padding: .28rem .6rem;
+}
+.cp-lvl-clear    { background: var(--good-soft); color: var(--good); }
+.cp-lvl-moderate { background: var(--warn-soft); color: var(--warn); }
+.cp-lvl-busy     { background: var(--bad-soft);  color: var(--bad); }
+.cp-lvl-jammed   { background: var(--bad);       color: #fff; }
+.cp-lvl-none     { background: var(--surface-2); color: var(--ink-3); font-weight: 600; }
+/* four rising bars, filled up to the level: readable without colour */
+.cp-lvl-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.cp-lvl-bars i { width: 3px; border-radius: 1px; background: currentColor; opacity: .25; }
+.cp-lvl-bars i:nth-child(1) { height: 5px; }
+.cp-lvl-bars i:nth-child(2) { height: 7px; }
+.cp-lvl-bars i:nth-child(3) { height: 9px; }
+.cp-lvl-bars i:nth-child(4) { height: 11px; }
+.cp-lvl-clear i:nth-child(-n+1), .cp-lvl-moderate i:nth-child(-n+2),
+.cp-lvl-busy i:nth-child(-n+3), .cp-lvl-jammed i { opacity: 1; }
+.cp-lvl-alert {
+  font: inherit; font-size: .72rem; font-weight: 600; color: var(--accent);
+  background: none; border: none; padding: .1rem 0; cursor: pointer; white-space: nowrap;
+}
+.cp-lvl-alert.on { color: var(--ink-2); }
+.cp-lvl-alert:disabled { opacity: .5; }
+.cp-lvl-note, .cp-lvl-collect { font-size: .72rem; color: var(--ink-3); margin: .6rem 0 0; line-height: 1.4; }
+.cp-lvl-collect { margin-top: .3rem; }
+
+/* Typical week (shown after 28 days of data) */
+.cp-week { margin-bottom: .65rem; }
+.cp-week-card {
+  background: var(--surface); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm); padding: .8rem 1rem .9rem;
+}
+.cp-heat { display: flex; flex-direction: column; gap: 2px; }
+.cp-heat-row { display: flex; align-items: center; gap: .4rem; }
+.cp-heat-day { width: 2rem; flex-shrink: 0; font-size: .68rem; color: var(--ink-3); }
+.cp-heat-cells { flex: 1; min-width: 0; display: flex; gap: 1px; }
+.cp-heat-cells i { flex: 1; min-width: 0; height: 14px; border-radius: 2px; }
+.cp-heat i.l0, .cp-heat-legend i.l0 { background: var(--good); opacity: .55; }
+.cp-heat i.l1, .cp-heat-legend i.l1 { background: var(--warn); opacity: .6; }
+.cp-heat i.l2, .cp-heat-legend i.l2 { background: var(--bad); opacity: .6; }
+.cp-heat i.l3, .cp-heat-legend i.l3 { background: var(--bad); }
+.cp-heat i.lx { background: var(--surface-2); }
+.cp-heat-axis {
+  display: flex; justify-content: space-between;
+  margin: .25rem 0 0 2.4rem; font-size: .62rem; color: var(--ink-3);
+}
+.cp-heat-legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: .55rem; font-size: .68rem; color: var(--ink-2); }
+.cp-heat-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.cp-heat-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.cp-check { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .7rem; }
+.cp-check-hd { font-size: .82rem; font-weight: 600; margin-bottom: .45rem; }
+.cp-check-in { display: flex; gap: .5rem; }
+.cp-check-in select, .cp-check-in input {
+  font: inherit; font-size: .85rem; color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px;
+  padding: .35rem .5rem; min-width: 0;
+}
+.cp-check-out { display: flex; flex-direction: column; gap: .4rem; margin-top: .6rem; }
+.cp-check-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .85rem; }
+
 /* ── Camera direction tabs ───────────────────────────── */
 .cp-cam-dir-tabs {
   display: flex; gap: .4rem; margin-bottom: .5rem;

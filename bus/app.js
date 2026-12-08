@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.2.77";
+const APP_VERSION = "1.2.78";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -1306,6 +1306,178 @@ function _renderCheckpoint(data) {
   _renderCarpark(data.carpark);
   _renderCpPanel("woodlands", data.woodlands);
   _renderCpPanel("tuas",      data.tuas);
+  for (const key of ["woodlands", "tuas"]) {
+    _renderLevels(key, data[key]?.levels);
+    loadCpHistory(key);
+  }
+}
+
+// ── Checkpoint traffic levels ─────────────────────────────
+// The server scores the Singapore-side cameras every 5 min (vehicles counted
+// in each direction's lanes) into Clear / Moderate / Busy / Jammed. It sees
+// road traffic only, not the immigration queue in JB, and says so on screen.
+const CP_LEVELS   = ["clear", "moderate", "busy", "jammed"];
+const CP_LEVEL_TX = { clear: "Clear", moderate: "Moderate", busy: "Busy", jammed: "Jammed" };
+const CP_DIR_TX   = { out: "Towards JB", in: "Into Singapore" };
+const CP_DIR_MID  = { out: "towards JB", in: "into Singapore" };   // mid-sentence
+const CP_NAME_TX  = { woodlands: "Woodlands", tuas: "Tuas" };
+const CP_DAYS     = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const CP_ALERTS_KEY = "sgbus_cp_alerts";   // {"woodlands/in": {id, exp}}
+const CP_ALERT_MS = 3 * 3600_000;          // server keeps it 3 h (push_routes.ALERT_TTL)
+const _cpHist = {};                        // checkpoint → {at, data}
+
+function _cpAlerts() {
+  let a = {};
+  try { a = JSON.parse(localStorage.getItem(CP_ALERTS_KEY) || "{}") || {}; } catch {}
+  for (const k of Object.keys(a)) if (!(a[k]?.exp > Date.now())) delete a[k];
+  return a;
+}
+function _cpAlertsSave(a) { try { localStorage.setItem(CP_ALERTS_KEY, JSON.stringify(a)); } catch {} }
+
+function _cpChip(level) {
+  if (!CP_LEVEL_TX[level]) return `<span class="cp-lvl cp-lvl-none">No reading</span>`;
+  return `<span class="cp-lvl cp-lvl-${level}"><span class="cp-lvl-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${CP_LEVEL_TX[level]}</span>`;
+}
+
+function _renderLevels(key, levels) {
+  const el = $(`cp-level-${key}`);
+  if (!el) return;
+  if (!levels) { hide(el); return; }          // backend without levels yet
+  const alerts = _cpAlerts();
+  const canPush = "serviceWorker" in navigator && "PushManager" in window;
+  el.innerHTML = ["out", "in"].map((d) => {
+    const lv = levels[d];
+    const k = `${key}/${d}`;
+    if (lv && lv.level_index <= 1) delete alerts[k];   // eased: the push has gone (or is about to)
+    const ago = lv ? Math.max(0, Math.round((Date.now() - new Date(lv.measured_at)) / 60000)) : 0;
+    const sub = lv ? `Updated ${ago < 1 ? "just now" : `${ago} min ago`}` : "No camera reading right now";
+    const btn = alerts[k]
+      ? `<button class="cp-lvl-alert on" data-cp="${key}" data-dir="${d}">Alert set · Cancel</button>`
+      : (lv && lv.level_index >= 2 && canPush)
+        ? `<button class="cp-lvl-alert" data-cp="${key}" data-dir="${d}">Tell me when it eases</button>` : "";
+    return `<div class="cp-lvl-row">
+      <div class="cp-lvl-info"><div class="cp-lvl-dir">${CP_DIR_TX[d]}</div><div class="cp-lvl-sub">${sub}</div></div>
+      <div class="cp-lvl-right">${_cpChip(lv?.level)}${btn}</div>
+    </div>`;
+  }).join("") + `<p class="cp-lvl-note">Road traffic seen by Singapore-side cameras, not the immigration wait in JB.</p>
+    <p class="cp-lvl-collect hidden" id="cp-collect-${key}"></p>`;
+  _cpAlertsSave(alerts);
+  show(el);
+  if (_cpHist[key]) _renderWeek(key, _cpHist[key].data);
+}
+
+async function _toggleCpAlert(btn) {
+  const { cp, dir } = btn.dataset;
+  const k = `${cp}/${dir}`;
+  const alerts = _cpAlerts();
+  if (alerts[k]) {
+    _pushCancel(alerts[k].id);
+    delete alerts[k];
+    toast("Alert cancelled");
+  } else {
+    btn.disabled = true;
+    let id = null;
+    try {
+      const subscription = await _pushSubscription();
+      if (subscription) {
+        id = (await api("/api/push/checkpoint-alerts", {
+          method: "POST", body: JSON.stringify({ subscription, checkpoint: cp, direction: dir }),
+        })).id;
+      }
+    } catch {}
+    if (!id) {
+      btn.disabled = false;
+      toast("Couldn't set the alert. Allow notifications for Kerbside (on iPhone, add it to the Home Screen first).");
+      return;
+    }
+    alerts[k] = { id, exp: Date.now() + CP_ALERT_MS };
+    toast(`We'll tell you when ${CP_NAME_TX[cp]} ${CP_DIR_MID[dir]} is Moderate or better (for up to 3 hours).`);
+  }
+  _cpAlertsSave(alerts);
+  if (_cpData) _renderLevels(cp, _cpData[cp]?.levels);
+}
+
+function loadCpHistory(key) {
+  const h = _cpHist[key];
+  if (h && Date.now() - h.at < 600_000) { _renderWeek(key, h.data); return; }
+  api(`/api/checkpoint/history?checkpoint=${key}`)
+    .then((data) => { _cpHist[key] = { at: Date.now(), data }; _renderWeek(key, data); })
+    .catch(() => {});                          // no history endpoint yet: nothing to show
+}
+
+// Typical week: hidden until 28 days of samples exist (the server says when),
+// so a week or two of data never passes for "usual".
+function _renderWeek(key, h) {
+  const note = $(`cp-collect-${key}`), wk = $(`cp-week-${key}`);
+  if (!wk) return;
+  if (!h?.since || !h.ready) {
+    hide(wk);
+    if (note && h?.since) {
+      const since = new Date(h.since).toLocaleDateString("en-SG", { day: "numeric", month: "short", timeZone: "Asia/Singapore" });
+      note.textContent = `Collecting data since ${since}. A typical week shows here after 4 weeks.`;
+      show(note);
+    }
+    return;
+  }
+  hide(note);
+  if (wk._data === h) return;                  // unchanged: keep the user's tab and time
+  wk._data = h;
+  const slotMin = h.slot_minutes || 30;
+  const nowSg = new Date(Date.now() + 8 * 3600_000);   // read with getUTC* = Singapore time
+  const today = (nowSg.getUTCDay() + 6) % 7;
+  const hhmm = `${String(nowSg.getUTCHours()).padStart(2, "0")}:${nowSg.getUTCMinutes() < 30 ? "00" : "30"}`;
+  wk.innerHTML = `
+    <div class="cp-section-hd">Typical week</div>
+    <div class="cp-week-card">
+      <div class="cp-cam-dir-tabs">
+        <button class="cp-cam-dir-tab active" data-dir="out">${CP_DIR_TX.out}</button>
+        <button class="cp-cam-dir-tab" data-dir="in">${CP_DIR_TX.in}</button>
+      </div>
+      <div class="cp-heat"></div>
+      <div class="cp-heat-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <div class="cp-heat-legend">${CP_LEVELS.map((l, i) => `<span><i class="l${i}"></i>${CP_LEVEL_TX[l]}</span>`).join("")}</div>
+      <div class="cp-check">
+        <div class="cp-check-hd">Check a time</div>
+        <div class="cp-check-in">
+          <select class="cp-check-day" aria-label="Day">${CP_DAYS.map((d, i) => `<option value="${i}"${i === today ? " selected" : ""}>${d}</option>`).join("")}</select>
+          <input class="cp-check-time" type="time" step="1800" value="${hhmm}" aria-label="Time" />
+        </div>
+        <div class="cp-check-out"></div>
+      </div>
+    </div>`;
+  const heat = wk.querySelector(".cp-heat");
+  const drawHeat = (dir) => {
+    heat.setAttribute("aria-label", `Typical traffic ${CP_DIR_MID[dir]}, Monday to Sunday`);
+    heat.setAttribute("role", "img");
+    heat.innerHTML = h.grid[dir].map((row, i) => `<div class="cp-heat-row"><span class="cp-heat-day">${CP_DAYS[i]}</span><div class="cp-heat-cells">${
+      row.map((v) => `<i class="${v == null ? "lx" : `l${v}`}"></i>`).join("")}</div></div>`).join("");
+  };
+  const check = () => {
+    const day = +wk.querySelector(".cp-check-day").value;
+    const [hh, mm] = (wk.querySelector(".cp-check-time").value || "00:00").split(":").map(Number);
+    const slot = Math.floor((hh * 60 + mm) / slotMin);
+    wk.querySelector(".cp-check-out").innerHTML = ["out", "in"].map((d) => {
+      const v = h.grid[d][day]?.[slot];
+      return `<div class="cp-check-row"><span>${CP_DIR_TX[d]}</span>${v == null ? `<span class="cp-lvl cp-lvl-none">Not enough data</span>` : _cpChip(CP_LEVELS[v])}</div>`;
+    }).join("");
+  };
+  wk.onclick = (e) => {
+    const t = e.target.closest(".cp-cam-dir-tab");
+    if (!t) return;
+    wk.querySelectorAll(".cp-cam-dir-tab").forEach((b) => b.classList.toggle("active", b === t));
+    drawHeat(t.dataset.dir);
+  };
+  wk.onchange = check;
+  drawHeat("out");
+  check();
+  show(wk);
+}
+
+for (const key of ["woodlands", "tuas"]) {
+  $(`cp-level-${key}`)?.addEventListener("click", (e) => {
+    const b = e.target.closest(".cp-lvl-alert");
+    if (b) _toggleCpAlert(b);
+  });
 }
 
 function _renderCarpark(cp) {
