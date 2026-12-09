@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src __OFFICE_API_ORIGIN__; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="theme-color" content="#0d0e12">
+<title>Bot Office</title>
+</head>
+<body>
+<main id="login" class="login" hidden>
+  <form id="loginform" class="lbox" novalidate>
+    <h1>Bot Office</h1>
+    <p class="lsub">Enter the office password.</p>
+    <input class="vh" type="text" name="username" autocomplete="username" value="office" tabindex="-1" aria-hidden="true">
+    <label for="pw" class="vh">Password</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" placeholder="Password" required maxlength="256">
+    <button id="loginbtn" class="lbtn" type="submit">Enter</button>
+    <p id="loginmsg" class="lmsg" role="alert"></p>
+  </form>
+</main>
+<div id="boot" class="boot" aria-live="polite"></div>
+<div id="app" hidden>
+<canvas id="c" aria-label="3D view of the bot office"></canvas>
+<div id="tags"></div>
+<header class="hud">
+  <div class="title">Bot Office</div>
+  <div id="hudsub" class="sub"></div>
+  <div id="feedwarn" class="feedwarn" role="status" hidden></div>
+</header>
+<div id="simlabel" class="simlabel" hidden><span class="dot"></span>Simulation<span id="simclock"></span></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div class="controls">
+  <button id="viewbtn" class="btn" type="button" aria-live="polite">View: <span id="viewname">Overview</span></button>
+  <button id="simbtn" class="btn sim" type="button">Simulate Work</button>
+</div>
+<aside id="panel" class="panel" aria-label="Team">
+  <div id="phead" class="phead" role="button" tabindex="0" aria-expanded="false" aria-controls="plist">
+    <span class="grip" aria-hidden="true"></span>
+    <span class="ptitle">Team</span>
+    <span id="psum" class="psum"></span>
+  </div>
+  <ul id="plist" class="plist"></ul>
+  <div class="legend" aria-label="Status icons">
+    <span><span class="ico working"><svg viewBox="0 0 16 16"><circle cx="3.6" cy="8" r="1.7"/><circle cx="8" cy="8" r="1.7"/><circle cx="12.4" cy="8" r="1.7"/></svg></span>Working</span>
+    <span><span class="ico waiting"><svg viewBox="0 0 16 16"><path d="M4 2h8v1.6c0 1.6-1.2 2.9-2.6 4.4 1.4 1.5 2.6 2.8 2.6 4.4V14H4v-1.6c0-1.6 1.2-2.9 2.6-4.4C5.2 6.5 4 5.2 4 3.6z"/></svg></span>Waiting on you</span>
+    <span><span class="ico error"><svg viewBox="0 0 16 16"><rect x="6.8" y="2.6" width="2.4" height="7.2" rx="1.2"/><circle cx="8" cy="12.6" r="1.4"/></svg></span>Error</span>
+    <span><span class="ico done"><svg viewBox="0 0 16 16"><path d="M2.6 8.4l1.7-1.7 2.4 2.4 5-5 1.7 1.7-6.7 6.7z"/></svg></span>Done</span>
+    <p>Bots push their own status. Working shows as idle after 10 minutes without an update.</p>
+    <button id="logout" class="logout" type="button">Log out</button>
+  </div>
+</aside>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
