@@ -202,6 +202,7 @@ ol,ul{padding:0;list-style:none}
 .pphoto img{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;background:#F1E9DA}
 .pphoto-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .pphoto-info select{min-height:40px;padding:4px 10px;font-size:15px}
+.pphoto-name{font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Item detail */
 .photos{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:8px;height:210px;margin-bottom:14px}
@@ -357,3 +358,20 @@ ol,ul{padding:0;list-style:none}
 }
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Phones: every text at least 16 px and every tap target at least 44 x 44 px (owner's rule).
+   Desktop (900 px and up) keeps its own sizes. */
+@media (max-width:899px){
+  .brand small,.tabbar button,.cnt,.fine,.errbox,.cu-text span,.seg button,.chip,.group h3 span,
+  .it-text small,.opt,.fhint,.iroom,.pphoto-info select,.pphoto-name,.ph,.ph-cap,.ring small,.ctext p,.extra,
+  .remindline,.nlabel,.every,.hkind,.hist small,.ctrow b,.rem-when,.rem-set,.acct-box span,.toast,
+  .tag,.primary.sm,.ghost.sm,.danger-ghost.sm,.acts .primary,.acts .ghost{font-size:16px}
+  .opt,.hkind{padding:1px 10px}
+  .ph-cap{padding:3px 10px}
+  .badge{min-width:24px;height:24px;font-size:16px}
+  .tabbar .badge{top:0;left:calc(50% + 6px)}
+  .seg button,.pphoto-info select{min-height:44px}
+  .link{min-width:44px;justify-content:center}
+  .rem-set{align-items:center}
+  .rem-set .link{min-height:44px;padding:0 4px}
+}

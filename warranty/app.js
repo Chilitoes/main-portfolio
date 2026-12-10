@@ -1285,7 +1285,7 @@
             el(
               'div',
               { class: 'pphoto-info' },
-              el('span', { style: { fontSize: '14px', color: 'var(--dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, text: p.file.name }),
+              el('span', { class: 'pphoto-name', text: p.file.name }),
               kindSel,
             ),
             el('button', {
