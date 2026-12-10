@@ -6,6 +6,16 @@
   const TOKEN_KEY = 'board_session_token';
   const POLL_MS = 15000;
   const PALETTE = ['gold', 'rust', 'sky', 'sage', 'lilac', 'rose', 'sand', 'slate'];
+  const ROLE_LABEL = { editor: 'Can edit', viewer: 'Can only view' };
+  const JOIN_NOTE = 'They’ll see this board when they sign in with Google using this email.';
+  // Starter layouts for "New board": list names only (the server has the same allow-list).
+  const TEMPLATES = [
+    { id: 'blank', name: 'Blank', lists: ['To do', 'Doing', 'Done'] },
+    { id: 'trip', name: 'Trip', lists: ['Ideas', 'Booked', 'Packed'] },
+    { id: 'move', name: 'Moving house', lists: ['To sort', 'Packing', 'Done'] },
+    { id: 'event', name: 'Event', lists: ['Ideas', 'To do', 'Done'] },
+    { id: 'chores', name: 'Weekly chores', lists: ['This week', 'Doing', 'Done'] },
+  ];
 
   const state = {
     config: null,
@@ -102,21 +112,15 @@
     return el('span', { class: cls, title: extraTitle || name, 'aria-hidden': 'true', text: txt });
   }
 
-  function frameCode(num) {
-    return 'FR ' + String(num).padStart(2, '0');
-  }
-
-  function boardCode(idx) {
-    return 'BD ' + String(idx + 1).padStart(2, '0');
-  }
-
   function formatRelTime(unixSec) {
     if (!unixSec) return '';
     const diff = Math.max(0, Math.floor(Date.now() / 1000) - unixSec);
     if (diff < 60) return 'just now';
-    if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
-    if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
-    if (diff < 86400 * 30) return Math.floor(diff / 86400) + 'd ago';
+    if (diff < 3600) return Math.floor(diff / 60) + ' min ago';
+    if (diff < 7200) return '1 hour ago';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' hours ago';
+    if (diff < 172800) return 'yesterday';
+    if (diff < 86400 * 30) return Math.floor(diff / 86400) + ' days ago';
     return new Date(unixSec * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   }
 
@@ -128,10 +132,16 @@
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const days = Math.round((dt - today) / 86400000);
-    const label = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    if (days < 0) return { label, cls: 'late' };
-    if (days <= 3) return { label, cls: 'soon' };
-    return { label, cls: '' };
+    // The browser's own date style (e.g. "Fri 12 Dec" or "Fri, Dec 12"), with the year only when it differs.
+    const opts = { weekday: 'short', day: 'numeric', month: 'short' };
+    if (dt.getFullYear() !== today.getFullYear()) opts.year = 'numeric';
+    let label = dt.toLocaleDateString(undefined, opts);
+    if (days === 0) label = 'Today';
+    else if (days === 1) label = 'Tomorrow';
+    else if (days === -1) label = 'Yesterday';
+    if (days < 0) return { label, cls: 'late', title: 'Overdue: ' + label };
+    if (days <= 1) return { label, cls: 'soon', title: 'Due ' + label.toLowerCase() };
+    return { label, cls: '', title: 'Due ' + label };
   }
 
   function canEdit() {
@@ -154,10 +164,13 @@
 
   async function api(method, path, body) {
     if (method === 'GET') return request(method, path, body);
+    const boardId = state.board ? state.board.id : null;  // noteWrite ignores answers for a board no longer open
     writesInFlight += 1;
     writeSeq += 1;
     try {
-      return await request(method, path, body);
+      const data = await request(method, path, body);
+      if (data && typeof data === 'object') Object.defineProperty(data, 'boardId', { value: boardId });
+      return data;
     } finally {
       writesInFlight -= 1;
       if (!writesInFlight) setTimeout(flushSync, 0);
@@ -176,7 +189,9 @@
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
-      const err = new Error('Could not reach the Board server.');
+      const err = new Error(method === 'GET'
+        ? 'Couldn’t reach Board. Check your connection and try again.'
+        : 'Couldn’t save. Check your connection and try again.');
       err.network = true;
       throw err;
     }
@@ -186,14 +201,24 @@
       if (res.status === 401 && !path.startsWith('/auth/')) {
         clearSession();
         renderAll();
-        toast('Session expired. Sign in again.');
+        toast('You’ve been signed out. Sign in again to carry on.');
       }
-      const msg = (data && typeof data.detail === 'string') ? data.detail : `Request failed (${res.status})`;
-      const err = new Error(msg);
+      const err = new Error(friendlyError(res.status, data && data.detail, method));
       err.status = res.status;
       throw err;
     }
     return data;
+  }
+
+  // Server messages are already plain sentences; these cover the cases that aren't.
+  function friendlyError(status, detail, method) {
+    if (status === 507) return 'Board is full right now, so nothing new can be added. You can still edit and tidy up.';
+    if (status === 429) return 'That’s a lot at once. Wait a moment and try again.';
+    if (status === 413) return 'That’s too long to save.';
+    if (status >= 500) return 'Something went wrong on our side. Try again in a moment.';
+    if (typeof detail === 'string' && detail) return detail;
+    if (status === 422) return 'Something there didn’t look right. Check it and try again.';
+    return method === 'GET' ? 'Couldn’t load that. Try again.' : 'Couldn’t save. Try again.';
   }
 
   function setSession(user, token) {
@@ -225,7 +250,7 @@
   function noteWrite(res) {
     if (!res || typeof res !== 'object' || !('rev' in res)) return res;
     const { rev, ...rest } = res;
-    if (state.board && Number.isFinite(rev)) {
+    if (state.board && res.boardId === state.board.id && Number.isFinite(rev)) {
       state.minRev = Math.max(state.minRev, rev);
       if (rev === state.board.rev + 1) state.board.rev = rev;
       else if (rev > state.board.rev) pendingSync = true;
@@ -283,7 +308,7 @@
         s.onload = () => resolve();
         s.onerror = () => {
           state.googleReady = null;
-          reject(new Error('Could not load Google sign-in.'));
+          reject(new Error('Couldn’t load Google sign-in. Check your connection and reload the page.'));
         };
         document.head.appendChild(s);
       });
@@ -298,7 +323,7 @@
       setSession(me, me.token);
       await routeFromHash();
     } catch (e) {
-      state.authErr = e.message || 'Sign-in failed.';
+      state.authErr = e.message || 'Sign-in didn’t work. Try again.';
       renderMain();
     }
   }
@@ -307,7 +332,7 @@
     try {
       const cfg = await ensureConfig();
       if (!cfg.googleClientId) {
-        state.authErr = 'Google sign-in is not configured on the server yet.';
+        state.authErr = 'Google sign-in isn’t available right now. Try again later.';
         renderMain();
         return;
       }
@@ -328,8 +353,8 @@
     } catch (e) {
       if (!slotEl.isConnected) return;
       state.authErr = e.network
-        ? 'Could not reach the Board server. If your browser asked about local network access, allow it and reload.'
-        : (e.message || 'Google sign-in unavailable.');
+        ? 'Couldn’t reach Board. Check your connection and reload the page.'
+        : (e.message || 'Google sign-in isn’t available right now.');
       const errNode = mainEl && mainEl.querySelector('.auth-err');
       if (errNode) errNode.textContent = state.authErr;
     }
@@ -411,7 +436,7 @@
       startPolling();
     } catch (e) {
       if (e.status === 404) {
-        toast('Board not found or access removed.');
+        toast('That board isn’t available. It may have been deleted, or you were taken off it.');
         history.replaceState(null, '', '#/');
         await loadBoards();
       } else if (state.token) {
@@ -460,7 +485,7 @@
           if (!typing) {
             if (!state.cards.some(c => c.id === state.overlay.cardId)) {
               closeOverlay();
-              toast('That card was removed.');
+              toast('Someone deleted that card.');
             } else {
               renderOverlay();
             }
@@ -469,7 +494,7 @@
       } catch (e) {
         if (e.status === 404) {
           closeOverlay();
-          toast('You no longer have access to this board.');
+          toast('You’re no longer on this board.');
           history.replaceState(null, '', '#/');
           loadBoards();
         }
@@ -604,30 +629,29 @@
         el('b', { text: 'Board' }),
         el('small', { text: 'alstonshi.com' }),
       ),
-      el('h1', null, 'Keep work in ', el('em', { text: 'frame' }), '.'),
+      el('h1', null, 'Plan anything, ', el('em', { text: 'together' }), '.'),
       el('p', {
         class: 'lede',
-        text: 'Private kanban boards with film-strip columns, numbered frames, checklists, and simple email invites.',
+        text: 'Trips, moves, chores, projects. Put each thing to do on a card, sort the cards into lists, and share the board with the people helping you.',
       }),
       gSlot,
       errEl,
       el('p', {
         class: 'fine',
-        text: 'Sign in with your Google account to view your boards or any boards shared with your email.',
+        text: 'Your boards are private. Only people you invite can see them.',
       }),
     );
 
     // Abstract geometric film-strip preview (no fake project/user data)
     const artCols = [
-      { title: 'To do', frames: [['FR 01', 'w1', 'w3'], ['FR 02', 'w4', 'w5']] },
-      { title: 'Doing', frames: [['FR 03', 'w2', 'w1'], ['FR 04', 'w5', 'w3']] },
-      { title: 'Done', frames: [['FR 05', 'w4', 'w2']] },
+      { title: 'To do', frames: [['w1', 'w3'], ['w4', 'w5']] },
+      { title: 'Doing', frames: [['w2', 'w1'], ['w5', 'w3']] },
+      { title: 'Done', frames: [['w4', 'w2']] },
     ];
     const sheetGrid = el('div', { class: 'sheetgrid', 'aria-hidden': 'true' },
       artCols.map(c => el('div', { class: 'sg-col' },
         el('em', { text: c.title }),
-        c.frames.map(([code, wa, wb]) => el('div', { class: 'fr' },
-          el('span', { text: code }),
+        c.frames.map(([wa, wb]) => el('div', { class: 'fr' },
           el('i', { class: wa }),
           el('i', { class: wb }),
         )),
@@ -679,15 +703,12 @@
     const cardWord = b.cardCount === 1 ? '1 card' : `${b.cardCount} cards`;
     const meta = el('div', { class: 'tmeta' },
       el('span', { class: 'tcards', text: cardWord }),
-      !isOwn ? el('span', { class: 'trole', text: `${b.ownerName} · ${b.role}` }) : null,
-      el('span', { class: 'tupd', text: 'Updated ' + formatRelTime(b.updatedAt) }),
+      !isOwn ? el('span', { class: 'trole', text: `Shared by ${b.ownerName} · ${b.role === 'viewer' ? 'you can view' : 'you can edit'}` }) : null,
+      el('span', { class: 'tupd', text: 'Changed ' + formatRelTime(b.updatedAt) }),
     );
 
     return el('article', { class: 'tile' },
-      el('div', { class: 'tile-top' },
-        el('span', { class: 'tcode', text: isOwn ? boardCode(idx) : 'SH ' + String(idx + 1).padStart(2, '0') }),
-        menuBtn,
-      ),
+      el('div', { class: 'tile-top' }, menuBtn),
       el('button', {
         type: 'button',
         class: 'tile-open',
@@ -713,17 +734,17 @@
       }),
     );
 
-    const children = [header];
+    const children = [header, renderHint()];
 
     if (!own.length && !shared.length) {
       children.push(
         el('section', { class: 'empty-box' },
-          el('h2', { text: 'No boards yet' }),
-          el('p', { text: 'Create your first board to start organising cards across To do, Doing and Done. Any boards shared with your Google email will also appear here.' }),
+          el('h2', { text: 'Start your first board' }),
+          el('p', { text: 'Make one for a trip, a move, the weekly chores, or anything else you’re planning. Boards people share with you will show up here too.' }),
           el('button', {
             type: 'button',
             class: 'primary',
-            text: '+ Create your first board',
+            text: '+ New board',
             onclick: () => openOverlay({ type: 'createBoard' }),
           }),
         ),
@@ -744,13 +765,51 @@
       if (shared.length) {
         children.push(el('div', { class: 'grid' }, shared.map((b, i) => renderBoardTile(b, i, false))));
       } else {
-        children.push(el('p', { class: 'sub-note', text: 'Boards others invite you to will show up here.' }));
+        children.push(el('p', { class: 'sub-note', text: 'Boards people share with you will show up here.' }));
       }
     }
 
     return el('div', { style: { display: 'flex', flexDirection: 'column', flex: '1' } },
       renderTopBar(),
       el('main', { class: 'boards' }, children),
+    );
+  }
+
+  // ── First-run hint ──────────────────────────────────────────────────────────
+  // Three steps for someone who has never used a board like this. Dismissed once, it stays
+  // dismissed on this device.
+
+  const HINT_KEY = 'board_hint_dismissed';
+
+  function renderHint() {
+    let dismissed = false;
+    try { dismissed = localStorage.getItem(HINT_KEY) === '1'; } catch {}
+    if (dismissed) return null;
+    const touch = isPhoneViewport() || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const steps = [
+      ['Add a list', 'Lists are the stages, like To do, Doing and Done. Use + Add list to make your own.'],
+      ['Add a card', 'A card is one thing to do. Tap + Add card under a list and type what needs doing.'],
+      ['Move it along', touch
+        ? 'When something moves on, hold the card and drag it to a list below.'
+        : 'When something moves on, drag the card to another list.'],
+    ];
+    return el('section', { class: 'hint', 'aria-label': 'How Board works' },
+      el('div', { class: 'hint-head' },
+        el('h2', { text: 'How Board works' }),
+        el('button', {
+          type: 'button',
+          class: 'ghost sm',
+          text: 'Got it',
+          onclick: (e) => {
+            try { localStorage.setItem(HINT_KEY, '1'); } catch {}
+            e.currentTarget.closest('.hint').remove();
+          },
+        }),
+      ),
+      el('ol', null, steps.map(([t, d], i) => el('li', null,
+        el('span', { class: 'hint-n', 'aria-hidden': 'true', text: String(i + 1) }),
+        el('div', null, el('b', { text: t }), el('p', { text: d })),
+      ))),
     );
   }
 
@@ -782,7 +841,7 @@
             const rect = e.currentTarget.getBoundingClientRect();
             openMenu(rect, [
               { label: 'Open card', action: () => openOverlay({ type: 'card', cardId: card.id }) },
-              { label: 'Move to…', action: () => openOverlay({ type: 'moveCard', cardId: card.id }) },
+              { label: 'Move to another list', action: () => openOverlay({ type: 'moveCard', cardId: card.id }) },
               { sep: true },
               { label: 'Delete card', danger: true, action: () => openOverlay({ type: 'deleteCard', card }) },
             ]);
@@ -799,9 +858,9 @@
     const hasMeta = Boolean(due || totalChk || assignee);
     const metaEl = hasMeta
       ? el('div', { class: 'meta' },
-          due ? el('span', { class: 'due ' + due.cls, text: due.label }) : null,
+          due ? el('span', { class: 'due ' + due.cls, title: due.title, text: due.label }) : null,
           totalChk
-            ? el('span', { class: 'chk' + (doneChk === totalChk ? ' full' : '') },
+            ? el('span', { class: 'chk' + (doneChk === totalChk ? ' full' : ''), title: `${doneChk} of ${totalChk} done` },
                 el('i', { style: { '--pct': Math.round((doneChk / totalChk) * 100) + '%' } }),
                 el('span', { text: `${doneChk}/${totalChk}` }),
               )
@@ -814,10 +873,7 @@
       class: 'card' + (editable ? ' draggable' : ''),
       dataset: { cardId: card.id, colId: card.columnId },
     },
-      el('div', { class: 'card-head' },
-        el('span', { class: 'num', text: frameCode(card.num) }),
-        menuBtn,
-      ),
+      menuBtn,
       el('button', {
         type: 'button',
         class: 'card-body',
@@ -849,7 +905,7 @@
         class: 'col-rename-in',
         value: col.name,
         maxlength: 40,
-        'aria-label': 'Rename column',
+        'aria-label': 'Rename list',
       });
       let committed = false;
       const commit = async () => {
@@ -878,7 +934,7 @@
       titleNode = el('h3', {
         class: editable ? 'editable' : '',
         text: col.name,
-        title: editable ? 'Click to rename column' : col.name,
+        title: editable ? 'Click to rename this list' : col.name,
         onclick: editable ? () => { state.renamingColId = col.id; renderMain(); } : null,
       });
     }
@@ -887,17 +943,17 @@
       ? el('button', {
           type: 'button',
           class: 'icon',
-          'aria-label': `Column options for ${col.name}`,
+          'aria-label': `List options for ${col.name}`,
           text: '⋯',
           onclick: (e) => {
             e.stopPropagation();
             const rect = e.currentTarget.getBoundingClientRect();
             openMenu(rect, [
-              { label: 'Rename column', action: () => { state.renamingColId = col.id; renderMain(); } },
-              { label: 'Move left', disabled: idx === 0, action: () => reorderColumn(col.id, idx - 1) },
-              { label: 'Move right', disabled: idx === state.columns.length - 1, action: () => reorderColumn(col.id, idx + 1) },
+              { label: 'Rename list', action: () => { state.renamingColId = col.id; renderMain(); } },
+              { label: 'Move list left', disabled: idx === 0, action: () => reorderColumn(col.id, idx - 1) },
+              { label: 'Move list right', disabled: idx === state.columns.length - 1, action: () => reorderColumn(col.id, idx + 1) },
               { sep: true },
-              { label: 'Delete column', danger: true, action: () => requestDeleteColumn(col) },
+              { label: 'Delete list', danger: true, action: () => requestDeleteColumn(col) },
             ]);
           },
         })
@@ -906,7 +962,7 @@
     const cardsBox = el('div', { class: 'cards', dataset: { colId: col.id } },
       list.length
         ? list.map(c => renderCard(c))
-        : el('div', { class: 'col-empty', text: editable ? 'No cards — add or drop one here' : 'No cards' }),
+        : el('div', { class: 'col-empty', text: 'No cards yet' }),
     );
 
     let addSection = null;
@@ -914,7 +970,7 @@
       if (state.addingCardColId === col.id) {
         const inp = el('input', {
           type: 'text',
-          placeholder: 'Card title…',
+          placeholder: 'What needs doing?',
           maxlength: 200,
           'aria-label': 'New card title',
         });
@@ -970,7 +1026,7 @@
     const owner = isOwner();
 
     const roleBadge = b.role !== 'owner'
-      ? el('span', { class: 'roletag ' + b.role, text: b.role === 'viewer' ? 'View only' : 'Editor' })
+      ? el('span', { class: 'roletag ' + b.role, text: b.role === 'viewer' ? 'You can view' : 'You can edit' })
       : null;
 
     const peopleAvs = el('div', { class: 'people' },
@@ -980,7 +1036,7 @@
     const shareBtn = el('button', {
       type: 'button',
       class: 'ghost sharebtn',
-      text: owner ? 'Share' : 'Members',
+      text: owner ? 'Invite people' : 'People',
       onclick: () => openShareModal(),
     });
 
@@ -995,13 +1051,13 @@
         if (owner) {
           openMenu(rect, [
             { label: 'Rename board', action: () => openOverlay({ type: 'renameBoard', board: b }) },
-            { label: 'Share & members', action: () => openShareModal() },
+            { label: 'Invite people', action: () => openShareModal() },
             { sep: true },
             { label: 'Delete board', danger: true, action: () => openOverlay({ type: 'deleteBoard', board: b }) },
           ]);
         } else {
           openMenu(rect, [
-            { label: 'Members', action: () => openShareModal() },
+            { label: 'People on this board', action: () => openShareModal() },
             { sep: true },
             { label: 'Leave board', danger: true, action: () => openOverlay({ type: 'leaveBoard', board: b }) },
           ]);
@@ -1027,9 +1083,9 @@
       if (state.addingCol) {
         const inp = el('input', {
           type: 'text',
-          placeholder: 'Column name…',
+          placeholder: 'List name, e.g. Waiting',
           maxlength: 40,
-          'aria-label': 'New column name',
+          'aria-label': 'New list name',
         });
         const submit = (ev) => {
           ev.preventDefault();
@@ -1062,7 +1118,7 @@
           el('button', {
             type: 'button',
             class: 'addcol',
-            text: '+ Add column',
+            text: '+ Add list',
             onclick: () => { state.addingCol = true; renderMain(); },
           }),
         );
@@ -1090,7 +1146,7 @@
 
     // Look B floating bottom column tab bar (visible on phone)
     const tabsEl = state.columns.length
-      ? el('nav', { class: 'coltabs', id: 'colTabs', 'aria-label': 'Columns' },
+      ? el('nav', { class: 'coltabs', id: 'colTabs', 'aria-label': 'Lists' },
           state.columns.map((col, idx) => el('button', {
             type: 'button',
             class: idx === state.activeColIdx ? 'on' : '',
@@ -1103,13 +1159,14 @@
         )
       : null;
 
-    const edgeL = el('div', { class: 'edge edge-l', id: 'edgeL', 'aria-hidden': 'true', text: 'Prev' });
+    const edgeL = el('div', { class: 'edge edge-l', id: 'edgeL', 'aria-hidden': 'true', text: 'Back' });
     const edgeR = el('div', { class: 'edge edge-r', id: 'edgeR', 'aria-hidden': 'true', text: 'Next' });
-    const dropHint = el('div', { class: 'drophint', id: 'dropHint', 'aria-hidden': 'true', text: 'Drop on a tab, or hold at an edge' });
+    const dropHint = el('div', { class: 'drophint', id: 'dropHint', 'aria-hidden': 'true', text: 'Drop it on a list below' });
 
     const wrap = el('div', { class: 'board' },
       renderTopBar(),
       bhead,
+      editable ? renderHint() : null,
       colsEl,
       tabsEl,
       edgeL,
@@ -1197,7 +1254,7 @@
       state.cards = state.cards.filter(c => c.columnId !== colId);
       closeOverlay();
       renderMain();
-      toast('Column deleted.');
+      toast('List deleted.');
     } catch (e) {
       toast(e.message);
     }
@@ -1369,7 +1426,7 @@
       const hint = document.getElementById('dropHint');
       if (hint) {
         const c = state.columns.find(x => x.id === drag.target.colId);
-        hint.textContent = c ? `Release to move to ${c.name}` : 'Release to move';
+        hint.textContent = c ? `Let go to move it to ${c.name}` : 'Let go to move it';
       }
       return;
     }
@@ -1377,7 +1434,7 @@
     drag.ghost.classList.remove('over-pill');
     if (drag.phone) {
       const hint = document.getElementById('dropHint');
-      if (hint) hint.textContent = 'Drop on a tab, or hold at an edge';
+      if (hint) hint.textContent = 'Drop it on a list below';
       if (clientX < 44 && state.activeColIdx > 0) scheduleEdgeFlip(-1);
       else if (clientX > window.innerWidth - 44 && state.activeColIdx < state.columns.length - 1) scheduleEdgeFlip(1);
       else clearEdgeFlip();
@@ -1473,10 +1530,7 @@
 
     const header = el('div', { class: 'shead' },
       el('button', { type: 'button', class: 'back', 'aria-label': 'Back to board', text: '←', onclick: closeOverlay }),
-      el('div', { class: 'crumbs' },
-        state.board.name + ' / ',
-        el('b', { text: col ? col.name : '' }),
-      ),
+      el('div', { class: 'crumbs' }, 'In ', el('b', { text: col ? col.name : '' })),
       el('div', { class: 'sp' }),
       el('button', { type: 'button', class: 'x', 'aria-label': 'Close', text: '×', onclick: closeOverlay }),
     );
@@ -1507,37 +1561,43 @@
     // Description
     let descBlock;
     if (editable) {
-      const saveHint = el('span', { class: 'save-hint', text: '' });
+      // Notes save themselves: a moment after typing stops, and when you leave the box.
+      const saveHint = el('span', { class: 'save-hint', role: 'status', text: '' });
       const descIn = el('textarea', {
         class: 'desc-in',
         maxlength: 5000,
-        placeholder: 'Add a plain-text description…',
-        'aria-label': 'Description',
+        placeholder: 'Add notes: addresses, times, links, anything useful.',
+        'aria-label': 'Notes',
       });
       descIn.value = card.description || '';
-      const saveDesc = async () => {
-        const val = descIn.value.replace(/\r\n/g, '\n').trim();
-        if (val === (card.description || '')) return;
-        saveHint.textContent = 'Saving…';
-        try {
-          const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { description: val }));
-          Object.assign(card, updated);
-          saveHint.textContent = 'Saved';
-          renderMain();
-        } catch (e) { saveHint.textContent = ''; toast(e.message); }
+      let saveTimer = null;
+      let saving = Promise.resolve();
+      const saveDesc = () => {
+        clearTimeout(saveTimer);
+        saving = saving.then(async () => {
+          const val = descIn.value.replace(/\r\n/g, '\n').trim();
+          if (val === (card.description || '')) return;
+          saveHint.textContent = 'Saving…';
+          try {
+            const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { description: val }));
+            Object.assign(card, updated);
+            saveHint.textContent = 'Saved';
+            renderMain();
+          } catch (e) { saveHint.textContent = 'Not saved yet'; toast(e.message); }
+        });
+        return saving;
       };
+      descIn.addEventListener('input', () => {
+        saveHint.textContent = '';
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveDesc, 900);
+      });
       descIn.addEventListener('blur', saveDesc);
-      descBlock = el('div', null,
-        descIn,
-        el('div', { class: 'desc-acts' },
-          el('button', { type: 'button', class: 'ghost sm', text: 'Save description', onclick: saveDesc }),
-          saveHint,
-        ),
-      );
+      descBlock = el('div', null, descIn, el('div', { class: 'desc-acts' }, saveHint));
     } else {
       descBlock = el('p', {
         class: 'desc-ro' + (card.description ? '' : ' empty'),
-        text: card.description || 'No description.',
+        text: card.description || 'No notes.',
       });
     }
 
@@ -1552,7 +1612,7 @@
           type: 'checkbox',
           checked: item.done,
           disabled: !editable,
-          'aria-label': item.text,
+          'aria-label': `Done: ${item.text}`,
           onchange: async () => {
             const next = cb.checked;
             item.done = next;
@@ -1592,7 +1652,7 @@
           ? el('button', {
               type: 'button',
               class: 'icon',
-              'aria-label': 'Delete checklist item',
+              'aria-label': `Remove "${item.text}" from the checklist`,
               text: '×',
               onclick: async () => {
                 try {
@@ -1605,13 +1665,13 @@
             })
           : null;
 
-        return el('li', { class: item.done ? 'done' : '' }, cb, textNode, delBtn);
+        return el('li', { class: item.done ? 'done' : '' }, el('label', { class: 'chk-hit' }, cb), textNode, delBtn);
       }),
     );
 
     let chkAddForm = null;
     if (editable) {
-      const inp = el('input', { type: 'text', placeholder: 'Add checklist item…', maxlength: 200, 'aria-label': 'New checklist item' });
+      const inp = el('input', { type: 'text', placeholder: 'Add a step…', maxlength: 200, 'aria-label': 'New checklist step' });
       chkAddForm = el('form', {
         class: 'chk-add',
         onsubmit: (e) => {
@@ -1631,9 +1691,9 @@
     }
 
     const dmain = el('div', { class: 'dmain' },
-      el('h5', { text: 'Description' }),
+      el('h5', { text: 'Notes' }),
       descBlock,
-      el('h5', null, 'Checklist ', totalCount ? el('span', { text: `${doneCount}/${totalCount}` }) : null),
+      el('h5', null, 'Checklist ', totalCount ? el('span', { text: `${doneCount} of ${totalCount} done` }) : null),
       totalCount ? el('div', { class: 'prog' }, el('i', { style: { '--pct': pct + '%' } })) : null,
       chkList,
       chkAddForm,
@@ -1643,11 +1703,11 @@
     const assignablePeople = state.people.filter(p => p.role === 'owner' || p.role === 'editor');
     let assigneeField;
     if (editable) {
-      const sel = el('select', { class: 'field-in', 'aria-label': 'Assignee' },
-        el('option', { value: '', text: 'Unassigned', selected: card.assigneeId === null }),
+      const sel = el('select', { class: 'field-in', 'aria-label': 'Who’s doing this' },
+        el('option', { value: '', text: 'Nobody yet', selected: card.assigneeId === null }),
         assignablePeople.map(p => el('option', {
           value: String(p.userId),
-          text: `${p.name} (${p.role})`,
+          text: state.user && p.userId === state.user.id ? `${p.name} (you)` : p.name,
           selected: card.assigneeId === p.userId,
         })),
       );
@@ -1662,7 +1722,7 @@
       assigneeField = sel;
     } else {
       const p = card.assigneeId ? personById(card.assigneeId) : null;
-      assigneeField = el('div', { class: 'field-in', text: p ? p.name : 'Unassigned' });
+      assigneeField = el('div', { class: 'field-in', text: p ? p.name : 'Nobody yet' });
     }
 
     let dueField;
@@ -1670,7 +1730,7 @@
       const clearBtn = el('button', {
         type: 'button',
         class: 'ghost sm',
-        text: 'Clear',
+        text: 'Remove date',
         hidden: !card.due,
         onclick: async () => {
           try {
@@ -1679,6 +1739,7 @@
             din.value = '';
             clearBtn.hidden = true;
             renderMain();
+            renderOverlay();
           } catch (e) { toast(e.message); }
         },
       });
@@ -1694,12 +1755,18 @@
             Object.assign(card, updated);
             clearBtn.hidden = !card.due;
             renderMain();
+            renderOverlay();
           } catch (e) { toast(e.message); din.value = card.due || ''; }
         },
       });
-      dueField = el('div', { class: 'field-row' }, din, clearBtn);
+      const due = dueInfo(card.due);
+      dueField = el('div', null,
+        due ? el('p', { class: 'due-big ' + due.cls, text: due.cls === 'late' ? `${due.label} (overdue)` : due.label }) : null,
+        el('div', { class: 'field-row' }, din, clearBtn),
+      );
     } else {
-      dueField = el('div', { class: 'field-in', text: card.due || 'No due date' });
+      const due = dueInfo(card.due);
+      dueField = el('div', { class: 'field-in due-ro ' + (due ? due.cls : ''), text: due ? (due.cls === 'late' ? `${due.label} (overdue)` : due.label) : 'No date' });
     }
 
     // Labels
@@ -1710,7 +1777,7 @@
             editable
               ? el('button', {
                   type: 'button',
-                  'aria-label': `Remove label ${lb.name}`,
+                  'aria-label': `Remove tag ${lb.name}`,
                   text: '×',
                   onclick: async () => {
                     const next = card.labels.filter(x => x.name.toLowerCase() !== lb.name.toLowerCase());
@@ -1724,13 +1791,13 @@
                 })
               : null,
           ))
-        : el('span', { class: 'sub-note', style: { marginTop: '0' }, text: 'None' }),
+        : el('span', { class: 'sub-note', style: { marginTop: '0' }, text: 'No tags yet' }),
     );
 
     let labelEditor = null;
     if (editable && card.labels.length < 8) {
       let pickedColor = state.overlay.pickedColor || 'gold';
-      const lin = el('input', { type: 'text', placeholder: 'Label name…', maxlength: 24, 'aria-label': 'Label name' });
+      const lin = el('input', { type: 'text', placeholder: 'Tag, e.g. Urgent', maxlength: 24, 'aria-label': 'Tag name' });
       const swatches = el('div', { class: 'swatches' },
         PALETTE.map(c => el('button', {
           type: 'button',
@@ -1761,7 +1828,7 @@
             } catch (err) { toast(err.message); }
           });
         },
-      }, lin, swatches, el('button', { type: 'submit', class: 'ghost sm', text: '+ Add label' }));
+      }, lin, swatches, el('button', { type: 'submit', class: 'ghost sm', text: 'Add tag' }));
     }
 
     const actions = editable
@@ -1769,7 +1836,7 @@
           el('button', {
             type: 'button',
             class: 'ghost sm',
-            text: 'Move to…',
+            text: 'Move to another list',
             onclick: () => openOverlay({ type: 'moveCard', cardId: card.id }),
           }),
           el('button', {
@@ -1783,9 +1850,9 @@
 
     const dside = el('aside', { class: 'dside' },
       el('dl', null,
-        el('div', null, el('dt', { text: 'Assignee' }), el('dd', null, assigneeField)),
-        el('div', null, el('dt', { text: 'Due date' }), el('dd', null, dueField)),
-        el('div', null, el('dt', { text: 'Labels' }), el('dd', null, chips, labelEditor)),
+        el('div', null, el('dt', { text: 'Who’s doing this' }), el('dd', null, assigneeField)),
+        el('div', null, el('dt', { text: 'Due' }), el('dd', null, dueField)),
+        el('div', null, el('dt', { text: 'Colour tags' }), el('dd', null, chips, labelEditor)),
       ),
       actions,
     );
@@ -1794,7 +1861,6 @@
       el('div', { class: 'scrim', onclick: closeOverlay }),
       el('div', { class: 'sheet detail', role: 'dialog', 'aria-modal': 'true', 'aria-label': card.title },
         header,
-        el('span', { class: 'dnum', text: frameCode(card.num) }),
         titleIn,
         el('div', { class: 'dgrid' }, dmain, dside),
       ),
@@ -1825,12 +1891,12 @@
       return el('label', { class: 'opt' + (checked ? ' checked' : '') },
         radio,
         el('span', { text: c.name }),
-        c.id === card.columnId ? el('small', { text: 'Now here' }) : null,
+        c.id === card.columnId ? el('small', { text: 'It’s here now' }) : null,
       );
     });
 
     const posSeg = el('fieldset', { class: 'seg' },
-      el('legend', { text: 'Position in column' }),
+      el('legend', { text: 'Where in the list?' }),
       ['top', 'bottom'].map(p => {
         const checked = selectedPos === p;
         return el('label', { class: checked ? 'checked' : '' },
@@ -1844,7 +1910,7 @@
               renderOverlay();
             },
           }),
-          el('span', { text: p === 'top' ? 'Top' : 'Bottom' }),
+          el('span', { text: p === 'top' ? 'At the top' : 'At the bottom' }),
         );
       }),
     );
@@ -1871,12 +1937,9 @@
           el('div', { class: 'sp' }),
           el('button', { type: 'button', class: 'x', 'aria-label': 'Close', text: '×', onclick: closeOverlay }),
         ),
-        el('p', { class: 'what' },
-          el('span', { class: 'num', text: frameCode(card.num) }),
-          card.title,
-        ),
+        el('p', { class: 'what', text: card.title }),
         el('form', { onsubmit: onSubmit },
-          el('fieldset', null, el('legend', { text: 'Column' }), colOpts),
+          el('fieldset', null, el('legend', { text: 'Which list?' }), colOpts),
           posSeg,
           el('div', { class: 'form-acts' },
             el('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: closeOverlay }),
@@ -1910,13 +1973,13 @@
     const owner = isOwner();
     const members = (state.overlay && state.overlay.members) || [];
     if (state.overlay && state.overlay.loading) {
-      return el('p', { class: 'sub-note', text: 'Loading members…' });
+      return el('p', { class: 'sub-note', text: 'Loading…' });
     }
     return el('ul', { class: 'members' },
       members.map(m => {
         const who = el('div', { class: 'who' + (m.pending ? ' pending' : '') },
           el('b', { text: m.name || m.email }),
-          m.email ? el('small', { text: m.pending ? `${m.email} · pending sign-in` : m.email }) : null,
+          m.email ? el('small', { text: m.pending ? `${m.email} · hasn’t joined yet` : m.email }) : null,
         );
 
         let right;
@@ -1925,23 +1988,23 @@
         } else if (owner && m.id) {
           const sel = el('select', {
             class: 'role-sel',
-            'aria-label': `Role for ${m.name || m.email}`,
+            'aria-label': `What ${m.name || m.email} can do`,
             onchange: async () => {
               try {
                 await api('PATCH', `/members/${m.id}`, { role: sel.value });
                 m.role = sel.value;
-                toast(`Updated role to ${sel.value}.`);
+                toast(`${m.name || m.email}: ${ROLE_LABEL[sel.value].toLowerCase()}.`);
                 await pollBoard(true);
               } catch (e) { toast(e.message); renderOverlay(); }
             },
           },
-            el('option', { value: 'editor', text: 'Editor', selected: m.role === 'editor' }),
-            el('option', { value: 'viewer', text: 'Viewer', selected: m.role === 'viewer' }),
+            el('option', { value: 'editor', text: ROLE_LABEL.editor, selected: m.role === 'editor' }),
+            el('option', { value: 'viewer', text: ROLE_LABEL.viewer, selected: m.role === 'viewer' }),
           );
           const rm = el('button', {
             type: 'button',
             class: 'link danger',
-            text: m.pending ? 'Cancel' : 'Remove',
+            text: m.pending ? 'Cancel invite' : 'Remove',
             onclick: async () => {
               try {
                 await api('DELETE', `/members/${m.id}`);
@@ -1955,7 +2018,7 @@
           });
           right = el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, sel, rm);
         } else {
-          right = el('span', { class: 'role-ro', text: m.role });
+          right = el('span', { class: 'role-ro', text: ROLE_LABEL[m.role] || m.role });
         }
 
         return el('li', null, avatarEl(m), who, right);
@@ -1967,7 +2030,7 @@
     const owner = isOwner();
     const url = shareUrl();
 
-    const copyRow = el('div', { class: 'copy-box' },
+    const copyRow = el('div', { class: 'copy-box', title: 'Link to Board' },
       el('code', { text: url }),
       el('button', {
         type: 'button',
@@ -1978,7 +2041,7 @@
             await navigator.clipboard.writeText(url);
             toast('Link copied.');
           } catch {
-            toast('Copy the link above manually.');
+            toast('Couldn’t copy. Select the link and copy it yourself.');
           }
         },
       }),
@@ -1988,7 +2051,7 @@
     if (owner) {
       const emailIn = el('input', {
         type: 'email',
-        placeholder: 'name@example.com',
+        placeholder: 'Their Google email address',
         value: state.overlay.inviteEmail || '',
         required: true,
         maxlength: 254,
@@ -1996,11 +2059,11 @@
         oninput: (e) => { state.overlay.inviteEmail = e.target.value; },
       });
       const roleSel = el('select', {
-        'aria-label': 'Role',
+        'aria-label': 'What they can do',
         onchange: (e) => { state.overlay.inviteRole = e.target.value; },
       },
-        el('option', { value: 'editor', text: 'Editor', selected: (state.overlay.inviteRole || 'editor') === 'editor' }),
-        el('option', { value: 'viewer', text: 'Viewer', selected: state.overlay.inviteRole === 'viewer' }),
+        el('option', { value: 'editor', text: ROLE_LABEL.editor, selected: (state.overlay.inviteRole || 'editor') === 'editor' }),
+        el('option', { value: 'viewer', text: ROLE_LABEL.viewer, selected: state.overlay.inviteRole === 'viewer' }),
       );
       inviteSection = el('div', null,
         el('form', {
@@ -2013,7 +2076,7 @@
               await api('POST', `/boards/${state.board.id}/members`, { email, role: roleSel.value });
               state.overlay.inviteEmail = '';
               emailIn.value = '';
-              toast('Invite added.');
+              toast('Invited. ' + JOIN_NOTE);
               const res = await api('GET', `/boards/${state.board.id}/members`);
               state.overlay.members = res.members || [];
               const slot = overlayEl && overlayEl.querySelector('.members-slot');
@@ -2026,11 +2089,11 @@
           roleSel,
           el('button', { type: 'submit', class: 'primary', text: 'Invite' }),
         ),
+        el('p', { class: 'roles-hint join-note', text: JOIN_NOTE }),
         el('p', { class: 'roles-hint' },
-          'Use the email of their Google account. ',
-          'No email is sent. Send them the link above; the board appears under Shared with me when they sign in with Google. ',
-          el('b', { text: 'Editors' }), ' can change cards and be assigned. ',
-          el('b', { text: 'Viewers' }), ' are read-only and cannot be assigned cards.',
+          'We don’t send an email, so send them the link yourself. ',
+          el('b', { text: 'Can edit:' }), ' add and change cards, and take on cards. ',
+          el('b', { text: 'Can only view:' }), ' look, but not change anything.',
         ),
       );
     }
@@ -2050,10 +2113,10 @@
 
     return el('div', { class: 'overlay' },
       el('div', { class: 'scrim', onclick: closeOverlay }),
-      el('div', { class: 'sheet share', role: 'dialog', 'aria-modal': 'true', 'aria-label': owner ? 'Share board' : 'Board members' },
+      el('div', { class: 'sheet share', role: 'dialog', 'aria-modal': 'true', 'aria-label': owner ? 'Invite people' : 'People on this board' },
         el('span', { class: 'grab', 'aria-hidden': 'true' }),
         el('div', { class: 'shead' },
-          el('h2', { text: owner ? 'Share board' : 'Board members' }),
+          el('h2', { text: owner ? 'Invite people' : 'People on this board' }),
           el('div', { class: 'sp' }),
           el('button', { type: 'button', class: 'x', 'aria-label': 'Close', text: '×', onclick: closeOverlay }),
         ),
@@ -2071,8 +2134,8 @@
     const confirmDelete = Boolean(state.overlay.confirmDelete);
     const deleteBlock = confirmDelete
       ? el('div', { class: 'danger-zone' },
-          el('h4', { text: 'Confirm account deletion' }),
-          el('p', { text: 'This permanently deletes your account, all boards you own (and their cards), your memberships on shared boards, and all active sessions.' }),
+          el('h4', { text: 'Delete your account?' }),
+          el('p', { text: 'This deletes your account and every board you made, with all their cards. You’ll also leave boards other people shared with you. This can’t be undone.' }),
           el('div', { class: 'form-acts' },
             el('button', {
               type: 'button',
@@ -2083,7 +2146,7 @@
             el('button', {
               type: 'button',
               class: 'danger-fill',
-              text: 'Permanently delete my account',
+              text: 'Yes, delete my account',
               onclick: async () => {
                 try {
                   await api('DELETE', '/me');
@@ -2097,8 +2160,8 @@
           ),
         )
       : el('div', { class: 'danger-zone' },
-          el('h4', { text: 'Danger zone' }),
-          el('p', { text: 'Delete your account along with your own boards and memberships.' }),
+          el('h4', { text: 'Delete account' }),
+          el('p', { text: 'Removes your account and the boards you made.' }),
           el('div', null,
             el('button', {
               type: 'button',
@@ -2173,6 +2236,61 @@
     );
   }
 
+  // New board: a name plus a starter layout. Layouts only name the lists; they add no cards.
+  function renderCreateBoard(onSave) {
+    const picked = state.overlay.template || 'blank';
+    const inp = el('input', {
+      type: 'text',
+      value: state.overlay.name || '',
+      maxlength: 80,
+      placeholder: 'e.g. Summer holiday',
+      oninput: (e) => { state.overlay.name = e.target.value; },
+    });
+    queueMicrotask(() => inp.focus());
+    const opts = TEMPLATES.map(t => el('label', { class: 'tpl' + (t.id === picked ? ' checked' : '') },
+      el('input', {
+        type: 'radio',
+        name: 'template',
+        value: t.id,
+        checked: t.id === picked,
+        onchange: () => {
+          state.overlay.template = t.id;
+          inp.closest('form').querySelectorAll('.tpl').forEach(n => n.classList.toggle('checked', n.querySelector('input').checked));
+        },
+      }),
+      el('span', { class: 'tpl-name', text: t.name }),
+      el('span', { class: 'tpl-lists' }, t.lists.map(n => el('i', { text: n }))),
+    ));
+    return el('div', { class: 'overlay' },
+      el('div', { class: 'scrim', onclick: closeOverlay }),
+      el('div', { class: 'sheet compact newboard', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'New board' },
+        el('span', { class: 'grab', 'aria-hidden': 'true' }),
+        el('div', { class: 'shead' },
+          el('h2', { text: 'New board' }),
+          el('div', { class: 'sp' }),
+          el('button', { type: 'button', class: 'x', 'aria-label': 'Close', text: '×', onclick: closeOverlay }),
+        ),
+        el('form', {
+          class: 'form-stack',
+          onsubmit: (e) => {
+            e.preventDefault();
+            const tpl = TEMPLATES.find(t => t.id === (state.overlay.template || 'blank'));
+            const name = inp.value.trim() || (tpl.id === 'blank' ? 'My board' : tpl.name);
+            return busy(e.currentTarget, () => onSave(name, tpl.id));
+          },
+        },
+          el('label', null, 'What’s it for?', inp),
+          el('fieldset', { class: 'tpls' }, el('legend', { text: 'Start with these lists' }), opts),
+          el('p', { class: 'sub-note', text: 'You can rename, add or remove lists any time.' }),
+          el('div', { class: 'form-acts' },
+            el('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: closeOverlay }),
+            el('button', { type: 'submit', class: 'primary', text: 'Create board' }),
+          ),
+        ),
+      ),
+    );
+  }
+
   function renderConfirmDialog(title, message, confirmLabel, onConfirm) {
     return el('div', { class: 'overlay' },
       el('div', { class: 'scrim', onclick: closeOverlay }),
@@ -2219,7 +2337,7 @@
     const prevScrollLeft = prevCols ? prevCols.scrollLeft : 0;
     let content;
     if (state.view === 'loading') {
-      content = el('div', { class: 'center-msg', text: 'Loading Board…' });
+      content = el('div', { class: 'center-msg', text: 'Loading…' });
     } else if (state.view === 'signin') {
       content = renderSignIn();
     } else if (state.view === 'boards') {
@@ -2260,9 +2378,9 @@
     } else if (ov.type === 'account') {
       node = renderAccountModal();
     } else if (ov.type === 'createBoard') {
-      node = renderNameDialog('New board', 'Board name', '', 'Create board', async (name) => {
+      node = renderCreateBoard(async (name, template) => {
         try {
-          const data = await api('POST', '/boards', { name });
+          const data = await api('POST', '/boards', { name, template });
           closeOverlay();
           applyBoardPayload(data);
           state.view = 'board';
@@ -2289,7 +2407,7 @@
     } else if (ov.type === 'deleteBoard') {
       node = renderConfirmDialog(
         'Delete board',
-        `Permanently delete "${ov.board.name}" and all its columns and cards?`,
+        `Delete "${ov.board.name}" and everything on it? This can’t be undone.`,
         'Delete board',
         async () => {
           try {
@@ -2304,7 +2422,7 @@
     } else if (ov.type === 'leaveBoard') {
       node = renderConfirmDialog(
         'Leave board',
-        `Leave "${ov.board.name}"? Any cards assigned to you will be unassigned.`,
+        `Leave "${ov.board.name}"? Cards you were doing will go back to nobody.`,
         'Leave board',
         async () => {
           try {
@@ -2318,15 +2436,15 @@
       );
     } else if (ov.type === 'deleteColumn') {
       node = renderConfirmDialog(
-        'Delete column',
-        `"${ov.col.name}" has ${ov.count} ${ov.count === 1 ? 'card' : 'cards'}. Deleting the column will delete ${ov.count === 1 ? 'it' : 'them'} too.`,
-        'Delete column and cards',
+        'Delete list',
+        `"${ov.col.name}" has ${ov.count} ${ov.count === 1 ? 'card' : 'cards'}. Deleting the list deletes ${ov.count === 1 ? 'it' : 'them'} too.`,
+        'Delete list and cards',
         () => confirmDeleteColumn(ov.col.id, true),
       );
     } else if (ov.type === 'deleteCard') {
       node = renderConfirmDialog(
         'Delete card',
-        `Delete ${frameCode(ov.card.num)} "${ov.card.title}"?`,
+        `Delete "${ov.card.title}"? This can’t be undone.`,
         'Delete card',
         async () => {
           try {
@@ -2398,8 +2516,8 @@
   function showLoadError(e) {
     state.view = 'error';
     state.loadErr = e.network
-      ? 'Could not reach the Board server. Check your connection and try again.'
-      : (e.message || 'Something went wrong loading Board.');
+      ? 'Couldn’t reach Board. Check your connection and try again.'
+      : (e.message || 'Something went wrong. Try again in a moment.');
   }
 
   boot();
