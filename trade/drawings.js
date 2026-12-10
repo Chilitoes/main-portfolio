@@ -43,6 +43,7 @@ class DrawingLayer {
     this.drag = null;
     this.selected = null;
     this.key = null;
+    this.locked = false; // locked: drawings can't be selected, moved, edited, deleted or added
 
     // Drawing with a tool: the canvas itself receives the pointer (pointer events cover mouse, touch and pen).
     canvas.addEventListener('pointerdown', (e) => this.onDraftDown(e));
@@ -71,7 +72,9 @@ class DrawingLayer {
     });
   }
 
+  // Returns false when the drawings are locked and a drawing tool was asked for.
   setTool(tool) {
+    if (this.locked && tool !== 'cursor') return false;
     this.tool = tool;
     this.draft = null;
     const active = tool !== 'cursor';
@@ -82,9 +85,21 @@ class DrawingLayer {
     // While drawing, stop the chart from panning/zooming under the cursor.
     this.chart.applyOptions({ handleScroll: !active, handleScale: !active });
     this.render();
+    return true;
+  }
+
+  // Locking drops the selection, any drag in progress and the drawing tool; the chart pans again.
+  setLocked(on) {
+    this.locked = !!on;
+    if (!this.locked) return;
+    this.drag = null;
+    this.setTool('cursor');
+    this.select(null);
+    this.wrap.style.cursor = '';
   }
 
   select(item) {
+    if (item && this.locked) return;
     if (this.selected === item) return;
     this.selected = item;
     this.render();
@@ -139,7 +154,7 @@ class DrawingLayer {
   }
 
   undo() {
-    if (!this.items.length) return;
+    if (this.locked || !this.items.length) return;
     this.items.pop();
     this.persist();
     if (!this.items.includes(this.selected)) this.select(null);
@@ -147,6 +162,7 @@ class DrawingLayer {
   }
 
   clear() {
+    if (this.locked) return;
     this.items = [];
     this.persist();
     this.select(null);
@@ -155,7 +171,7 @@ class DrawingLayer {
 
   // Changes the selected drawing with a function, then saves and redraws.
   updateSelected(mutate) {
-    if (!this.selected) return;
+    if (this.locked || !this.selected) return;
     mutate(this.selected);
     this.persist();
     this.render();
@@ -163,7 +179,7 @@ class DrawingLayer {
   }
 
   deleteSelected() {
-    if (!this.selected) return;
+    if (this.locked || !this.selected) return;
     this.items = this.items.filter((d) => d !== this.selected);
     this.selected = null;
     this.persist();
@@ -334,9 +350,10 @@ class DrawingLayer {
   }
 
   // Select mode: pressing a drawing selects it and starts moving it. Runs before the chart sees the press.
+  // Locked: the press goes straight to the chart (pan, zoom, crosshair).
   onWrapDown(e) {
-    if (this.tool !== 'cursor' || e.button !== 0) return;
-    if (e.target.closest && e.target.closest('#drawProps')) return;
+    if (this.locked || this.tool !== 'cursor' || e.button !== 0) return;
+    if (e.target.closest && e.target.closest('#drawProps, #eventLayer, #eventTip')) return;
     const { x, y } = this.pixel(e);
     const hit = this.hitTest(x, y);
     if (!hit) {
@@ -364,7 +381,7 @@ class DrawingLayer {
   }
 
   onHover(e) {
-    if (this.tool !== 'cursor' || this.drag) return;
+    if (this.locked || this.tool !== 'cursor' || this.drag) return;
     if (e.target.closest && e.target.closest('#drawProps')) return;
     const { x, y } = this.pixel(e);
     const hit = this.hitTest(x, y);

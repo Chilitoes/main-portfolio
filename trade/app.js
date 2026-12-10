@@ -16,6 +16,7 @@
     watchlistOpen: 'chartdesk:watchlistOpen',
     theme: 'chartdesk:theme',
     lengthMode: 'chartdesk:lengthMode',
+    lockDrawings: 'chartdesk:lockDrawings',
   };
   const INTRADAY = new Set(['1m', '5m', '15m', '1h']);
   const DRAW_COLORS = ['#2962ff', '#ef5350', '#26a69a', '#ff9800', '#ab47bc', '#fdd835', '#000000', '#ffffff', '#9aa4b2'];
@@ -62,6 +63,7 @@
     rsiEl: $('#rsiChart'),
     undoBtn: $('#undoBtn'),
     clearBtn: $('#clearBtn'),
+    lockBtn: $('#lockBtn'),
     modal: $('#settingsModal'),
     keyInput: $('#apiKeyInput'),
     keyIdInput: $('#alpacaKeyIdInput'),
@@ -111,7 +113,7 @@
     }
   }
   // Chart choices that follow a signed-in account to other devices (API keys and the open symbol don't).
-  const SYNCED_PREFS = new Set([PREF.tf, PREF.indicators, PREF.theme, PREF.watchlistOpen, PREF.lengthMode]);
+  const SYNCED_PREFS = new Set([PREF.tf, PREF.indicators, PREF.theme, PREF.watchlistOpen, PREF.lengthMode, PREF.lockDrawings]);
   function saveJSON(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
@@ -167,13 +169,14 @@
   }
   let statusTimer = 0;
   // opts.sticky: an error that stays until the next status. opts.subtle: a quiet, non-blocking note.
+  // opts.brief: a note that goes away by itself after a moment.
   function showStatus(msg, isError, opts = {}) {
     clearTimeout(statusTimer);
     statusTimer = 0;
     el.status.textContent = msg || '';
     el.status.className = 'status' + (isError ? ' error' : '') + (opts.subtle ? ' subtle' : '') + (msg ? '' : ' hidden');
-    if (isError && msg && !opts.sticky) {
-      statusTimer = setTimeout(() => showStatus(''), 5000);
+    if (msg && ((isError && !opts.sticky) || opts.brief)) {
+      statusTimer = setTimeout(() => showStatus(''), opts.brief ? 2500 : 5000);
     }
   }
 
@@ -339,6 +342,15 @@
       onToolDone: syncToolbar,
       onSelectionChange: refreshDrawProps,
     });
+    drawings.setLocked(loadJSON(PREF.lockDrawings, false) === true);
+    ChartEvents.init({
+      wrap: el.chartWrap,
+      chart: mainChart,
+      getBars: () => state.bars,
+      getSymbol: () => state.barsSymbol,
+      isIntraday: () => INTRADAY.has(state.tf),
+      onData: () => syncToolbar(),
+    });
 
     const ro = new ResizeObserver(resizeAll);
     ro.observe(el.chartWrap);
@@ -352,6 +364,7 @@
     if (rsiChart) rsiChart.applyOptions(sizeOf(el.rsiEl));
     if (stochChart) stochChart.applyOptions(sizeOf(el.stochEl));
     if (drawings) drawings.render();
+    ChartEvents.render();
     // Keep a moved properties panel on screen when the window or device rotates.
     if (dp.pos && !dp.root.classList.contains('hidden')) placeProps(dp.pos.left, dp.pos.top);
   }
@@ -501,6 +514,7 @@
     showOhlc(hovered !== undefined ? bars[hovered] : bars[bars.length - 1]);
     updateHeader();
     drawings.render();
+    ChartEvents.render();
   }
 
   async function loadData(fit) {
@@ -530,6 +544,8 @@
       applyData(fit);
       // Drawings belong to the symbol; the timeframe key is only for moving old per-timeframe drawings over.
       drawings.setKey(`${MarketData.providerId()}:${sym}`, `${MarketData.providerId()}:${sym}:${tf}`);
+      ChartEvents.load(sym); // after the bars: markers never hold up the chart
+      syncToolbar();
       ensureQuote(sym);
     } catch (err) {
       if (token !== loadToken) return;
@@ -816,9 +832,22 @@
     syncToolbar();
   }
 
+  const LOCKED_HINT = 'Drawings are locked. Unlock them to draw or edit.';
   function setTool(tool) {
-    drawings.setTool(tool);
+    if (!drawings.setTool(tool)) showStatus(LOCKED_HINT, false, { subtle: true, brief: true });
     syncToolbar();
+  }
+
+  function setLocked(on) {
+    drawings.setLocked(on);
+    saveJSON(PREF.lockDrawings, on);
+    syncToolbar();
+  }
+
+  // Undo, clear and delete do nothing while locked; say why instead.
+  function whenUnlocked(fn) {
+    if (drawings.locked) showStatus(LOCKED_HINT, false, { subtle: true, brief: true });
+    else fn();
   }
 
   function syncToolbar() {
@@ -828,6 +857,20 @@
     const n = state.indicators.size;
     $('#indCount').textContent = n ? ` (${n})` : '';
     $$('.drawbar [data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === drawings.tool));
+    const locked = drawings.locked;
+    $$('.drawbar [data-tool]:not([data-tool="cursor"]), #undoBtn, #clearBtn').forEach((b) => b.setAttribute('aria-disabled', String(locked)));
+    el.lockBtn.classList.toggle('active', locked);
+    el.lockBtn.setAttribute('aria-pressed', String(locked));
+    const label = locked ? 'Unlock drawings' : 'Lock drawings';
+    el.lockBtn.title = label;
+    el.lockBtn.setAttribute('aria-label', label);
+    const avail = ChartEvents.available();
+    $$('#indicators [data-event]').forEach((b) => {
+      const on = ChartEvents.isOn(b.dataset.event);
+      b.hidden = !avail[b.dataset.event];
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
   }
 
   // ---------- indicators dropdown ----------
@@ -1023,10 +1066,15 @@
     $$('#timeframes [data-tf]').forEach((b) => b.addEventListener('click', () => setTf(b.dataset.tf)));
     $$('#chartTypes [data-type]').forEach((b) => b.addEventListener('click', () => setType(b.dataset.type)));
     $$('#indicators [data-ind]').forEach((b) => b.addEventListener('click', () => toggleIndicator(b.dataset.ind)));
+    $$('#indicators [data-event]').forEach((b) => b.addEventListener('click', () => {
+      ChartEvents.toggle(b.dataset.event);
+      syncToolbar();
+    }));
     $$('.drawbar [data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 
-    el.undoBtn.addEventListener('click', () => drawings.undo());
-    el.clearBtn.addEventListener('click', openClearDrawings);
+    el.undoBtn.addEventListener('click', () => whenUnlocked(() => drawings.undo()));
+    el.clearBtn.addEventListener('click', () => whenUnlocked(openClearDrawings));
+    el.lockBtn.addEventListener('click', () => setLocked(!drawings.locked));
     clearModal.cancel.addEventListener('click', closeClearDrawings);
     clearModal.go.addEventListener('click', () => {
       drawings.clear();
@@ -1072,7 +1120,7 @@
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        drawings.undo();
+        whenUnlocked(() => drawings.undo());
       }
     });
   }
@@ -1252,6 +1300,8 @@
       syncThemeButton();
       paintCharts();
       setWatchlistOpen(loadJSON(PREF.watchlistOpen, true) !== false);
+      drawings.setLocked(loadJSON(PREF.lockDrawings, false) === true);
+      ChartEvents.reload();
       state.indicators = new Set(loadJSON(PREF.indicators, ['volume', 'sma50']));
       const tf = loadJSON(PREF.tf, '1D');
       if (['1h', '1D', '2D', '1W', '1M'].includes(tf) && tf !== state.tf) {

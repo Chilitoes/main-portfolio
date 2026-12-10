@@ -17,7 +17,8 @@ const Account = (() => {
   // What syncs besides watchlists. The API keys in 'chartdesk:settings' never leave this device.
   const SYNCED = {
     drawings: { prefix: 'chartdesk:drawings:' },
-    settings: { keys: ['chartdesk:tf', 'chartdesk:indicators', 'chartdesk:theme', 'chartdesk:watchlistOpen', 'chartdesk:lengthMode'] },
+    settings: { keys: ['chartdesk:tf', 'chartdesk:indicators', 'chartdesk:theme', 'chartdesk:watchlistOpen', 'chartdesk:lengthMode',
+      'chartdesk:lockDrawings', 'chartdesk:events'] },
     notes: { keys: ['chartdesk:notes'] },
   };
 

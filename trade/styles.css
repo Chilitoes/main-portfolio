@@ -830,3 +830,57 @@ input:focus { border-color: var(--accent); }
 .sym-item b { color: var(--strong); font-weight: 600; flex-shrink: 0; }
 .sym-item span { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sym-item:hover, .sym-item.on { background: var(--hover); }
+
+/* ---------- lock drawings ---------- */
+.lock-btn .shackle-shut { display: none; }
+.lock-btn[aria-pressed="true"] .shackle-shut { display: inline; }
+.lock-btn[aria-pressed="true"] .shackle-open { display: none; }
+.drawbar button[aria-disabled="true"] { opacity: 0.38; }
+.drawbar button[aria-disabled="true"]:hover { background: transparent; }
+
+/* ---------- event markers: D dividend, S split, E earnings ---------- */
+.ind-head { padding: 8px 8px 2px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--border); margin-top: 4px; }
+.ind-menu button[hidden] { display: none; }
+.event-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.ev-badge {
+  position: absolute; left: 0; top: 0;
+  width: 18px; height: 18px; padding: 0;
+  display: grid; place-items: center;
+  border-radius: 50%; border: 1.5px solid var(--bg);
+  font: 700 10px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #fff; pointer-events: auto; cursor: pointer;
+}
+.ev-badge[hidden] { display: none; }
+.ev-badge::before { content: ''; position: absolute; inset: -5px; } /* bigger tap area */
+.ev-badge:hover { filter: brightness(1.15); }
+.ev-badge:focus-visible { outline: 2px solid var(--strong); outline-offset: 1px; }
+.ev-d { background: #2962ff; }
+.ev-s { background: #8e24aa; }
+.ev-e { background: #ff9800; color: #1a1300; }
+.ev-d:hover { background: #2962ff; }
+.ev-s:hover { background: #8e24aa; }
+.ev-e:hover { background: #ff9800; }
+.event-tip {
+  position: absolute; z-index: 8; left: 0; top: 0;
+  min-width: 170px; max-width: min(260px, calc(100% - 12px));
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 12px; color: var(--text); pointer-events: auto;
+}
+.event-tip.hidden { display: none; }
+.ev-sec { display: flex; flex-direction: column; gap: 2px; }
+.ev-title { color: var(--strong); font-size: 12.5px; }
+.ev-title::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.ev-t-d::before { background: #2962ff; }
+.ev-t-s::before { background: #8e24aa; }
+.ev-t-e::before { background: #ff9800; }
+.ev-row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+.ev-row b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ev-note, .ev-src { color: var(--muted); font-size: 11px; }
+/* Narrow phones: the lock button makes the drawing tools one button longer; keep them all in view. */
+@media (max-width: 420px) {
+  .drawbar { gap: 3px; }
+  .drawbar button { width: 36px; }
+  .drawbar .sep-h { margin: 0 2px; }
+}
