@@ -394,6 +394,7 @@
     stopPolling();
     state.board = null;
     state.boardId = null;
+    state.minRev = 0;
     state.addingCardColId = null;
     state.addingCol = false;
     state.renamingColId = null;
@@ -2382,6 +2383,7 @@
         try {
           const data = await api('POST', '/boards', { name, template });
           closeOverlay();
+          state.minRev = 0;
           applyBoardPayload(data);
           state.view = 'board';
           state.activeColIdx = 0;
