@@ -206,16 +206,17 @@
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
-    placeToast();
+    placeToast(true);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.classList.remove('show');
       clearToastRoom();
-    }, 2800);
+    }, Math.max(2800, msg.length * 60)); // longer messages stay long enough to read
   }
 
-  // Also runs after every render: a save that changes screens swaps the bottom bar under it.
-  function placeToast() {
+  // Also runs after every render (a save that changes screens swaps the bottom bar under it).
+  // Only a new toast scrolls the page; a new screen stays at the top.
+  function placeToast(scroll) {
     if (!toastEl.classList.contains('show')) return;
     const bar = window.matchMedia('(max-width: 899px)').matches && !document.querySelector('.backdrop')
       ? [...document.querySelectorAll('.tabbar, .savebar')].find(n => n.getClientRects().length)
@@ -235,7 +236,7 @@
     const room = toastEl.offsetHeight;
     if (room !== toastRoom) {
       document.body.style.paddingBottom = room + 'px';
-      window.scrollBy(0, room - toastRoom);
+      if (scroll === true) window.scrollBy(0, room - toastRoom);
       toastRoom = room;
     }
   }
@@ -284,7 +285,7 @@
   function fmtShortDate(iso) {
     const d = parseIso(iso);
     if (!d) return '';
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).replace(/ /g, '\u00a0');  // "18 Dec" stays on one line
   }
 
   function addMonthsIso(iso, months) {
@@ -437,6 +438,7 @@
     if (status === 507) return 'Storage is full right now, so nothing new can be added. You can still edit or remove old items.';
     if (status === 429) return 'That’s a lot at once. Wait a moment and try again.';
     if (status === 413) return typeof detail === 'string' && detail ? detail : 'That’s too large to save.';
+    if (status === 503 && typeof detail === 'string' && detail) return detail;
     if (status >= 500) return 'Something went wrong on our side. Try again in a moment.';
     if (typeof detail === 'string' && detail) return detail;
     if (status === 422) return 'Something there didn’t look right. Check it and try again.';
@@ -659,7 +661,6 @@
       }
       render();
       window.scrollTo(0, 0);
-      toastRoom = 0; // a new screen starts at the top; the toast placement queued by render() makes room again
     } catch (e) {
       if (e.status === 401) return; // already signed out by api()
       if (e.status === 404) {
@@ -1050,7 +1051,7 @@
       warrantyPreset: it
         ? ([12, 24, 36, 60].includes(it.warrantyMonths) ? String(it.warrantyMonths) : (it.warrantyMonths || it.warrantyEndDate ? 'custom' : 'none'))
         : '24',
-      warrantyMonths: it && it.warrantyMonths ? String(it.warrantyMonths) : '24',
+      warrantyMonths: it && it.warrantyMonths ? String(it.warrantyMonths) : '',
       warrantyEndDate: it && it.warrantyEndDate ? it.warrantyEndDate : addMonthsIso(state.today, 24),
       showExtended: Boolean(it && (it.extendedWarrantyEndDate || it.extendedWarrantyNote)),
       extendedWarrantyEndDate: it && it.extendedWarrantyEndDate ? it.extendedWarrantyEndDate : '',
@@ -1131,6 +1132,8 @@
     const wCustomRow = el('div', { class: 'custom-inline', style: { display: draft.warrantyPreset === 'custom' ? 'flex' : 'none' } }, wMonthsInput, el('span', { text: 'months' }));
     const wEndInput = el('input', { type: 'date', value: draft.warrantyEndDate });
     const wEndPreview = el('p', { class: 'endline' });
+    // A date typed by hand wins over the length: it isn't recomputed and no length is saved.
+    let endEditedByHand = Boolean(it && it.warrantyEndDate && !it.warrantyMonths);
 
     function updateWarrantyPreview() {
       const end = wEndInput.value;
@@ -1154,9 +1157,9 @@
       updateWarrantyPreview();
     }
 
-    purchaseInput.addEventListener('change', recomputeEndFromLength);
-    wMonthsInput.addEventListener('input', recomputeEndFromLength);
-    wEndInput.addEventListener('change', updateWarrantyPreview);
+    purchaseInput.addEventListener('change', () => { if (!endEditedByHand) recomputeEndFromLength(); });
+    wMonthsInput.addEventListener('input', () => { endEditedByHand = false; recomputeEndFromLength(); });
+    wEndInput.addEventListener('change', () => { endEditedByHand = true; updateWarrantyPreview(); });
     updateWarrantyPreview();
 
     const wLengthOpts = [
@@ -1178,6 +1181,7 @@
             onclick: () => {
               draft.warrantyPreset = val;
               wCustomRow.style.display = val === 'custom' ? 'flex' : 'none';
+              endEditedByHand = false;
               recomputeEndFromLength();
               renderWChips();
             },
@@ -1425,7 +1429,7 @@
         purchaseDate: purchaseInput.value || null,
         price: priceVal,
         currency: currencySelect.value,
-        warrantyMonths: wMonths,
+        warrantyMonths: endEditedByHand ? null : wMonths,
         warrantyEndDate: wEndInput.value || null,
         extendedWarrantyEndDate: draft.showExtended && extEndInput.value ? extEndInput.value : null,
         extendedWarrantyNote: draft.showExtended ? extNoteInput.value.trim() : '',
@@ -1448,6 +1452,7 @@
           : await api('POST', '/items', payload);
 
         let photoErrors = 0;
+        let photoErr = '';
         if (!isEdit && draft.pendingPhotos.length) {
           saveBtn.textContent = 'Uploading photos…';
           for (const p of draft.pendingPhotos) {
@@ -1456,15 +1461,16 @@
               fd.append('file', p.file);
               fd.append('kind', p.kind);
               await api('POST', `/items/${saved.id}/photos`, fd);
-            } catch {
+            } catch (e) {
               photoErrors += 1;
+              photoErr = photoErr || e.message;
             }
             try { URL.revokeObjectURL(p.previewUrl); } catch {}
           }
         }
 
         if (photoErrors) {
-          toast(`Item saved, but ${photoErrors} photo(s) couldn’t be uploaded.`);
+          toast(`Item saved, but ${photoErrors === 1 ? 'a photo' : `${photoErrors} photos`} couldn’t be added: ${photoErr} You can add ${photoErrors === 1 ? 'it' : 'them'} on the item page.`);
         } else {
           toast(isEdit ? 'Changes saved.' : 'Item saved.');
         }
@@ -1953,12 +1959,9 @@
             type: 'button',
             class: 'danger-ghost',
             text: 'Delete this schedule',
-            onclick: async () => {
-              try {
-                await api('DELETE', `/schedules/${existing.id}`);
-                toast('Service schedule deleted.');
-                navigate(`#/item/${it.id}`);
-              } catch (e) { toast(e.message); }
+            onclick: () => {
+              state.modal = { type: 'delete-schedule', itemId: it.id, scheduleId: existing.id, title: existing.title };
+              renderModal();
             },
           }))
         : null,
@@ -2214,16 +2217,25 @@
           historyId = created.id;
         }
 
+        // The entry is saved now. If the photo fails, don't stay on the form (Save again would
+        // log it twice): go to the item page and say so.
+        let photoErr = '';
         if (invoiceFile && !existing) {
           saveBtn.textContent = 'Uploading photo…';
-          const fd = new FormData();
-          fd.append('file', invoiceFile);
-          fd.append('kind', 'invoice');
-          if (historyId) fd.append('historyId', String(historyId));
-          await api('POST', `/items/${it.id}/photos`, fd);
+          try {
+            const fd = new FormData();
+            fd.append('file', invoiceFile);
+            fd.append('kind', 'invoice');
+            if (historyId) fd.append('historyId', String(historyId));
+            await api('POST', `/items/${it.id}/photos`, fd);
+          } catch (e) {
+            photoErr = e.message;
+          }
         }
 
-        toast(sched ? 'Service logged and next date moved on.' : (existing ? 'History updated.' : 'Saved to history.'));
+        toast(photoErr
+          ? `Saved. The photo couldn’t be added: ${photoErr} You can add it on the item page.`
+          : (sched ? 'Service logged and next date moved on.' : (existing ? 'History updated.' : 'Saved to history.')));
         navigate(`#/item/${it.id}`);
       } catch (e) {
         errSlot.replaceChildren(el('div', { class: 'errbox', role: 'alert', text: e.message }));
@@ -2281,12 +2293,14 @@
           onclick: () => navigate(`#/item/${r.itemId}`),
         }));
       }
-      acts.push(el('button', {
-        type: 'button',
-        class: 'ghost sm',
-        text: 'Remind me in 3 days',
-        onclick: () => runReminderAction(r, 'snooze'),
-      }));
+      if (r.targetKind === 'service' || r.daysUntil > 0) {  // a warranty's last day can't be put off
+        acts.push(el('button', {
+          type: 'button',
+          class: 'ghost sm',
+          text: 'Remind me in 3 days',
+          onclick: () => runReminderAction(r, 'snooze'),
+        }));
+      }
       acts.push(el('button', {
         type: 'button',
         class: 'ghost sm',
@@ -2344,7 +2358,9 @@
       state.reminders = updated;
       render();
       if (action === 'snooze') {
-        toast('Okay, we’ll remind you again in 3 days.');
+        toast(r.targetKind !== 'service' && r.daysUntil <= 3
+          ? 'Okay, we’ll remind you again on the last day.'
+          : 'Okay, we’ll remind you again in 3 days.');
       } else if (r.targetKind === 'service') {
         toast('Got it. Dismissed for this service.');
       } else if (r.daysUntil > 0) {
@@ -2575,6 +2591,29 @@
         el('p', { text: 'This deletes the item, its service schedules, history and photos.' }),
         el('div', { class: 'modal-acts' }, el('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: closeModal }), delBtn),
       );
+    } else if (m.type === 'delete-schedule') {
+      const delBtn = el('button', {
+        type: 'button',
+        class: 'danger-btn',
+        text: 'Delete schedule',
+        onclick: async () => {
+          delBtn.disabled = true;
+          try {
+            await api('DELETE', `/schedules/${m.scheduleId}`);
+            closeModal();
+            toast('Service schedule deleted.');
+            navigate(`#/item/${m.itemId}`);
+          } catch (e) {
+            delBtn.disabled = false;
+            toast(e.message);
+          }
+        },
+      });
+      modalEl.append(
+        el('h2', { text: `Delete “${m.title}”?` }),
+        el('p', { text: 'Its reminders stop. Service history you already logged stays on the item.' }),
+        el('div', { class: 'modal-acts' }, el('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: closeModal }), delBtn),
+      );
     } else if (m.type === 'delete-history') {
       const delBtn = el('button', {
         type: 'button',
@@ -2596,7 +2635,7 @@
       });
       modalEl.append(
         el('h2', { text: 'Delete this history entry?' }),
-        el('p', { text: 'It will be removed from this item’s log.' }),
+        el('p', { text: 'It will be removed from this item’s log, along with any invoice photo saved with it.' }),
         el('div', { class: 'modal-acts' }, el('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: closeModal }), delBtn),
       );
     } else if (m.type === 'upload-photo') {
