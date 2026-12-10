@@ -30,7 +30,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
   <div class="app">
@@ -79,6 +79,10 @@
           <button class="ind-btn" data-ind="ema40">EMA 40</button>
           <button class="ind-btn" data-ind="rsi">RSI</button>
           <button class="ind-btn" data-ind="stoch">Stochastic Full</button>
+          <div class="ind-head" role="presentation">Events</div>
+          <button class="ind-btn" data-event="E" aria-pressed="true" hidden title="Earnings markers (E)">Earnings</button>
+          <button class="ind-btn" data-event="D" aria-pressed="true" title="Dividend markers (D)">Dividends</button>
+          <button class="ind-btn" data-event="S" aria-pressed="true" title="Stock split markers (S)">Splits</button>
         </div>
       </div>
       <button type="button" id="wlToggle" class="active" aria-pressed="true" title="Show or hide the watchlist">Watchlist</button>
@@ -93,6 +97,7 @@
         <div class="sep-h"></div>
         <button id="undoBtn" title="Undo last drawing (Ctrl/Cmd+Z)">↶</button>
         <button id="clearBtn" title="Remove all drawings on this symbol">Clr</button>
+        <button id="lockBtn" class="lock-btn" aria-pressed="false" title="Lock drawings" aria-label="Lock drawings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle-open" d="M8 11V7a4 4 0 0 1 7.75-1.4"/><path class="shackle-shut" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
         <div class="sep-h"></div>
         <button id="alertBtn" class="alert-btn" title="Price alerts" aria-label="Price alerts"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg></button>
         <button id="noteBtn" class="note-btn" title="Add a note for this ticker" aria-label="Note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
@@ -102,6 +107,8 @@
         <div class="chart-wrap" id="chartWrap">
           <div id="mainChart" class="abs-fill"></div>
           <canvas id="drawCanvas"></canvas>
+          <div id="eventLayer" class="event-layer"></div>
+          <div id="eventTip" class="event-tip hidden" role="tooltip"></div>
           <div id="ohlc" class="ohlc"></div>
           <div id="status" class="status hidden"></div>
           <div id="drawProps" class="draw-props hidden" role="group" aria-label="Drawing properties">
@@ -399,12 +406,13 @@
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
   <script src="data.js?v=8"></script>
   <script src="indicators.js?v=1"></script>
-  <script src="drawings.js?v=4"></script>
+  <script src="drawings.js?v=5"></script>
   <script src="watchlists.js?v=7"></script>
-  <script src="extras.js?v=10"></script>
+  <script src="extras.js?v=11"></script>
+  <script src="events.js?v=1"></script>
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
-  <script src="account.js?v=7"></script>
-  <script src="app.js?v=13"></script>
+  <script src="account.js?v=8"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

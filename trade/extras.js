@@ -9,6 +9,16 @@
 const Updates = (() => {
   const RELEASES = [
     {
+      id: '2026-12-10',
+      date: '10 Dec 2026',
+      title: 'Lock drawings and dividend markers',
+      items: [
+        'Lock your drawings with the padlock in the drawing tools. A tap or drag on a line then moves the chart instead.',
+        'D and S markers along the bottom of the chart show dividends and stock splits. Tap or hover one for the details.',
+        'Turn the markers on or off under Indicators.',
+      ],
+    },
+    {
       id: '2026-12-04',
       date: '4 Dec 2026',
       title: 'Smoother on iPhone and foldables',
