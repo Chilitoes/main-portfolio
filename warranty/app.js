@@ -198,11 +198,52 @@
     return 'shield';
   }
 
+  // On phones the message docks onto the top of the bottom bar, under the raised Add button,
+  // and the page makes room for it (extra bottom space, scrolled up by the same amount), so it
+  // never hides content or blocks a tap. Desktop, and phones with a dialog open, keep the pill.
+  let toastRoom = 0;
+
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
+    placeToast();
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show');
+      clearToastRoom();
+    }, 2800);
+  }
+
+  // Also runs after every render: a save that changes screens swaps the bottom bar under it.
+  function placeToast() {
+    if (!toastEl.classList.contains('show')) return;
+    const bar = window.matchMedia('(max-width: 899px)').matches && !document.querySelector('.backdrop')
+      ? [...document.querySelectorAll('.tabbar, .savebar')].find(n => n.getClientRects().length)
+      : null;
+    toastEl.classList.toggle('docked', Boolean(bar));
+    if (!bar) {
+      toastEl.style.bottom = '';
+      toastEl.style.paddingBottom = '';
+      clearToastRoom();
+      return;
+    }
+    const barTop = bar.getBoundingClientRect().top;
+    const rects = [bar, ...bar.querySelectorAll('*')].map(n => n.getBoundingClientRect()).filter(r => r.height);
+    const bump = Math.max(0, barTop - Math.min(...rects.map(r => r.top)));
+    toastEl.style.bottom = (window.innerHeight - barTop) + 'px';
+    toastEl.style.paddingBottom = (bump + 10) + 'px';
+    const room = toastEl.offsetHeight;
+    if (room !== toastRoom) {
+      document.body.style.paddingBottom = room + 'px';
+      window.scrollBy(0, room - toastRoom);
+      toastRoom = room;
+    }
+  }
+
+  function clearToastRoom() {
+    if (!toastRoom) return;
+    document.body.style.paddingBottom = '';
+    toastRoom = 0;
   }
 
   function initials(name) {
@@ -618,6 +659,7 @@
       }
       render();
       window.scrollTo(0, 0);
+      toastRoom = 0; // a new screen starts at the top; the toast placement queued by render() makes room again
     } catch (e) {
       if (e.status === 401) return; // already signed out by api()
       if (e.status === 404) {
@@ -2418,6 +2460,7 @@
   }
 
   function renderModal() {
+    queueMicrotask(placeToast);
     const existing = document.querySelector('.backdrop');
     if (existing) existing.remove();
     if (!state.modal) return;
@@ -2757,6 +2800,7 @@
   }
 
   window.addEventListener('hashchange', () => routeFromHash());
+  window.addEventListener('resize', () => placeToast());
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.modal) closeModal();
   });
