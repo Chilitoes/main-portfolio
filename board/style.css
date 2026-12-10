@@ -88,10 +88,10 @@ h1,h2,h3,h4,h5,p{margin:0}
 .fr i{display:block;height:6px;background:#3A352F;border-radius:1px}
 .fr i.w1{width:82%}.fr i.w2{width:62%}.fr i.w3{width:46%}.fr i.w4{width:74%}.fr i.w5{width:54%}
 .sg-col:nth-child(2) .fr:first-of-type{border-color:var(--gold-dim)}
-.artcap{position:absolute;right:20px;top:18px;font:500 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);opacity:.55}
 
 /* loading & empty states */
 .center-msg{flex:1;display:grid;place-items:center;padding:48px 24px;text-align:center;color:var(--dim);font:500 13px/1.6 var(--mono)}
+.load-err{display:grid;justify-items:center;gap:16px;max-width:360px}
 .empty-box{border:1px dashed var(--line2);background:var(--bg2);border-radius:3px;padding:36px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;margin:16px 0 32px}
 .empty-box h2{font:300 30px/1.1 var(--serif);color:var(--fg)}
 .empty-box p{font-size:14px;color:var(--dim);max-width:420px;line-height:1.55}

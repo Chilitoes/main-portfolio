@@ -11,7 +11,7 @@
     config: null,
     user: null,
     token: localStorage.getItem(TOKEN_KEY) || null,
-    view: 'loading', // loading | signin | boards | board
+    view: 'loading', // loading | signin | boards | board | error
     boards: { own: [], shared: [] },
     boardId: null,
     board: null,     // { id, name, rev, role, ownerId, ownerName, updatedAt }
@@ -25,6 +25,8 @@
     overlay: null,   // { type, ... }
     menu: null,      // { x, y, items }
     lastSync: 0,
+    minRev: 0,       // rev of our newest write on this board: older poll answers are dropped
+    loadErr: '',
     authErr: '',
     googleReady: null,
   };
@@ -39,6 +41,8 @@
   let drag = null;
   let suppressClick = false;
   let pendingSync = false;
+  let writesInFlight = 0;
+  let writeSeq = 0;
 
   // ── DOM helpers (zero innerHTML anywhere) ───────────────────────────────────
 
@@ -149,6 +153,18 @@
   // ── API client ──────────────────────────────────────────────────────────────
 
   async function api(method, path, body) {
+    if (method === 'GET') return request(method, path, body);
+    writesInFlight += 1;
+    writeSeq += 1;
+    try {
+      return await request(method, path, body);
+    } finally {
+      writesInFlight -= 1;
+      if (!writesInFlight) setTimeout(flushSync, 0);
+    }
+  }
+
+  async function request(method, path, body) {
     const headers = {};
     if (state.token) headers.Authorization = 'Bearer ' + state.token;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -201,6 +217,50 @@
     state.view = 'signin';
     localStorage.removeItem(TOKEN_KEY);
     stopPolling();
+  }
+
+  // Every write answers with the board's new rev. If it is exactly one past ours, only our own
+  // change happened and the local copy is current; otherwise someone else wrote too, so fetch.
+  // Poll answers older than our newest write are dropped (see pollBoard).
+  function noteWrite(res) {
+    if (!res || typeof res !== 'object' || !('rev' in res)) return res;
+    const { rev, ...rest } = res;
+    if (state.board && Number.isFinite(rev)) {
+      state.minRev = Math.max(state.minRev, rev);
+      if (rev === state.board.rev + 1) state.board.rev = rev;
+      else if (rev > state.board.rev) pendingSync = true;
+    }
+    return rest;
+  }
+
+  // Typing a new card, a new column or a column name: a re-render would wipe the draft.
+  function drafting() {
+    return state.addingCardColId !== null || state.addingCol || state.renamingColId !== null;
+  }
+
+  // Runs a poll that was held back (drag, draft or write in progress) once nothing blocks it.
+  function flushSync() {
+    if (!pendingSync || writesInFlight || drafting() || (drag && drag.started)) return;
+    if (state.view !== 'board') { pendingSync = false; return; }
+    pendingSync = false;
+    pollBoard(true);
+  }
+
+  // Disables a form while its request runs, so Enter twice or a double tap posts once.
+  async function busy(form, fn) {
+    if (form.dataset.busy) return;
+    form.dataset.busy = '1';
+    const ctrls = [...form.querySelectorAll('button, input, select, textarea')].filter(c => !c.disabled && !c.readOnly);
+    for (const c of ctrls) {
+      if (c.tagName === 'BUTTON' || c.tagName === 'SELECT') c.disabled = true;
+      else c.readOnly = true;
+    }
+    try {
+      await fn();
+    } finally {
+      delete form.dataset.busy;
+      for (const c of ctrls) { c.disabled = false; c.readOnly = false; }
+    }
   }
 
   // ── Google Sign-In ──────────────────────────────────────────────────────────
@@ -319,7 +379,9 @@
       state.lastSync = Date.now();
       renderAll();
     } catch (e) {
-      if (state.token) toast(e.message);
+      if (!state.token) return;
+      if (state.view === 'loading' || state.view === 'error') { showLoadError(e); renderAll(); }
+      else toast(e.message);
     }
   }
 
@@ -340,6 +402,7 @@
     state.renamingColId = null;
     try {
       const data = await api('GET', `/boards/${id}`);
+      state.minRev = 0;
       applyBoardPayload(data);
       state.view = 'board';
       state.activeColIdx = 0;
@@ -352,19 +415,33 @@
         history.replaceState(null, '', '#/');
         await loadBoards();
       } else if (state.token) {
-        toast(e.message);
+        if (state.view === 'loading' || state.view === 'error') { showLoadError(e); renderAll(); }
+        else toast(e.message);
       }
     }
   }
 
   async function pollBoard(force) {
     if (!state.token || document.visibilityState !== 'visible') return;
-    if (drag && drag.started) { pendingSync = true; return; }
+    if (state.view === 'board' && ((drag && drag.started) || drafting() || writesInFlight)) {
+      pendingSync = true;
+      return;
+    }
     if (!force && Date.now() - state.lastSync < 3000) return;
     if (state.view === 'board' && state.board) {
       state.lastSync = Date.now();
+      const boardId = state.board.id;
+      const seq = writeSeq;
       try {
-        const data = await api('GET', `/boards/${state.board.id}?since=${state.board.rev}`);
+        const data = await api('GET', `/boards/${boardId}?since=${state.board.rev}`);
+        if (!state.board || state.board.id !== boardId) return;
+        // A write started while this poll was out, or the user started a drag or a draft:
+        // the answer may predate it. Drop it and poll again once things settle.
+        if (writeSeq !== seq || writesInFlight || drafting() || (drag && drag.started)) {
+          pendingSync = true;
+          flushSync();
+          return;
+        }
         if (data.unchanged) {
           if (data.role && data.role !== state.board.role) {
             state.board.role = data.role;
@@ -372,6 +449,7 @@
           }
           return;
         }
+        if (data.board.rev < Math.max(state.minRev, state.board.rev)) return;
         applyBoardPayload(data);
         renderMain();
         // Refresh open card detail only if user isn't actively typing in it
@@ -487,7 +565,7 @@
     },
       el('span', { class: 'mk', 'aria-hidden': 'true' }),
       el('b', { text: 'Board' }),
-      el('small', { text: 'Contact sheet' }),
+      el('small', { text: 'alstonshi.com' }),
     );
 
     const crumb = state.view === 'board' && state.board
@@ -555,10 +633,7 @@
         )),
       )),
     );
-    const art = el('aside', { class: 'si-art', 'aria-hidden': 'true' },
-      el('span', { class: 'artcap', text: 'Contact sheet' }),
-      sheetGrid,
-    );
+    const art = el('aside', { class: 'si-art', 'aria-hidden': 'true' }, sheetGrid);
 
     queueMicrotask(() => mountGoogleButton(gSlot));
     return el('main', { class: 'signin' }, copy, art);
@@ -784,9 +859,8 @@
         state.renamingColId = null;
         if (!val || val === col.name) { renderMain(); return; }
         try {
-          await api('PATCH', `/columns/${col.id}`, { name: val });
+          noteWrite(await api('PATCH', `/columns/${col.id}`, { name: val }));
           col.name = val;
-          state.board.rev += 1;
           renderMain();
         } catch (e) {
           toast(e.message);
@@ -844,17 +918,18 @@
           maxlength: 200,
           'aria-label': 'New card title',
         });
-        const submit = async (ev) => {
+        const submit = (ev) => {
           ev.preventDefault();
           const title = inp.value.trim();
           if (!title) return;
-          try {
-            const card = await api('POST', `/boards/${state.board.id}/cards`, { columnId: col.id, title });
-            state.cards.push(card);
-            state.board.rev += 1;
-            state.addingCardColId = null;
-            renderMain();
-          } catch (e) { toast(e.message); }
+          return busy(ev.currentTarget, async () => {
+            try {
+              const card = noteWrite(await api('POST', `/boards/${state.board.id}/cards`, { columnId: col.id, title }));
+              state.cards.push(card);
+              state.addingCardColId = null;
+              renderMain();
+            } catch (e) { toast(e.message); }
+          });
         };
         inp.addEventListener('keydown', (e) => {
           if (e.key === 'Escape') { state.addingCardColId = null; renderMain(); }
@@ -956,17 +1031,18 @@
           maxlength: 40,
           'aria-label': 'New column name',
         });
-        const submit = async (ev) => {
+        const submit = (ev) => {
           ev.preventDefault();
           const name = inp.value.trim();
           if (!name) return;
-          try {
-            const col = await api('POST', `/boards/${b.id}/columns`, { name });
-            state.columns.push(col);
-            state.board.rev += 1;
-            state.addingCol = false;
-            renderMain();
-          } catch (e) { toast(e.message); }
+          return busy(ev.currentTarget, async () => {
+            try {
+              const col = noteWrite(await api('POST', `/boards/${b.id}/columns`, { name }));
+              state.columns.push(col);
+              state.addingCol = false;
+              renderMain();
+            } catch (e) { toast(e.message); }
+          });
         };
         inp.addEventListener('keydown', (e) => {
           if (e.key === 'Escape') { state.addingCol = false; renderMain(); }
@@ -1098,8 +1174,7 @@
     state.columns = cols;
     renderMain();
     try {
-      await api('PATCH', `/columns/${colId}`, { afterId });
-      state.board.rev += 1;
+      noteWrite(await api('PATCH', `/columns/${colId}`, { afterId }));
     } catch (e) {
       toast(e.message);
       loadBoard(state.board.id);
@@ -1117,10 +1192,9 @@
 
   async function confirmDeleteColumn(colId, withCards) {
     try {
-      await api('DELETE', `/columns/${colId}` + (withCards ? '?cards=delete' : ''));
+      noteWrite(await api('DELETE', `/columns/${colId}` + (withCards ? '?cards=delete' : '')));
       state.columns = state.columns.filter(c => c.id !== colId);
       state.cards = state.cards.filter(c => c.columnId !== colId);
-      state.board.rev += 1;
       closeOverlay();
       renderMain();
       toast('Column deleted.');
@@ -1153,8 +1227,7 @@
     renderMain();
 
     try {
-      await api('PATCH', `/cards/${cardId}`, { columnId: targetColId, afterId });
-      state.board.rev += 1;
+      noteWrite(await api('PATCH', `/cards/${cardId}`, { columnId: targetColId, afterId }));
       toast(`Moved "${card.title}" to ${col.name}`);
     } catch (e) {
       toast(e.message);
@@ -1348,10 +1421,7 @@
       if (commit && d.target) {
         moveCard(d.card.id, d.target.colId, d.target.afterId);
       }
-      if (pendingSync) {
-        pendingSync = false;
-        pollBoard(true);
-      }
+      flushSync();
     }
   }
 
@@ -1373,6 +1443,14 @@
     }
     e.preventDefault();
     updateDragTarget(e.clientX, e.clientY);
+  }, { passive: false });
+
+  // Once a hold-and-drag has started, the moving finger must not scroll the page: a touch
+  // scroll would make the browser send pointercancel and end the drag. Before the 320 ms hold,
+  // nothing is prevented, so a normal swipe still scrolls. (preventDefault on pointermove
+  // can't stop a touch scroll; only a non-passive touchmove listener can.)
+  document.addEventListener('touchmove', (e) => {
+    if (drag && drag.started) e.preventDefault();
   }, { passive: false });
 
   document.addEventListener('pointerup', (e) => {
@@ -1417,9 +1495,8 @@
         if (!val) { titleIn.value = card.title; return; }
         if (val === card.title) return;
         try {
-          const updated = await api('PATCH', `/cards/${card.id}`, { title: val });
+          const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { title: val }));
           Object.assign(card, updated);
-          state.board.rev += 1;
           renderMain();
         } catch (e) { toast(e.message); titleIn.value = card.title; }
       };
@@ -1443,9 +1520,8 @@
         if (val === (card.description || '')) return;
         saveHint.textContent = 'Saving…';
         try {
-          const updated = await api('PATCH', `/cards/${card.id}`, { description: val });
+          const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { description: val }));
           Object.assign(card, updated);
-          state.board.rev += 1;
           saveHint.textContent = 'Saved';
           renderMain();
         } catch (e) { saveHint.textContent = ''; toast(e.message); }
@@ -1483,8 +1559,7 @@
             renderMain();
             renderOverlay();
             try {
-              await api('PATCH', `/checklist/${item.id}`, { done: next });
-              state.board.rev += 1;
+              noteWrite(await api('PATCH', `/checklist/${item.id}`, { done: next }));
             } catch (e) { item.done = !next; toast(e.message); renderMain(); renderOverlay(); }
           },
         });
@@ -1502,9 +1577,8 @@
             if (!v) { tin.value = item.text; return; }
             if (v === item.text) return;
             try {
-              await api('PATCH', `/checklist/${item.id}`, { text: v });
+              noteWrite(await api('PATCH', `/checklist/${item.id}`, { text: v }));
               item.text = v;
-              state.board.rev += 1;
             } catch (e) { toast(e.message); tin.value = item.text; }
           };
           tin.addEventListener('blur', saveItem);
@@ -1522,9 +1596,8 @@
               text: '×',
               onclick: async () => {
                 try {
-                  await api('DELETE', `/checklist/${item.id}`);
+                  noteWrite(await api('DELETE', `/checklist/${item.id}`));
                   card.checklist = card.checklist.filter(x => x.id !== item.id);
-                  state.board.rev += 1;
                   renderMain();
                   renderOverlay();
                 } catch (e) { toast(e.message); }
@@ -1541,17 +1614,18 @@
       const inp = el('input', { type: 'text', placeholder: 'Add checklist item…', maxlength: 200, 'aria-label': 'New checklist item' });
       chkAddForm = el('form', {
         class: 'chk-add',
-        onsubmit: async (e) => {
+        onsubmit: (e) => {
           e.preventDefault();
           const text = inp.value.trim();
           if (!text) return;
-          try {
-            const created = await api('POST', `/cards/${card.id}/checklist`, { text });
-            card.checklist.push(created);
-            state.board.rev += 1;
-            renderMain();
-            renderOverlay();
-          } catch (err) { toast(err.message); }
+          return busy(e.currentTarget, async () => {
+            try {
+              const created = noteWrite(await api('POST', `/cards/${card.id}/checklist`, { text }));
+              card.checklist.push(created);
+              renderMain();
+              renderOverlay();
+            } catch (err) { toast(err.message); }
+          });
         },
       }, inp, el('button', { type: 'submit', class: 'ghost sm', text: 'Add' }));
     }
@@ -1580,9 +1654,8 @@
       sel.addEventListener('change', async () => {
         const nextId = sel.value ? Number(sel.value) : null;
         try {
-          const updated = await api('PATCH', `/cards/${card.id}`, { assigneeId: nextId });
+          const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { assigneeId: nextId }));
           Object.assign(card, updated);
-          state.board.rev += 1;
           renderMain();
         } catch (e) { toast(e.message); renderOverlay(); }
       });
@@ -1601,9 +1674,8 @@
         hidden: !card.due,
         onclick: async () => {
           try {
-            const updated = await api('PATCH', `/cards/${card.id}`, { due: null });
+            const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { due: null }));
             Object.assign(card, updated);
-            state.board.rev += 1;
             din.value = '';
             clearBtn.hidden = true;
             renderMain();
@@ -1618,9 +1690,8 @@
         onchange: async () => {
           const val = din.value || null;
           try {
-            const updated = await api('PATCH', `/cards/${card.id}`, { due: val });
+            const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { due: val }));
             Object.assign(card, updated);
-            state.board.rev += 1;
             clearBtn.hidden = !card.due;
             renderMain();
           } catch (e) { toast(e.message); din.value = card.due || ''; }
@@ -1644,9 +1715,8 @@
                   onclick: async () => {
                     const next = card.labels.filter(x => x.name.toLowerCase() !== lb.name.toLowerCase());
                     try {
-                      const updated = await api('PATCH', `/cards/${card.id}`, { labels: next });
+                      const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { labels: next }));
                       Object.assign(card, updated);
-                      state.board.rev += 1;
                       renderMain();
                       renderOverlay();
                     } catch (e) { toast(e.message); }
@@ -1677,18 +1747,19 @@
       );
       labelEditor = el('form', {
         class: 'lbl-editor',
-        onsubmit: async (e) => {
+        onsubmit: (e) => {
           e.preventDefault();
           const name = lin.value.trim();
           if (!name) return;
           const next = [...card.labels, { name, color: pickedColor }];
-          try {
-            const updated = await api('PATCH', `/cards/${card.id}`, { labels: next });
-            Object.assign(card, updated);
-            state.board.rev += 1;
-            renderMain();
-            renderOverlay();
-          } catch (err) { toast(err.message); }
+          return busy(e.currentTarget, async () => {
+            try {
+              const updated = noteWrite(await api('PATCH', `/cards/${card.id}`, { labels: next }));
+              Object.assign(card, updated);
+              renderMain();
+              renderOverlay();
+            } catch (err) { toast(err.message); }
+          });
         },
       }, lin, swatches, el('button', { type: 'submit', class: 'ghost sm', text: '+ Add label' }));
     }
@@ -1934,11 +2005,11 @@
       inviteSection = el('div', null,
         el('form', {
           class: 'invite',
-          onsubmit: async (e) => {
+          onsubmit: (e) => {
             e.preventDefault();
             const email = emailIn.value.trim();
             if (!email) return;
-            try {
+            return busy(e.currentTarget, async () => { try {
               await api('POST', `/boards/${state.board.id}/members`, { email, role: roleSel.value });
               state.overlay.inviteEmail = '';
               emailIn.value = '';
@@ -1948,7 +2019,7 @@
               const slot = overlayEl && overlayEl.querySelector('.members-slot');
               if (slot) slot.replaceChildren(buildMembersList());
               await pollBoard(true);
-            } catch (err) { toast(err.message); }
+            } catch (err) { toast(err.message); } });
           },
         },
           emailIn,
@@ -1956,6 +2027,7 @@
           el('button', { type: 'submit', class: 'primary', text: 'Invite' }),
         ),
         el('p', { class: 'roles-hint' },
+          'Use the email of their Google account. ',
           'No email is sent. Send them the link above; the board appears under Shared with me when they sign in with Google. ',
           el('b', { text: 'Editors' }), ' can change cards and be assigned. ',
           el('b', { text: 'Viewers' }), ' are read-only and cannot be assigned cards.',
@@ -2084,11 +2156,11 @@
         ),
         el('form', {
           class: 'form-stack',
-          onsubmit: async (e) => {
+          onsubmit: (e) => {
             e.preventDefault();
             const val = inp.value.trim();
             if (!val) return;
-            await onSave(val);
+            return busy(e.currentTarget, () => onSave(val));
           },
         },
           el('label', null, label, inp),
@@ -2114,7 +2186,17 @@
         el('p', { class: 'sub-note', style: { marginTop: '14px', color: 'var(--fg2)' }, text: message }),
         el('div', { class: 'form-acts', style: { marginTop: '20px' } },
           el('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: closeOverlay }),
-          el('button', { type: 'button', class: 'danger-fill', text: confirmLabel, onclick: onConfirm }),
+          el('button', {
+            type: 'button',
+            class: 'danger-fill',
+            text: confirmLabel,
+            onclick: async (e) => {
+              const btn = e.currentTarget;
+              if (btn.disabled) return;
+              btn.disabled = true;
+              try { await onConfirm(); } finally { btn.disabled = false; }
+            },
+          }),
         ),
       ),
     );
@@ -2144,6 +2226,13 @@
       content = renderBoardsView();
     } else if (state.view === 'board' && state.board) {
       content = renderBoardView();
+    } else if (state.view === 'error') {
+      content = el('div', { class: 'center-msg' },
+        el('div', { class: 'load-err', role: 'alert' },
+          el('p', { text: state.loadErr }),
+          el('button', { type: 'button', class: 'primary', text: 'Try again', onclick: () => boot() }),
+        ),
+      );
     } else {
       content = el('div', { class: 'center-msg', text: 'Loading…' });
     }
@@ -2152,6 +2241,7 @@
       const nextCols = document.getElementById('colsStrip');
       if (nextCols) nextCols.scrollLeft = prevScrollLeft;
     }
+    if (pendingSync) setTimeout(flushSync, 0);  // a draft just closed: catch up on held-back changes
   }
 
   function renderOverlay() {
@@ -2185,11 +2275,10 @@
     } else if (ov.type === 'renameBoard') {
       node = renderNameDialog('Rename board', 'Board name', ov.board.name, 'Save', async (name) => {
         try {
-          await api('PATCH', `/boards/${ov.board.id}`, { name });
+          noteWrite(await api('PATCH', `/boards/${ov.board.id}`, { name }));
           closeOverlay();
           if (state.board && state.board.id === ov.board.id) {
             state.board.name = name;
-            state.board.rev += 1;
             renderMain();
           } else {
             await loadBoards();
@@ -2241,9 +2330,8 @@
         'Delete card',
         async () => {
           try {
-            await api('DELETE', `/cards/${ov.card.id}`);
+            noteWrite(await api('DELETE', `/cards/${ov.card.id}`));
             state.cards = state.cards.filter(c => c.id !== ov.card.id);
-            state.board.rev += 1;
             closeOverlay();
             renderMain();
             toast('Card deleted.');
@@ -2292,14 +2380,26 @@
       renderAll();
       return;
     }
+    state.view = 'loading';
+    state.loadErr = '';
+    renderAll();
     try {
       const me = await api('GET', '/me');
       setSession(me, null);
       await routeFromHash();
-    } catch {
-      clearSession();
+    } catch (e) {
+      // Only a rejected session signs you out; a network blip, restart or 429 offers a retry.
+      if (e.status === 401) clearSession();
+      else showLoadError(e);
       renderAll();
     }
+  }
+
+  function showLoadError(e) {
+    state.view = 'error';
+    state.loadErr = e.network
+      ? 'Could not reach the Board server. Check your connection and try again.'
+      : (e.message || 'Something went wrong loading Board.');
   }
 
   boot();
