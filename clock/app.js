@@ -443,7 +443,6 @@
   function fixRunning(btn) {
     const s = state.status && state.status.shift;
     if (!s) return;
-    if (s.onBreak) { toast('End your break first, then fix the times.'); return; }
     openEditor(s, btn);
   }
 
@@ -670,7 +669,9 @@
           el('label', null, el('span', { class: 'sr-only', text: 'End day' }), f.eDate),
           el('label', null, el('span', { class: 'sr-only', text: 'End time' }), f.eTime)),
         running ? el('p', { class: 'hint', text: 'Leave the end time empty if you’re still working.' }) : null),
-      el('div', { class: 'field' }, el('span', { class: 'lbl-row', text: 'Breaks' }), breakList,
+      el('div', { class: 'field' }, el('span', { class: 'lbl-row', text: 'Breaks' }),
+        shift && shift.onBreak ? el('p', { class: 'hint', text: 'You were on a break. Add the time it ended, or remove it.' }) : null,
+        breakList,
         el('button', { class: 'btn small', type: 'button', onclick: () => addBreakRow().focus() }, icon('plus'), 'Add a break')),
       el('label', { class: 'field', for: 'ed-note' }, el('span', { text: 'What happened?' }), f.note,
         el('span', { class: 'hint', text: 'A short note is needed. The shift will show as Edited.' })),
@@ -720,7 +721,8 @@
       el('div', { class: 'row-end' },
         el('button', { class: 'btn', type: 'button', text: 'Keep it', onclick: closeSheet }),
         el('button', { class: 'btn danger', type: 'button', text: 'Delete shift', onclick: async (e) => {
-          e.currentTarget.disabled = true;
+          const btn = e.currentTarget;
+          btn.disabled = true;
           try {
             await api('DELETE', `/shifts/${shift.id}`);
             closeSheet();
@@ -730,7 +732,7 @@
             await loadWeek(state.weekStart).catch(() => {});
             render();
           } catch (ex) {
-            if (ex.status !== 401) { toast(ex.message); e.currentTarget.disabled = false; }
+            if (ex.status !== 401) { toast(ex.message); btn.disabled = false; }
           }
         } })));
     sheet.querySelector('button').focus();
@@ -752,14 +754,15 @@
           el('div', { class: 'row-end' },
             el('button', { class: 'btn', type: 'button', text: 'Keep my account', onclick: show }),
             el('button', { class: 'btn danger', type: 'button', text: 'Delete everything', onclick: async (e) => {
-              e.currentTarget.disabled = true;
+              const btn = e.currentTarget;
+              btn.disabled = true;
               try {
                 await api('DELETE', '/me');
                 clearSession();
                 render();
                 toast('Your account and hours are deleted.');
               } catch (ex) {
-                if (ex.status !== 401) { toast(ex.message); e.currentTarget.disabled = false; }
+                if (ex.status !== 401) { toast(ex.message); btn.disabled = false; }
               }
             } })));
         sheet.querySelector('button').focus();
