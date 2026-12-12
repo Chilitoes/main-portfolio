@@ -670,7 +670,7 @@
       const err = el('p', { class: 'err', role: 'alert', hidden: true });
       const save = el('button', { class: 'btn work', type: 'submit', text: t(shift ? 'saveChanges' : 'addShift') });
       // Typed times are in the account's zone: say so when this device is somewhere else.
-      const zoneNote = deviceZone() && deviceZone() !== state.user.timezone
+      const zoneNote = deviceZone() && !sameZone(deviceZone(), state.user.timezone)
         ? el('p', { class: 'fine', id: 'ed-zone', text: t('tzTimesIn', { zone: zoneLabel(state.user.timezone) }) }) : null;
 
       const form = el('form', { class: 'stack', novalidate: true, oninput: () => { err.hidden = true; }, onsubmit: async (e) => {
@@ -1032,6 +1032,18 @@
   function deviceZone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
   }
+  // Old and new names of one zone (Asia/Calcutta and Asia/Kolkata, Europe/Kiev and Europe/Kyiv) are the
+  // same place: the browser gives both the same canonical name.
+  const canonZone = new Map();
+  function canon(z) {
+    if (!canonZone.has(z)) {
+      let c = z;
+      try { c = new Intl.DateTimeFormat('en', { timeZone: z }).resolvedOptions().timeZone; } catch {}
+      canonZone.set(z, c);
+    }
+    return canonZone.get(z);
+  }
+  const sameZone = (a, b) => !!a && !!b && (a === b || canon(a) === canon(b));
   // Minutes ahead of UTC right now, and a name in the page's language: "Japan Time · Tokyo (UTC+9)".
   const zoneInfo = new Map();
   function zoneFacts(z) {
@@ -1063,8 +1075,10 @@
   function zonePicker() {
     const sel = el('select', { id: 'acc-tz', name: 'timezone' });
     const fill = (zones) => {
-      const mine = state.user.timezone, here = deviceZone();
+      const mine = state.user.timezone, device = deviceZone();
       const known = new Set(zones);
+      // This device's zone as the server lists it, which may be its newer name.
+      const here = known.has(device) ? device : zones.find((z) => sameZone(z, device)) || device;
       const top = [...new Set([here, 'Asia/Singapore', 'Asia/Tokyo', mine])].filter((z) => z && (known.has(z) || z === mine));
       const opt = (z) => el('option', { value: z, text: z === here ? t('tzThisDevice', { zone: zoneLabel(z) }) : zoneLabel(z) });
       const rest = zones.filter((z) => !top.includes(z))
