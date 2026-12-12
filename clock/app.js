@@ -4,6 +4,33 @@
   const IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const API = IS_LOCAL ? '/clock-api' : 'https://alston-b550mh.tail8c7cb3.ts.net/clock-api';
   const TOKEN_KEY = 'clock_session_token';
+  const LANG_KEY = 'clock_lang';
+  const I18N = window.CLOCK_I18N;
+
+  // First visit follows the browser language (ja* opens in Japanese); a choice is kept on the device.
+  function pickLang() {
+    let saved = null;
+    try { saved = localStorage.getItem(LANG_KEY); } catch {}
+    if (saved && I18N[saved]) return saved;
+    const nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return /^ja\b/i.test(nav) ? 'ja' : 'en';
+  }
+  let L = I18N.en;
+  // t('key', {slot: value}) -> text in the chosen language.
+  function t(key, params) {
+    return fill(key in L ? L[key] : I18N.en[key], params);
+  }
+  function fill(v, params) {
+    if (typeof v === 'function') return v(params || {});
+    return String(v).replace(/\{(\w+)\}/g, (m, k) => (params && k in params ? String(params[k]) : m));
+  }
+  function fillStrict(v, params) {
+    if (typeof v === 'function') return v(params || {});
+    return String(v).replace(/\{(\w+)\}/g, (_, k) => {
+      if (!params || params[k] === undefined || params[k] === null || params[k] === '') throw new Error();
+      return String(params[k]);
+    });
+  }
 
   const state = {
     config: null,
@@ -20,7 +47,11 @@
     authErr: '',
     loadErr: '',
     googleReady: null,
+    lang: pickLang(),
+    authMode: null,  // username forms on the sign-in screen: null | login | signup | forgot
+    newCode: null,   // { code, replaced } shown once after sign-up or a reset
   };
+  L = I18N[state.lang];
 
   const appRoot = document.getElementById('app');
   const sheetRoot = document.getElementById('sheet-root');
@@ -120,33 +151,14 @@
   const pad = (n) => String(n).padStart(2, '0');
   const serverNow = () => Math.floor(Date.now() / 1000 + state.offset);
 
-  function hm(sec) {
-    const m = Math.floor(Math.max(0, sec) / 60);
-    const h = Math.floor(m / 60);
-    const mm = m % 60;
-    if (!h) return `${mm}m`;
-    return mm ? `${h}h ${mm}m` : `${h}h`;
-  }
+  const hm = (sec) => L.hm(sec);
   function hms(sec) {
     const s = Math.max(0, Math.floor(sec));
     return `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
   }
-  function spoken(sec) {
-    const m = Math.floor(Math.max(0, sec) / 60);
-    const h = Math.floor(m / 60);
-    const parts = [];
-    if (h) parts.push(`${h} hour${h === 1 ? '' : 's'}`);
-    parts.push(`${m % 60} minute${m % 60 === 1 ? '' : 's'}`);
-    return parts.join(' ');
-  }
+  const spoken = (sec) => L.spoken(sec);
   function isoDate(iso) { return new Date(iso + 'T12:00:00Z'); }
-  function dayName(iso, style) {
-    const opts = style === 'long'
-      ? { weekday: 'long', day: 'numeric', month: 'long' }
-      : { weekday: 'short', day: 'numeric', month: 'short' };
-    return isoDate(iso).toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' });
-  }
-  function shortDay(iso) { return isoDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+  const dayName = (iso, style) => (style === 'long' ? L.dayLong(iso) : L.dayShort(iso));
   function addDays(iso, n) {
     const d = isoDate(iso);
     d.setUTCDate(d.getUTCDate() + n);
@@ -167,13 +179,28 @@
 
   // ── API ─────────────────────────────────────────────────────────────────────
 
-  function friendlyError(status, detail, method) {
-    if (status === 429) return 'That was a lot at once. Wait a moment and try again.';
-    if (status === 507) return typeof detail === 'string' && detail ? detail : 'Storage is full right now.';
-    if (status >= 500) return 'Something went wrong on our side. Try again in a moment.';
+  const SPECIFIC_429 = ['account_locked', 'too_many_tries', 'too_many_signups_today'];
+  // The server sends a stable `code` (with `params`) and English `detail`; unknown codes or incomplete params fall back to `detail`.
+  function friendlyError({ status, data, method, network }) {
+    if (network) return t(method === 'GET' ? 'netLoad' : 'netSave');
+    if (status === 429 && !SPECIFIC_429.includes(data && data.code)) return t('busy');
+    const code = data && data.code;
+    const words = typeof code === 'string' && [L.err, I18N.en.err].find((d) => Object.prototype.hasOwnProperty.call(d, code));
+    if (words) { try { return fillStrict(words[code], data.params); } catch {} }
+    if (status >= 500 && status !== 507) return t('serverError');
+    const detail = data && data.detail;
     if (typeof detail === 'string' && detail) return detail;
-    if (status === 422) return 'Something there didn’t look right. Check it and try again.';
-    return method === 'GET' ? 'Couldn’t load that. Try again.' : 'Couldn’t save. Try again.';
+    if (status === 507) return t('storageFull');
+    if (status === 422) return t('invalid');
+    return t(method === 'GET' ? 'loadError' : 'saveError');
+  }
+  // Error text in the current language, also for an error kept from before a language switch.
+  const errText = (e) => (e && e.info ? friendlyError(e.info) : (e && e.message) || '');
+  function apiError(info) {
+    const err = new Error(friendlyError(info));
+    err.info = info;
+    err.status = info.status;
+    return err;
   }
 
   async function request(method, path, body) {
@@ -184,9 +211,7 @@
     try {
       res = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     } catch {
-      const err = new Error(method === 'GET'
-        ? 'Couldn’t reach Clock. Check your connection and try again.'
-        : 'Couldn’t save. Check your connection and try again.');
+      const err = apiError({ network: true, method });
       err.network = true;
       throw err;
     }
@@ -196,11 +221,9 @@
       if (res.status === 401 && !path.startsWith('/auth/')) {
         clearSession();
         render();
-        toast('You’ve been signed out. Sign in again to carry on.');
+        toast(t('signedOutAgain'));
       }
-      const err = new Error(friendlyError(res.status, data && data.detail, method));
-      err.status = res.status;
-      throw err;
+      throw apiError({ status: res.status, data, method });
     }
     return res;
   }
@@ -210,7 +233,7 @@
   }
 
   function setSession(user, token) {
-    state.user = { id: user.id, name: user.name, email: user.email };
+    state.user = { id: user.id, name: user.name, email: user.email, kind: user.kind };
     if (token) {
       state.token = token;
       localStorage.setItem(TOKEN_KEY, token);
@@ -224,6 +247,8 @@
     state.status = null;
     state.week = null;
     state.weekStart = null;
+    state.authMode = null;
+    state.newCode = null;
     state.view = 'signin';
     localStorage.removeItem(TOKEN_KEY);
   }
@@ -242,7 +267,7 @@
         s.src = 'https://accounts.google.com/gsi/client';
         s.async = true;
         s.onload = () => resolve();
-        s.onerror = () => { state.googleReady = null; reject(new Error('Couldn’t load Google sign-in.')); };
+        s.onerror = () => { state.googleReady = null; reject(new Error('gLoadFailed')); };
         document.head.appendChild(s);
       });
     }
@@ -255,14 +280,14 @@
       setSession(me, me.token);
       await loadHome();
     } catch (e) {
-      state.authErr = e.message || 'Sign-in didn’t work. Try again.';
+      state.authErr = e.info ? e : 'signinFailed';
       render();
     }
   }
   async function mountGoogle(slot) {
     try {
       const cfg = await ensureConfig();
-      if (!cfg.googleClientId) throw new Error('Google sign-in isn’t set up yet.');
+      if (!cfg.googleClientId) throw new Error('gNotSetUp');
       await loadGsi();
       if (!slot.isConnected) return;
       window.google.accounts.id.initialize({
@@ -271,11 +296,11 @@
       });
       slot.replaceChildren();
       window.google.accounts.id.renderButton(slot, {
-        theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill',
+        theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: state.lang,
         width: Math.min(320, Math.max(240, slot.clientWidth || 300)),
       });
     } catch (e) {
-      if (slot.isConnected) slot.replaceChildren(el('p', { class: 'fine', text: e.message || 'Google sign-in couldn’t load.' }));
+      if (slot.isConnected) slot.replaceChildren(el('p', { class: 'fine', text: e.info ? errText(e) : t(['gLoadFailed', 'gNotSetUp'].includes(e.message) ? e.message : 'gCouldntLoad') }));
     }
   }
 
@@ -303,7 +328,7 @@
       state.loadErr = '';
     } catch (e) {
       if (e.status === 401) return;
-      state.loadErr = e.message;
+      state.loadErr = e;
       state.view = 'error';
     }
     render();
@@ -317,11 +342,11 @@
     render();
     try {
       takeStatus(await api('POST', path));
-      if (done) toast(done);
+      if (done) toast(t(done));
       await loadWeek(state.weekStart).catch(() => {});
     } catch (e) {
       if (e.status === 401) { state.busy = false; return; }
-      toast(e.message);
+      toast(errText(e));
       if (e.status === 409) {
         try { takeStatus(await api('GET', '/clock')); } catch {}
       }
@@ -341,25 +366,31 @@
   }
 
   const VIEWS = {
-    loading: () => [el('div', { class: 'center' }, el('p', { class: 'fine', text: 'Loading…' }))],
+    loading: () => [el('div', { class: 'center' }, el('p', { class: 'fine', text: t('loading') }))],
     error: () => [
       topBar(),
       el('div', { class: 'center' },
-        el('p', { text: state.loadErr || 'Couldn’t load Clock.' }),
-        el('button', { class: 'btn work', type: 'button', text: 'Try again', onclick: () => { state.view = 'loading'; render(); loadHome(); } })),
+        el('p', { text: errText(state.loadErr) || t('loadFailed') }),
+        el('button', { class: 'btn work', type: 'button', text: t('tryAgain'), onclick: () => { state.view = 'loading'; render(); loadHome(); } })),
     ],
     signin: () => {
-      const slot = el('div', { class: 'gbtn' }, el('p', { class: 'fine', text: 'Loading Google sign-in…' }));
+      const slot = el('div', { class: 'gbtn' }, el('p', { class: 'fine', text: t('gLoading') }));
       queueMicrotask(() => mountGoogle(slot));
       return [el('main', { class: 'signin' },
         el('div', { class: 'card' },
           clockFace(),
           el('h1', { text: 'Clock' }),
-          el('p', { class: 'lede', text: 'Clock in and out of work, and see your hours add up week by week.' }),
+          el('p', { class: 'lede', text: t('lede') }),
           slot,
-          state.authErr ? el('p', { class: 'err', role: 'alert', text: state.authErr }) : null,
-          el('p', { class: 'fine', text: 'Only you can see your hours.' })))];
+          state.authErr ? el('p', { class: 'err', role: 'alert', text: state.authErr.info ? errText(state.authErr) : t(state.authErr) }) : null,
+          authSection(),
+          el('p', { class: 'fine', text: t('private') }),
+          langSwitch()))];
     },
+    code: () => [el('main', { class: 'signin' },
+      el('div', { class: 'card' },
+        el('h1', { class: 'code-title', id: 'rc-title', text: t('codeTitle') }),
+        el('div', { class: 'code-panel' }, ...codePanel(state.newCode.code, () => { state.newCode = null; state.view = 'loading'; render(); loadHome(); }, state.newCode.replaced))))],
     home: () => {
       const st = state.status;
       const first = !st.hasShifts && !st.shift;
@@ -377,10 +408,10 @@
 
   function topBar() {
     return el('header', { class: 'top' },
-      el('a', { class: 'brand', href: './', 'aria-label': 'Clock home' },
+      el('a', { class: 'brand', href: './', 'aria-label': t('homeLabel') },
         el('span', { class: 'mk' }, icon('clock')), el('b', { text: 'Clock' })),
       state.user ? el('button', {
-        class: 'me', type: 'button', 'aria-label': 'Your account',
+        class: 'me', type: 'button', 'aria-label': t('yourAccount'),
         text: initials(state.user.name), onclick: (e) => openAccount(e.currentTarget),
       }) : null);
   }
@@ -390,19 +421,19 @@
   }
 
   function punchCard(st, first) {
-    const card = el('section', { class: 'card punch-card', 'aria-label': 'Clock' },
+    const card = el('section', { class: 'card punch-card', 'aria-label': t('clockCard') },
       el('p', { class: 'dayline', text: dayName(st.today, 'long') }));
     const shift = st.shift;
     if (!shift) {
       append(card,
         el('button', {
           class: 'punch', id: 'main-action', type: 'button', disabled: state.busy,
-          onclick: () => act('/clock/in', 'Clocked in. Have a good shift.'),
-        }, el('b', { text: 'Clock in' }), el('span', { text: 'Start your shift' })),
+          onclick: () => act('/clock/in', 'clockedIn'),
+        }, el('b', { text: t('clockIn') }), el('span', { text: t('clockInSub') })),
         first
-          ? el('p', { class: 'first-line', text: 'Tap Clock in when you start work and Clock out when you finish. Your hours add up here, week by week.' })
-          : el('p', { class: 'today-total' }, 'Paid today ', el('b', { class: 'mono', text: hm(st.todayPaidSeconds) })),
-        first ? el('button', { class: 'btn quiet small', type: 'button', text: 'Forgot to clock in? Add a shift by hand', onclick: (e) => openEditor(null, e.currentTarget) }) : null,
+          ? el('p', { class: 'first-line', text: t('firstLine') })
+          : el('p', { class: 'today-total' }, t('paidToday'), el('b', { class: 'mono', text: hm(st.todayPaidSeconds) })),
+        first ? el('button', { class: 'btn quiet small', type: 'button', text: t('addByHand'), onclick: (e) => openEditor(null, e.currentTarget) }) : null,
       );
       return card;
     }
@@ -411,23 +442,23 @@
     append(card,
       el('div', { class: 'timer', role: 'timer', 'aria-live': 'off' },
         el('span', { class: 'mono', id: 't-paid', text: hms(live.paid) }),
-        el('span', { class: 'lbl', text: openBreak ? 'Paid time · paused for your break' : 'Paid time this shift' })),
-      el('p', { class: 'started' }, 'Started at ', el('b', { text: timeOf(shift.startLocal) }),
-        shift.date !== st.today ? ` on ${dayName(shift.date)}` : ''),
+        el('span', { class: 'lbl', text: t(openBreak ? 'paidPaused' : 'paidShift') })),
+      el('p', { class: 'started' }, L.started(el('b', { text: timeOf(shift.startLocal) }),
+        shift.date !== st.today ? dayName(shift.date) : '')),
       openBreak ? el('p', { class: 'chip' }, el('span', { class: 'dot', 'aria-hidden': 'true' }),
-        'On a break · ', el('span', { class: 'mono', id: 't-break', text: hms(serverNow() - openBreak.start) })) : null,
+        t('onBreak'), el('span', { class: 'mono', id: 't-break', text: hms(serverNow() - openBreak.start) })) : null,
       el('div', { class: 'long', id: 'long', hidden: live.length < st.longShiftSeconds },
         el('p', { id: 'long-text', text: longText(live.length) }),
-        el('button', { class: 'btn small', type: 'button', text: 'Fix the times', onclick: (e) => fixRunning(e.currentTarget) })),
+        el('button', { class: 'btn small', type: 'button', text: t('fixTimes'), onclick: (e) => fixRunning(e.currentTarget) })),
       el('div', { class: 'actions' },
         openBreak
-          ? el('button', { class: 'btn brk', type: 'button', disabled: state.busy, onclick: () => act('/clock/break/end', 'Break over. Back to work.') }, icon('play'), 'End break')
-          : el('button', { class: 'btn brk', type: 'button', disabled: state.busy, onclick: () => act('/clock/break/start', 'Enjoy your break.') }, icon('cup'), 'Start break'),
+          ? el('button', { class: 'btn brk', type: 'button', disabled: state.busy, onclick: () => act('/clock/break/end', 'breakEnded') }, icon('play'), t('endBreak'))
+          : el('button', { class: 'btn brk', type: 'button', disabled: state.busy, onclick: () => act('/clock/break/start', 'breakStarted') }, icon('cup'), t('startBreak')),
         el('button', {
           class: 'btn stop', id: 'main-action', type: 'button', disabled: state.busy,
-          onclick: () => act('/clock/out', 'Clocked out. Nice work.'),
-        }, icon('stop'), 'Clock out')),
-      el('p', { class: 'today-total' }, 'Paid today ', el('b', { class: 'mono', id: 't-today', text: hm(todayPaid(st)) })),
+          onclick: () => act('/clock/out', 'clockedOut'),
+        }, icon('stop'), t('clockOut'))),
+      el('p', { class: 'today-total' }, t('paidToday'), el('b', { class: 'mono', id: 't-today', text: hm(todayPaid(st)) })),
     );
     return card;
   }
@@ -438,7 +469,7 @@
     return st.todayPaidSeconds - s.paidSeconds + livePaid(s, serverNow()).paid;
   }
   function longText(len) {
-    return `You’ve been clocked in for ${Math.floor(len / 3600)} hours. Still working? If you forgot to clock out, fix the end time.`;
+    return t('longText', { hours: Math.floor(len / 3600) });
   }
   function fixRunning(btn) {
     const s = state.status && state.status.shift;
@@ -470,15 +501,11 @@
   function stopTicker() { clearInterval(ticker); ticker = null; }
 
   function weekTitle(w) {
-    if (w.start === w.thisWeekStart) return 'This week';
-    if (w.start === addDays(w.thisWeekStart, -7)) return 'Last week';
-    return `Week of ${shortDay(w.start)}`;
+    if (w.start === w.thisWeekStart) return t('thisWeek');
+    if (w.start === addDays(w.thisWeekStart, -7)) return t('lastWeek');
+    return t('weekOf', { day: L.shortDay(w.start) });
   }
-  function weekRange(w) {
-    const a = isoDate(w.start), b = isoDate(w.end);
-    const sameMonth = a.getUTCMonth() === b.getUTCMonth();
-    return sameMonth ? `${a.getUTCDate()} – ${shortDay(w.end)}` : `${shortDay(w.start)} – ${shortDay(w.end)}`;
-  }
+  const weekRange = (w) => L.weekRange(w.start, w.end);
   async function moveWeek(days) {
     if (state.busy || !state.week) return;
     const target = addDays(state.week.start, days);
@@ -488,7 +515,7 @@
       const btn = document.getElementById(days < 0 ? 'wk-prev' : 'wk-next');
       if (btn && !btn.disabled) btn.focus({ preventScroll: true });
     } catch (e) {
-      if (e.status !== 401) toast(e.message);
+      if (e.status !== 401) toast(errText(e));
     }
   }
 
@@ -497,48 +524,48 @@
     const most = Math.max(8 * 3600, ...w.days.map((d) => d.paidSeconds));
     return el('section', { class: 'card', 'aria-labelledby': 'wk-title' },
       el('div', { class: 'week-head' },
-        el('button', { class: 'arrow', id: 'wk-prev', type: 'button', 'aria-label': 'Previous week', onclick: () => moveWeek(-7) }, icon('prev')),
+        el('button', { class: 'arrow', id: 'wk-prev', type: 'button', 'aria-label': t('prevWeek'), onclick: () => moveWeek(-7) }, icon('prev')),
         el('h2', { class: 'title', id: 'wk-title' }, weekTitle(w), el('small', { text: weekRange(w) })),
         el('button', {
-          class: 'arrow', id: 'wk-next', type: 'button', 'aria-label': 'Next week',
+          class: 'arrow', id: 'wk-next', type: 'button', 'aria-label': t('nextWeek'),
           disabled: w.start >= w.thisWeekStart, onclick: () => moveWeek(7),
         }, icon('next'))),
       el('ol', { class: 'days' }, w.days.map((d) => el('li', {
         class: 'day' + (d.date === w.today ? ' today' : '') + (d.paidSeconds ? '' : ' none'),
-        'aria-label': `${dayName(d.date, 'long')}: ${d.paidSeconds ? spoken(d.paidSeconds) + ' paid' : 'no hours'}`,
+        'aria-label': t(d.paidSeconds ? 'dayPaid' : 'dayNone', { day: dayName(d.date, 'long'), time: spoken(d.paidSeconds) }),
       },
-      el('span', { class: 'nm', 'aria-hidden': 'true', text: dayName(d.date).replace(/ \w+$/, '') }),
+      el('span', { class: 'nm', 'aria-hidden': 'true', text: L.dayInWeek(d.date) }),
       el('span', { class: 'bar', 'aria-hidden': 'true' }, el('i', { style: { width: `${Math.min(100, (d.paidSeconds / most) * 100)}%` } })),
       el('span', { class: 'hrs', 'aria-hidden': 'true', text: d.paidSeconds ? hm(d.paidSeconds) : '–' })))),
-      el('p', { class: 'total' }, el('span', { text: 'Week total' }), el('span', { class: 'mono', text: hm(w.totalSeconds) })));
+      el('p', { class: 'total' }, el('span', { text: t('weekTotal') }), el('span', { class: 'mono', text: hm(w.totalSeconds) })));
   }
 
   function shiftsCard() {
     const w = state.week;
     return el('section', { class: 'card', 'aria-labelledby': 'sh-title' },
       el('div', { class: 'sec-head' },
-        el('h2', { id: 'sh-title', text: 'Shifts' }),
-        el('button', { class: 'btn small', type: 'button', onclick: (e) => openEditor(null, e.currentTarget) }, icon('plus'), 'Add a missed shift')),
+        el('h2', { id: 'sh-title', text: t('shifts') }),
+        el('button', { class: 'btn small', type: 'button', onclick: (e) => openEditor(null, e.currentTarget) }, icon('plus'), t('addMissed'))),
       w.shifts.length
         ? el('ul', { class: 'shifts' }, w.shifts.map((s) => el('li', null, shiftRow(s))))
-        : el('p', { class: 'empty', text: w.start === w.thisWeekStart ? 'No shifts yet this week.' : 'No shifts this week.' }));
+        : el('p', { class: 'empty', text: t(w.start === w.thisWeekStart ? 'noShiftsYet' : 'noShifts') }));
   }
   function shiftRow(s) {
     const overnight = s.endLocal && dateOf(s.endLocal) !== s.date;
-    const breaks = s.breaks.length
-      ? `${s.breaks.length === 1 ? 'Break' : `${s.breaks.length} breaks`} ${hm(s.breakSeconds)}`
-      : 'No break';
+    const breaks = t('breakSummary', { n: s.breaks.length, time: hm(s.breakSeconds) });
+    const end = s.running ? t('now') : timeOf(s.endLocal);
     return el('button', {
-      class: 'shift', type: 'button', 'aria-label': `${dayName(s.date, 'long')}, ${timeOf(s.startLocal)} to ${s.running ? 'now' : timeOf(s.endLocal)}, ${spoken(s.paidSeconds)} paid${s.edited ? ', edited' : ''}. Change or delete`,
+      class: 'shift', type: 'button',
+      'aria-label': t('shiftLabel', { day: dayName(s.date, 'long'), start: timeOf(s.startLocal), end, paid: spoken(s.paidSeconds), edited: s.edited }),
       onclick: (e) => (s.running ? fixRunning(e.currentTarget) : openEditor(s, e.currentTarget)),
     },
     el('span', { class: 'l1' },
       dayName(s.date),
-      s.running ? el('span', { class: 'tag run', text: 'Running' }) : null,
-      s.edited ? el('span', { class: 'tag', text: 'Edited' }) : null,
+      s.running ? el('span', { class: 'tag run', text: t('running') }) : null,
+      s.edited ? el('span', { class: 'tag', text: t('edited') }) : null,
       el('span', { class: 'paid', text: hm(s.paidSeconds) })),
-    el('span', { class: 'l2' }, `${timeOf(s.startLocal)} – ${s.running ? 'now' : timeOf(s.endLocal)}`,
-      overnight ? ' ' : null, overnight ? el('span', { class: 'tag next', text: 'next day' }) : null),
+    el('span', { class: 'l2' }, L.span(timeOf(s.startLocal), end),
+      overnight ? ' ' : null, overnight ? el('span', { class: 'tag next', text: t('nextDay') }) : null),
     el('span', { class: 'l3', text: breaks }),
     s.note ? el('span', { class: 'note', text: s.note }) : null);
   }
@@ -546,32 +573,32 @@
   function exportCard() {
     const from = el('input', { type: 'date', id: 'ex-from', value: state.exportFrom, required: true, onchange: (e) => { state.exportFrom = e.target.value; } });
     const to = el('input', { type: 'date', id: 'ex-to', value: state.exportTo, required: true, onchange: (e) => { state.exportTo = e.target.value; } });
-    const go = el('button', { class: 'btn work', type: 'submit' }, icon('down'), 'Download CSV');
+    const go = el('button', { class: 'btn work', type: 'submit' }, icon('down'), t('downloadCsv'));
     return el('section', { class: 'card', 'aria-labelledby': 'ex-title' },
       el('form', {
         class: 'export', onsubmit: (e) => { e.preventDefault(); download(from.value, to.value, go); },
       },
-      el('h2', { id: 'ex-title', text: 'Download your hours' }),
+      el('h2', { id: 'ex-title', text: t('downloadTitle') }),
       el('div', { class: 'range' },
-        el('label', { class: 'field', for: 'ex-from' }, el('span', { text: 'From' }), from),
-        el('label', { class: 'field', for: 'ex-to' }, el('span', { text: 'To' }), to)),
+        el('label', { class: 'field', for: 'ex-from' }, el('span', { text: t('from') }), from),
+        el('label', { class: 'field', for: 'ex-to' }, el('span', { text: t('to') }), to)),
       go,
-      el('p', { class: 'fine', text: 'One row per finished shift, ready for Excel, Numbers or Google Sheets.' })));
+      el('p', { class: 'fine', text: t('csvHint') })));
   }
   async function download(from, to, btn) {
-    if (!from || !to) { toast('Pick both days first.'); return; }
+    if (!from || !to) { toast(t('pickBoth')); return; }
     btn.disabled = true;
     try {
-      const res = await request('GET', `/export.csv?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+      const res = await request('GET', `/export.csv?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&lang=${state.lang}`);
       const url = URL.createObjectURL(await res.blob());
       const a = el('a', { href: url, download: `clock-hours-${from}-to-${to}.csv`, hidden: true });
       document.body.append(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      toast('Your hours are downloading.');
+      toast(t('downloading'));
     } catch (e) {
-      if (e.status !== 401) toast(e.message);
+      if (e.status !== 401) toast(errText(e));
     }
     btn.disabled = false;
   }
@@ -581,7 +608,7 @@
   function openSheet(labelId, build, returnFocus) {
     sheetReturnFocus = returnFocus || document.activeElement;
     const sheet = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': labelId });
-    const scrim = el('div', { class: 'scrim', onclick: (e) => { if (e.target === scrim) closeSheet(); } }, sheet);
+    const scrim = el('div', { class: 'scrim', onclick: (e) => { if (e.target === scrim && !codeInSheet()) closeSheet(); } }, sheet);
     sheetRoot.replaceChildren(scrim);
     document.body.style.overflow = 'hidden';
     build(sheet);
@@ -595,8 +622,13 @@
     if (sheetReturnFocus && sheetReturnFocus.isConnected) sheetReturnFocus.focus({ preventScroll: true });
     sheetReturnFocus = null;
   }
+  // A new recovery code is shown only once: while it's on screen, only "I've saved it" moves on.
+  const codeInSheet = () => !!sheetRoot.querySelector('#rc-code');
+  window.addEventListener('beforeunload', (e) => {
+    if (state.view === 'code' || codeInSheet()) { e.preventDefault(); e.returnValue = ''; }
+  });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sheetRoot.firstChild) closeSheet();
+    if (e.key === 'Escape' && sheetRoot.firstChild && !codeInSheet()) closeSheet();
     if (e.key === 'Tab' && sheetRoot.firstChild) {   // keep focus inside the open sheet
       const items = [...sheetRoot.querySelectorAll('button, input, textarea')].filter((n) => !n.disabled);
       if (!items.length) return;
@@ -617,7 +649,7 @@
         sTime: el('input', { type: 'time', id: 'ed-stime', required: true, value: shift ? timeOf(shift.startLocal) : '' }),
         eDate: el('input', { type: 'date', id: 'ed-edate', max: today, value: shift && shift.endLocal ? dateOf(shift.endLocal) : '' }),
         eTime: el('input', { type: 'time', id: 'ed-etime', value: shift && shift.endLocal ? timeOf(shift.endLocal) : '' }),
-        note: el('textarea', { id: 'ed-note', required: true, maxlength: 500, placeholder: 'For example: forgot to clock out', value: shift ? shift.note : '' }),
+        note: el('textarea', { id: 'ed-note', required: true, maxlength: 500, placeholder: t('notePlaceholder'), value: shift ? shift.note : '' }),
       };
       if (!shift) f.sDate.addEventListener('change', () => { if (!f.eDate.value || f.eDate.value < f.sDate.value) f.eDate.value = f.sDate.value; });
       if (!shift) f.eDate.value = f.sDate.value;
@@ -625,29 +657,29 @@
       const breakList = el('div', { class: 'stack' });
       const addBreakRow = (from = '', to = '') => {
         const n = breakList.children.length + 1;
-        const a = el('input', { type: 'time', value: from, 'aria-label': `Break ${n} start`, required: true });
-        const b = el('input', { type: 'time', value: to, 'aria-label': `Break ${n} end`, required: true });
+        const a = el('input', { type: 'time', value: from, 'aria-label': t('breakStart', { n }), required: true });
+        const b = el('input', { type: 'time', value: to, 'aria-label': t('breakEnd', { n }), required: true });
         const row = el('div', { class: 'brk-row' }, a, el('span', { class: 'to', 'aria-hidden': 'true', text: '–' }), b,
-          el('button', { class: 'x', type: 'button', 'aria-label': `Remove break ${n}`, onclick: () => row.remove() }, icon('x')));
+          el('button', { class: 'x', type: 'button', 'aria-label': t('removeBreak', { n }), onclick: () => row.remove() }, icon('x')));
         row._get = () => [a.value, b.value];
         breakList.append(row);
         return a;
       };
       if (shift) for (const b of shift.breaks) addBreakRow(timeOf(b.startLocal), timeOf(b.endLocal));
       const err = el('p', { class: 'err', role: 'alert', hidden: true });
-      const save = el('button', { class: 'btn work', type: 'submit', text: shift ? 'Save changes' : 'Add shift' });
+      const save = el('button', { class: 'btn work', type: 'submit', text: t(shift ? 'saveChanges' : 'addShift') });
 
       const form = el('form', { class: 'stack', novalidate: true, oninput: () => { err.hidden = true; }, onsubmit: async (e) => {
         e.preventDefault();
         err.hidden = true;
         const body = buildShift(f, breakList, running);
-        if (typeof body === 'string') { err.textContent = body; err.hidden = false; return; }
+        if (typeof body === 'string') { err.textContent = t(body); err.hidden = false; return; }
         save.disabled = true;
         try {
           if (shift) await api('PATCH', `/shifts/${shift.id}`, body);
           else await api('POST', '/shifts', body);
           closeSheet();
-          toast(shift ? 'Shift updated.' : 'Shift added.');
+          toast(t(shift ? 'shiftUpdated' : 'shiftAdded'));
           const st = await api('GET', '/clock').catch(() => null);
           if (st) takeStatus(st);
           if (!shift) await loadWeek(mondayOf(body.start.slice(0, 10))).catch(() => {});
@@ -655,34 +687,34 @@
           render();
         } catch (ex) {
           if (ex.status === 401) return;
-          err.textContent = ex.message;
+          err.textContent = errText(ex);
           err.hidden = false;
           save.disabled = false;
         }
       } },
-      el('div', { class: 'field' }, el('span', { class: 'lbl-row', text: 'Started' }),
+      el('div', { class: 'field' }, el('span', { class: 'lbl-row', text: t('startedLbl') }),
         el('div', { class: 'pair' },
-          el('label', null, el('span', { class: 'sr-only', text: 'Start day' }), f.sDate),
-          el('label', null, el('span', { class: 'sr-only', text: 'Start time' }), f.sTime))),
-      el('div', { class: 'field' }, el('span', { class: 'lbl-row', text: 'Finished' }),
+          el('label', null, el('span', { class: 'sr-only', text: t('startDay') }), f.sDate),
+          el('label', null, el('span', { class: 'sr-only', text: t('startTime') }), f.sTime))),
+      el('div', { class: 'field' }, el('span', { class: 'lbl-row', text: t('finishedLbl') }),
         el('div', { class: 'pair' },
-          el('label', null, el('span', { class: 'sr-only', text: 'End day' }), f.eDate),
-          el('label', null, el('span', { class: 'sr-only', text: 'End time' }), f.eTime)),
-        running ? el('p', { class: 'hint', text: 'Leave the end time empty if you’re still working.' }) : null),
-      el('div', { class: 'field' }, el('span', { class: 'lbl-row', text: 'Breaks' }),
-        shift && shift.onBreak ? el('p', { class: 'hint', text: 'You were on a break. Add the time it ended, or remove it.' }) : null,
+          el('label', null, el('span', { class: 'sr-only', text: t('endDay') }), f.eDate),
+          el('label', null, el('span', { class: 'sr-only', text: t('endTime') }), f.eTime)),
+        running ? el('p', { class: 'hint', text: t('leaveEmpty') }) : null),
+      el('div', { class: 'field' }, el('span', { class: 'lbl-row', text: t('breaksLbl') }),
+        shift && shift.onBreak ? el('p', { class: 'hint', text: t('wasOnBreak') }) : null,
         breakList,
-        el('button', { class: 'btn small', type: 'button', onclick: () => addBreakRow().focus() }, icon('plus'), 'Add a break')),
-      el('label', { class: 'field', for: 'ed-note' }, el('span', { text: 'What happened?' }), f.note,
-        el('span', { class: 'hint', text: 'A short note is needed. The shift will show as Edited.' })),
+        el('button', { class: 'btn small', type: 'button', onclick: () => addBreakRow().focus() }, icon('plus'), t('addBreak'))),
+      el('label', { class: 'field', for: 'ed-note' }, el('span', { text: t('whatHappened') }), f.note,
+        el('span', { class: 'hint', text: t('noteHint') })),
       err,
-      el('div', { class: 'row-end' }, el('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: closeSheet }), save),
-      shift ? el('button', { class: 'btn quiet red', type: 'button', text: 'Delete this shift', onclick: () => confirmDelete(sheet, shift) }) : null);
+      el('div', { class: 'row-end' }, el('button', { class: 'btn', type: 'button', text: t('cancel'), onclick: closeSheet }), save),
+      shift ? el('button', { class: 'btn quiet red', type: 'button', text: t('deleteThisShift'), onclick: () => confirmDelete(sheet, shift) }) : null);
 
       sheet.replaceChildren(
         el('div', null,
-          el('h2', { id: 'ed-title', text: shift ? (running ? 'Fix this shift' : 'Change this shift') : 'Add a missed shift' }),
-          el('p', { class: 'sub', text: shift ? dayName(shift.date, 'long') : 'For a shift you forgot to clock.' })),
+          el('h2', { id: 'ed-title', text: t(shift ? (running ? 'fixShift' : 'changeShift') : 'addMissed') }),
+          el('p', { class: 'sub', text: shift ? dayName(shift.date, 'long') : t('addShiftSub') })),
         form);
     }, returnFocus);
   }
@@ -691,48 +723,50 @@
     return addDays(iso, -((d.getUTCDay() + 6) % 7));
   }
   function buildShift(f, breakList, running) {
-    if (!f.sDate.value || !f.sTime.value) return 'Add the day and time you started.';
+    if (!f.sDate.value || !f.sTime.value) return 'needStart';
     const start = `${f.sDate.value}T${f.sTime.value}`;
     let end = null;
     if (f.eTime.value) {
       end = `${f.eDate.value || f.sDate.value}T${f.eTime.value}`;
     } else if (!running) {
-      return 'Add the time you finished.';
+      return 'needEnd';
     }
     const breaks = [];
     for (const row of breakList.children) {
       const [a, b] = row._get();
       if (!a && !b) continue;
-      if (!a || !b) return 'Add both times for each break, or remove it.';
+      if (!a || !b) return 'needBreakTimes';
       let bDay = f.sDate.value;
       if (a < f.sTime.value) bDay = addDays(bDay, 1);         // after midnight
       const bEndDay = b < a ? addDays(bDay, 1) : bDay;
       breaks.push({ start: `${bDay}T${a}`, end: `${bEndDay}T${b}` });
     }
     const note = f.note.value.trim();
-    if (!note) return 'Add a short note to say what happened, like “Forgot to clock out”.';
+    if (!note) return 'needNote';
     return { start, end, breaks, note };
   }
   function confirmDelete(sheet, shift) {
     sheet.replaceChildren(
       el('div', null,
-        el('h2', { id: 'ed-title', text: 'Delete this shift?' }),
-        el('p', { class: 'sub', text: `${dayName(shift.date, 'long')}, ${timeOf(shift.startLocal)} – ${shift.running ? 'now' : timeOf(shift.endLocal)}. This can’t be undone.` })),
+        el('h2', { id: 'ed-title', text: t('deleteShiftQ') }),
+        el('p', { class: 'sub', text: t('deleteShiftSub', {
+          day: dayName(shift.date, 'long'), span: L.span(timeOf(shift.startLocal), shift.running ? t('now') : timeOf(shift.endLocal)),
+        }) })),
       el('div', { class: 'row-end' },
-        el('button', { class: 'btn', type: 'button', text: 'Keep it', onclick: closeSheet }),
-        el('button', { class: 'btn danger', type: 'button', text: 'Delete shift', onclick: async (e) => {
+        el('button', { class: 'btn', type: 'button', text: t('keepIt'), onclick: closeSheet }),
+        el('button', { class: 'btn danger', type: 'button', text: t('deleteShift'), onclick: async (e) => {
           const btn = e.currentTarget;
           btn.disabled = true;
           try {
             await api('DELETE', `/shifts/${shift.id}`);
             closeSheet();
-            toast('Shift deleted.');
+            toast(t('shiftDeleted'));
             const st = await api('GET', '/clock').catch(() => null);
             if (st) takeStatus(st);
             await loadWeek(state.weekStart).catch(() => {});
             render();
           } catch (ex) {
-            if (ex.status !== 401) { toast(ex.message); btn.disabled = false; }
+            if (ex.status !== 401) { toast(errText(ex)); btn.disabled = false; }
           }
         } })));
     sheet.querySelector('button').focus();
@@ -740,29 +774,93 @@
 
   function openAccount(returnFocus) {
     openSheet('acc-title', (sheet) => {
-      const show = () => sheet.replaceChildren(
-        el('h2', { id: 'acc-title', text: 'Your account' }),
-        el('div', { class: 'who' }, el('b', { text: state.user.name }), el('span', { text: state.user.email })),
-        el('p', { class: 'fine', text: 'Only you can see your hours.' }),
-        el('button', { class: 'btn', type: 'button', text: 'Sign out', onclick: signOut }),
-        el('button', { class: 'btn quiet red', type: 'button', text: 'Delete account', onclick: confirm }),
-        el('button', { class: 'btn quiet', type: 'button', text: 'Close', onclick: closeSheet }));
-      const confirm = () => {
+      const pwAccount = state.user.kind === 'password';
+      const show = () => sheet.replaceChildren(...[
+        el('h2', { id: 'acc-title', text: t('yourAccount') }),
+        el('div', { class: 'who' }, el('b', { text: state.user.name }), el('span', { text: pwAccount ? t('usernameAccount') : state.user.email })),
+        el('p', { class: 'fine', text: t('private') }),
+        el('div', { class: 'field' }, el('span', { id: 'acc-lang', text: t('language') }), langSwitch('acc-lang')),
+        pwAccount && el('button', { class: 'btn', type: 'button', text: t('changePassword'), onclick: changePassword }),
+        pwAccount && el('button', { class: 'btn', type: 'button', text: t('newCodeBtn'), onclick: newCode }),
+        el('button', { class: 'btn', type: 'button', text: t('signOut'), onclick: signOut }),
+        el('button', { class: 'btn quiet red', type: 'button', text: t('deleteAccount'), onclick: confirm }),
+        el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: closeSheet })].filter(Boolean));
+      const changePassword = () => {
+        const cur = pwInput('current-password', 'cp-cur'), n1 = pwInput('new-password', 'cp-new'), n2 = pwInput('new-password', 'cp-new2');
+        sheet.replaceChildren(authForm({
+          titleId: 'acc-title', title: t('changePassword'), lede: t('changePasswordSub'), submitText: t('savePassword'),
+          fields: [hiddenUsername(), field(t('currentPassword'), cur), field(t('newPassword'), n1, t('passwordHint')), field(t('newPasswordAgain'), n2)],
+          onSubmit: async () => {
+            if (!cur.value) return t('needPassword');
+            const problem = newPasswordProblem(state.user.name, n1.value, n2.value);
+            if (problem) return problem;
+            await api('POST', '/me/password', { currentPassword: cur.value, newPassword: n1.value });
+            toast(t('passwordChanged'));
+            show();
+          },
+          extra: [el('button', { class: 'btn quiet', type: 'button', text: t('cancel'), onclick: show })],
+        }));
+        cur.focus();
+      };
+      const newCode = () => {
+        const cur = pwInput('current-password', 'nc-cur');
+        sheet.replaceChildren(authForm({
+          titleId: 'acc-title', title: t('newCodeBtn'), lede: t('newCodeSub'), submitText: t('makeCode'),
+          fields: [hiddenUsername(), field(t('currentPassword'), cur)],
+          onSubmit: async () => {
+            if (!cur.value) return t('needPassword');
+            const r = await api('POST', '/me/recovery-code', { password: cur.value });
+            sheet.replaceChildren(el('h2', { id: 'acc-title', text: t('codeTitle') }), ...codePanel(r.recoveryCode, show, true));
+            sheet.querySelector('#rc-copy').focus();
+          },
+          extra: [el('button', { class: 'btn quiet', type: 'button', text: t('cancel'), onclick: show })],
+        }));
+        cur.focus();
+      };
+      const confirmWithPassword = () => {
+        const pass = pwInput('current-password', 'del-pass');
+        const err = el('p', { class: 'err', role: 'alert', hidden: true });
+        const go = el('button', { class: 'btn danger', type: 'submit', text: t('deleteEverything') });
         sheet.replaceChildren(
-          el('h2', { id: 'acc-title', text: 'Delete your account?' }),
-          el('p', { text: 'This deletes your account and every shift you’ve logged. It can’t be undone. Download your hours first if you need them.' }),
+          el('h2', { id: 'acc-title', text: t('deleteAccountQ') }),
+          el('p', { text: t('deleteAccountBody') }),
+          el('form', { class: 'stack', novalidate: true, oninput: () => { err.hidden = true; }, onsubmit: async (e) => {
+            e.preventDefault();
+            if (!pass.value) { err.textContent = t('needPassword'); err.hidden = false; return; }
+            go.disabled = true;
+            try {
+              await api('DELETE', '/me', { password: pass.value });
+              clearSession();
+              render();
+              toast(t('accountDeleted'));
+            } catch (ex) {
+              if (ex.status === 401) return;
+              err.textContent = errText(ex);
+              err.hidden = false;
+              go.disabled = false;
+            }
+          } },
+          hiddenUsername(), field(t('password'), pass, t('deletePasswordHint')), err,
+          el('div', { class: 'row-end' }, el('button', { class: 'btn', type: 'button', text: t('keepAccount'), onclick: show }), go)));
+        pass.focus();
+      };
+      const confirm = () => {
+        if (pwAccount) { confirmWithPassword(); return; }
+        sheet.replaceChildren(
+          el('h2', { id: 'acc-title', text: t('deleteAccountQ') }),
+          el('p', { text: t('deleteAccountBody') }),
           el('div', { class: 'row-end' },
-            el('button', { class: 'btn', type: 'button', text: 'Keep my account', onclick: show }),
-            el('button', { class: 'btn danger', type: 'button', text: 'Delete everything', onclick: async (e) => {
+            el('button', { class: 'btn', type: 'button', text: t('keepAccount'), onclick: show }),
+            el('button', { class: 'btn danger', type: 'button', text: t('deleteEverything'), onclick: async (e) => {
               const btn = e.currentTarget;
               btn.disabled = true;
               try {
                 await api('DELETE', '/me');
                 clearSession();
                 render();
-                toast('Your account and hours are deleted.');
+                toast(t('accountDeleted'));
               } catch (ex) {
-                if (ex.status !== 401) { toast(ex.message); btn.disabled = false; }
+                if (ex.status !== 401) { toast(errText(ex)); btn.disabled = false; }
               }
             } })));
         sheet.querySelector('button').focus();
@@ -770,12 +868,189 @@
       show();
     }, returnFocus);
   }
+  // ── Username and password ───────────────────────────────────────────────────
+
+  // The server's rules, checked here first so most mistakes get a message before anything is sent.
+  const USERNAME_RE = /^[A-Za-z0-9._-]{3,30}$/;
+  const PASSWORD_MIN = 10;
+  const cleanName = (v) => v.normalize('NFKC').trim();
+  const errWords = (code, params) => fill(L.err[code], params);
+  function newPasswordProblem(name, pw, pw2) {
+    const u = cleanName(name), p = pw.normalize('NFKC');
+    if (!USERNAME_RE.test(u)) return errWords('username_invalid', { min: 3, max: 30 });
+    if (p.length < PASSWORD_MIN) return errWords('password_too_short', { min: PASSWORD_MIN });
+    if (p !== pw2.normalize('NFKC')) return t('passwordsDiffer');
+    if (p.toLowerCase().includes(u.toLowerCase())) return errWords('password_has_username');
+    return '';
+  }
+  function field(label, input, hint) {
+    return el('label', { class: 'field' }, el('span', { text: label }), input, hint ? el('span', { class: 'hint', text: hint }) : null);
+  }
+  const nameInput = (id) => el('input', {
+    type: 'text', id, name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off',
+    spellcheck: 'false', required: true, maxlength: 60,
+  });
+  const pwInput = (autocomplete, id) => el('input', { type: 'password', id, name: autocomplete, autocomplete, required: true, maxlength: 256 });
+  // Password managers file a new password under the username next to it, also when the field is hidden.
+  const hiddenUsername = () => el('input', { type: 'text', name: 'username', autocomplete: 'username', value: state.user.name, hidden: true, readonly: true });
+
+  // A small form with an error line. onSubmit returns a message to show, or throws an API error.
+  function authForm({ titleId, title, lede, fields, submitText, onSubmit, extra = [] }) {
+    const err = el('p', { class: 'err', role: 'alert', hidden: true });
+    const go = el('button', { class: 'btn work', type: 'submit', text: submitText });
+    return el('form', { class: 'auth-form', novalidate: true, oninput: () => { err.hidden = true; }, onsubmit: async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      go.disabled = true;
+      try {
+        const problem = await onSubmit();
+        if (problem) { err.textContent = problem; err.hidden = false; }
+      } catch (ex) {
+        if (ex.status !== 401 || !ex.info.data || ['bad_login', 'bad_recovery'].includes(ex.info.data.code)) {
+          err.textContent = errText(ex);
+          err.hidden = false;
+        }
+      }
+      go.disabled = false;
+    } }, el('h2', { class: 'auth-title', id: titleId, text: title }), lede ? el('p', { class: 'fine', text: lede }) : null, ...fields, err, go, ...extra);
+  }
+
+  // The sign-in screen's username part: two choices, or one of the forms.
+  function authSection() {
+    const mode = state.authMode;
+    const setMode = (m) => {
+      state.authErr = '';
+      state.authMode = m;
+      render();
+      const first = appRoot.querySelector(m ? '.auth-form input:not([hidden])' : `.auth-choices button[data-mode="${mode}"]`);
+      if (first) first.focus();
+    };
+    const back = el('button', { class: 'btn quiet', type: 'button', text: t('back'), onclick: () => setMode(null) });
+    if (!mode) {
+      return el('div', { class: 'auth' },
+        el('p', { class: 'or', text: t('orUsername') }),
+        el('div', { class: 'auth-choices' },
+          el('button', { class: 'btn', type: 'button', 'data-mode': 'login', text: t('signIn'), onclick: () => setMode('login') }),
+          el('button', { class: 'btn', type: 'button', 'data-mode': 'signup', text: t('createAccount'), onclick: () => setMode('signup') })));
+    }
+    if (mode === 'login') {
+      const u = nameInput('pw-user'), p = pwInput('current-password', 'pw-pass');
+      return el('div', { class: 'auth' }, authForm({
+        title: t('signInTitle'), submitText: t('signIn'),
+        fields: [field(t('username'), u), field(t('password'), p)],
+        onSubmit: async () => {
+          if (!cleanName(u.value)) return t('needUsername');
+          if (!p.value) return t('needPassword');
+          const me = await api('POST', '/auth/login', { username: cleanName(u.value), password: p.value });
+          state.authMode = null;
+          setSession(me, me.token);
+          await loadHome();
+        },
+        extra: [el('button', { class: 'btn quiet', type: 'button', text: t('forgotPassword'), onclick: () => setMode('forgot') }), back],
+      }));
+    }
+    if (mode === 'signup') {
+      const u = nameInput('su-user'), p1 = pwInput('new-password', 'su-pass'), p2 = pwInput('new-password', 'su-pass2');
+      return el('div', { class: 'auth' }, authForm({
+        title: t('createAccount'), lede: t('signUpLede'), submitText: t('createBtn'),
+        fields: [field(t('username'), u, t('usernameHint')), field(t('password'), p1, t('passwordHint')), field(t('passwordAgain'), p2)],
+        onSubmit: async () => {
+          const problem = newPasswordProblem(u.value, p1.value, p2.value);
+          if (problem) return problem;
+          const me = await api('POST', '/auth/signup', { username: cleanName(u.value), password: p1.value });
+          state.authMode = null;
+          setSession(me, me.token);
+          showCode(me.recoveryCode, false);
+        },
+        extra: [back],
+      }));
+    }
+    const u = nameInput('rc-user'), p1 = pwInput('new-password', 'rc-pass'), p2 = pwInput('new-password', 'rc-pass2');
+    const code = el('input', { type: 'text', id: 'rc-input', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', maxlength: 40 });
+    return el('div', { class: 'auth' }, authForm({
+      title: t('forgotTitle'), lede: t('forgotLede'), submitText: t('resetBtn'),
+      fields: [field(t('username'), u), field(t('recoveryCode'), code), field(t('newPassword'), p1, t('passwordHint')), field(t('newPasswordAgain'), p2)],
+      onSubmit: async () => {
+        if (!cleanName(u.value)) return t('needUsername');
+        if (!code.value.trim()) return t('needCode');
+        const problem = newPasswordProblem(u.value, p1.value, p2.value);
+        if (problem) return problem;
+        const me = await api('POST', '/auth/recover', { username: cleanName(u.value), recoveryCode: code.value, newPassword: p1.value });
+        state.authMode = null;
+        setSession(me, me.token);
+        toast(t('passwordReset'));
+        showCode(me.recoveryCode, true);
+      },
+      extra: [back],
+    }));
+  }
+  function showCode(code, replaced) {
+    state.newCode = { code, replaced };
+    state.view = 'code';
+    render();
+    const copy = document.getElementById('rc-copy');
+    if (copy) copy.focus();
+  }
+  // The one-time recovery code, with Copy and "I've saved it".
+  function codePanel(code, onDone, replaced) {
+    const box = el('p', { class: 'code', id: 'rc-code', text: code });
+    return [
+      el('p', { class: 'code-note', text: t('codeNote') }),
+      box,
+      el('button', { class: 'btn', type: 'button', id: 'rc-copy', text: t('copy'), onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(code);
+          toast(t('copied'));
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(box);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          toast(t('copyFailed'));
+        }
+      } }),
+      el('p', { class: 'fine', text: t(replaced ? 'codeReplaced' : 'codeOnce') }),
+      el('button', { class: 'btn work', type: 'button', id: 'rc-done', text: t('savedIt'), onclick: onDone }),
+    ];
+  }
+
   async function signOut() {
     try { await api('POST', '/auth/logout'); } catch {}
     if (window.google && window.google.accounts && window.google.accounts.id) window.google.accounts.id.disableAutoSelect();
     clearSession();
     render();
-    toast('Signed out.');
+    toast(t('signedOut'));
+  }
+
+  // ── Language ────────────────────────────────────────────────────────────────
+
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.title = t('title');
+  }
+  // "English / 日本語", each name in its own language. `labelledBy` is the id of a visible label.
+  function langSwitch(labelledBy) {
+    return el('div', { class: 'lang', role: 'group', 'aria-labelledby': labelledBy, 'aria-label': labelledBy ? null : t('language') },
+      [['en', 'English'], ['ja', '日本語']].map(([code, name]) => el('button', {
+        class: 'lang-btn', type: 'button', lang: code, 'data-lang': code,
+        'aria-pressed': String(state.lang === code), text: name, onclick: () => setLang(code),
+      })));
+  }
+  function setLang(code) {
+    if (!I18N[code] || code === state.lang) return;
+    state.lang = code;
+    L = I18N[code];
+    try { localStorage.setItem(LANG_KEY, code); } catch {}
+    applyLang();
+    const inAccount = !!document.getElementById('acc-title');
+    if (inAccount) closeSheet();
+    // What was typed in a sign-in form survives the redraw (kept in this variable only).
+    const typed = [...appRoot.querySelectorAll('.auth-form input[id]')].map((n) => [n.id, n.value]);
+    render();
+    for (const [id, value] of typed) { const n = document.getElementById(id); if (n) n.value = value; }
+    if (inAccount) openAccount(document.querySelector('.me'));
+    const pressed = document.querySelector(`.lang-btn[data-lang="${code}"]`);
+    if (pressed) pressed.focus({ preventScroll: true });
   }
 
   // Coming back to the tab (or another device clocking out) refreshes the clock.
@@ -783,5 +1058,6 @@
     if (!document.hidden && state.view === 'home' && !state.busy && !sheetRoot.firstChild) loadHome();
   });
 
+  applyLang();
   if (state.token) loadHome(); else { state.view = 'signin'; render(); }
 })();
