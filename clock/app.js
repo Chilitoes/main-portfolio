@@ -24,6 +24,13 @@
     if (typeof v === 'function') return v(params || {});
     return String(v).replace(/\{(\w+)\}/g, (m, k) => (params && k in params ? String(params[k]) : m));
   }
+  function fillStrict(v, params) {
+    if (typeof v === 'function') return v(params || {});
+    return String(v).replace(/\{(\w+)\}/g, (_, k) => {
+      if (!params || params[k] === undefined || params[k] === null || params[k] === '') throw new Error();
+      return String(params[k]);
+    });
+  }
 
   const state = {
     config: null,
@@ -41,6 +48,8 @@
     loadErr: '',
     googleReady: null,
     lang: pickLang(),
+    authMode: null,  // username forms on the sign-in screen: null | login | signup | forgot
+    newCode: null,   // { code, replaced } shown once after sign-up or a reset
   };
   L = I18N[state.lang];
 
@@ -170,14 +179,15 @@
 
   // ── API ─────────────────────────────────────────────────────────────────────
 
-  // The server sends a stable `code` (with `params`) and English `detail`; unknown codes show `detail`.
+  const SPECIFIC_429 = ['account_locked', 'too_many_tries', 'too_many_signups_today'];
+  // The server sends a stable `code` (with `params`) and English `detail`; unknown codes or incomplete params fall back to `detail`.
   function friendlyError({ status, data, method, network }) {
     if (network) return t(method === 'GET' ? 'netLoad' : 'netSave');
-    if (status === 429) return t('busy');
-    if (status >= 500 && status !== 507) return t('serverError');
+    if (status === 429 && !SPECIFIC_429.includes(data && data.code)) return t('busy');
     const code = data && data.code;
     const words = typeof code === 'string' && [L.err, I18N.en.err].find((d) => Object.prototype.hasOwnProperty.call(d, code));
-    if (words) { try { return fill(words[code], data.params); } catch {} }   // missing params: fall back to detail
+    if (words) { try { return fillStrict(words[code], data.params); } catch {} }
+    if (status >= 500 && status !== 507) return t('serverError');
     const detail = data && data.detail;
     if (typeof detail === 'string' && detail) return detail;
     if (status === 507) return t('storageFull');
@@ -223,7 +233,7 @@
   }
 
   function setSession(user, token) {
-    state.user = { id: user.id, name: user.name, email: user.email };
+    state.user = { id: user.id, name: user.name, email: user.email, kind: user.kind };
     if (token) {
       state.token = token;
       localStorage.setItem(TOKEN_KEY, token);
@@ -237,6 +247,8 @@
     state.status = null;
     state.week = null;
     state.weekStart = null;
+    state.authMode = null;
+    state.newCode = null;
     state.view = 'signin';
     localStorage.removeItem(TOKEN_KEY);
   }
@@ -371,9 +383,14 @@
           el('p', { class: 'lede', text: t('lede') }),
           slot,
           state.authErr ? el('p', { class: 'err', role: 'alert', text: state.authErr.info ? errText(state.authErr) : t(state.authErr) }) : null,
+          authSection(),
           el('p', { class: 'fine', text: t('private') }),
           langSwitch()))];
     },
+    code: () => [el('main', { class: 'signin' },
+      el('div', { class: 'card' },
+        el('h1', { class: 'code-title', id: 'rc-title', text: t('codeTitle') }),
+        el('div', { class: 'code-panel' }, ...codePanel(state.newCode.code, () => { state.newCode = null; state.view = 'loading'; render(); loadHome(); }, state.newCode.replaced))))],
     home: () => {
       const st = state.status;
       const first = !st.hasShifts && !st.shift;
@@ -752,15 +769,78 @@
 
   function openAccount(returnFocus) {
     openSheet('acc-title', (sheet) => {
-      const show = () => sheet.replaceChildren(
+      const pwAccount = state.user.kind === 'password';
+      const show = () => sheet.replaceChildren(...[
         el('h2', { id: 'acc-title', text: t('yourAccount') }),
-        el('div', { class: 'who' }, el('b', { text: state.user.name }), el('span', { text: state.user.email })),
+        el('div', { class: 'who' }, el('b', { text: state.user.name }), el('span', { text: pwAccount ? t('usernameAccount') : state.user.email })),
         el('p', { class: 'fine', text: t('private') }),
         el('div', { class: 'field' }, el('span', { id: 'acc-lang', text: t('language') }), langSwitch('acc-lang')),
+        pwAccount && el('button', { class: 'btn', type: 'button', text: t('changePassword'), onclick: changePassword }),
+        pwAccount && el('button', { class: 'btn', type: 'button', text: t('newCodeBtn'), onclick: newCode }),
         el('button', { class: 'btn', type: 'button', text: t('signOut'), onclick: signOut }),
         el('button', { class: 'btn quiet red', type: 'button', text: t('deleteAccount'), onclick: confirm }),
-        el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: closeSheet }));
+        el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: closeSheet })].filter(Boolean));
+      const changePassword = () => {
+        const cur = pwInput('current-password', 'cp-cur'), n1 = pwInput('new-password', 'cp-new'), n2 = pwInput('new-password', 'cp-new2');
+        sheet.replaceChildren(authForm({
+          titleId: 'acc-title', title: t('changePassword'), lede: t('changePasswordSub'), submitText: t('savePassword'),
+          fields: [hiddenUsername(), field(t('currentPassword'), cur), field(t('newPassword'), n1, t('passwordHint')), field(t('newPasswordAgain'), n2)],
+          onSubmit: async () => {
+            if (!cur.value) return t('needPassword');
+            const problem = newPasswordProblem(state.user.name, n1.value, n2.value);
+            if (problem) return problem;
+            await api('POST', '/me/password', { currentPassword: cur.value, newPassword: n1.value });
+            toast(t('passwordChanged'));
+            show();
+          },
+          extra: [el('button', { class: 'btn quiet', type: 'button', text: t('cancel'), onclick: show })],
+        }));
+        cur.focus();
+      };
+      const newCode = () => {
+        const cur = pwInput('current-password', 'nc-cur');
+        sheet.replaceChildren(authForm({
+          titleId: 'acc-title', title: t('newCodeBtn'), lede: t('newCodeSub'), submitText: t('makeCode'),
+          fields: [hiddenUsername(), field(t('currentPassword'), cur)],
+          onSubmit: async () => {
+            if (!cur.value) return t('needPassword');
+            const r = await api('POST', '/me/recovery-code', { password: cur.value });
+            sheet.replaceChildren(el('h2', { id: 'acc-title', text: t('codeTitle') }), ...codePanel(r.recoveryCode, show, true));
+            sheet.querySelector('#rc-copy').focus();
+          },
+          extra: [el('button', { class: 'btn quiet', type: 'button', text: t('cancel'), onclick: show })],
+        }));
+        cur.focus();
+      };
+      const confirmWithPassword = () => {
+        const pass = pwInput('current-password', 'del-pass');
+        const err = el('p', { class: 'err', role: 'alert', hidden: true });
+        const go = el('button', { class: 'btn danger', type: 'submit', text: t('deleteEverything') });
+        sheet.replaceChildren(
+          el('h2', { id: 'acc-title', text: t('deleteAccountQ') }),
+          el('p', { text: t('deleteAccountBody') }),
+          el('form', { class: 'stack', novalidate: true, oninput: () => { err.hidden = true; }, onsubmit: async (e) => {
+            e.preventDefault();
+            if (!pass.value) { err.textContent = t('needPassword'); err.hidden = false; return; }
+            go.disabled = true;
+            try {
+              await api('DELETE', '/me', { password: pass.value });
+              clearSession();
+              render();
+              toast(t('accountDeleted'));
+            } catch (ex) {
+              if (ex.status === 401) return;
+              err.textContent = errText(ex);
+              err.hidden = false;
+              go.disabled = false;
+            }
+          } },
+          hiddenUsername(), field(t('password'), pass, t('deletePasswordHint')), err,
+          el('div', { class: 'row-end' }, el('button', { class: 'btn', type: 'button', text: t('keepAccount'), onclick: show }), go)));
+        pass.focus();
+      };
       const confirm = () => {
+        if (pwAccount) { confirmWithPassword(); return; }
         sheet.replaceChildren(
           el('h2', { id: 'acc-title', text: t('deleteAccountQ') }),
           el('p', { text: t('deleteAccountBody') }),
@@ -783,6 +863,152 @@
       show();
     }, returnFocus);
   }
+  // ── Username and password ───────────────────────────────────────────────────
+
+  // The server's rules, checked here first so most mistakes get a message before anything is sent.
+  const USERNAME_RE = /^[A-Za-z0-9._-]{3,30}$/;
+  const PASSWORD_MIN = 10;
+  const cleanName = (v) => v.normalize('NFKC').trim();
+  const errWords = (code, params) => fill(L.err[code], params);
+  function newPasswordProblem(name, pw, pw2) {
+    const u = cleanName(name), p = pw.normalize('NFKC');
+    if (!USERNAME_RE.test(u)) return errWords('username_invalid', { min: 3, max: 30 });
+    if (p.length < PASSWORD_MIN) return errWords('password_too_short', { min: PASSWORD_MIN });
+    if (p !== pw2.normalize('NFKC')) return t('passwordsDiffer');
+    if (p.toLowerCase().includes(u.toLowerCase())) return errWords('password_has_username');
+    return '';
+  }
+  function field(label, input, hint) {
+    return el('label', { class: 'field' }, el('span', { text: label }), input, hint ? el('span', { class: 'hint', text: hint }) : null);
+  }
+  const nameInput = (id) => el('input', {
+    type: 'text', id, name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off',
+    spellcheck: 'false', required: true, maxlength: 60,
+  });
+  const pwInput = (autocomplete, id) => el('input', { type: 'password', id, name: autocomplete, autocomplete, required: true, maxlength: 256 });
+  // Password managers file a new password under the username next to it, also when the field is hidden.
+  const hiddenUsername = () => el('input', { type: 'text', name: 'username', autocomplete: 'username', value: state.user.name, hidden: true, readonly: true });
+
+  // A small form with an error line. onSubmit returns a message to show, or throws an API error.
+  function authForm({ titleId, title, lede, fields, submitText, onSubmit, extra = [] }) {
+    const err = el('p', { class: 'err', role: 'alert', hidden: true });
+    const go = el('button', { class: 'btn work', type: 'submit', text: submitText });
+    return el('form', { class: 'auth-form', novalidate: true, oninput: () => { err.hidden = true; }, onsubmit: async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      go.disabled = true;
+      try {
+        const problem = await onSubmit();
+        if (problem) { err.textContent = problem; err.hidden = false; }
+      } catch (ex) {
+        if (ex.status !== 401 || !ex.info.data || ['bad_login', 'bad_recovery'].includes(ex.info.data.code)) {
+          err.textContent = errText(ex);
+          err.hidden = false;
+        }
+      }
+      go.disabled = false;
+    } }, el('h2', { class: 'auth-title', id: titleId, text: title }), lede ? el('p', { class: 'fine', text: lede }) : null, ...fields, err, go, ...extra);
+  }
+
+  // The sign-in screen's username part: two choices, or one of the forms.
+  function authSection() {
+    const mode = state.authMode;
+    const setMode = (m) => {
+      state.authErr = '';
+      state.authMode = m;
+      render();
+      const first = appRoot.querySelector(m ? '.auth-form input:not([hidden])' : `.auth-choices button[data-mode="${mode}"]`);
+      if (first) first.focus();
+    };
+    const back = el('button', { class: 'btn quiet', type: 'button', text: t('back'), onclick: () => setMode(null) });
+    if (!mode) {
+      return el('div', { class: 'auth' },
+        el('p', { class: 'or', text: t('orUsername') }),
+        el('div', { class: 'auth-choices' },
+          el('button', { class: 'btn', type: 'button', 'data-mode': 'login', text: t('signIn'), onclick: () => setMode('login') }),
+          el('button', { class: 'btn', type: 'button', 'data-mode': 'signup', text: t('createAccount'), onclick: () => setMode('signup') })));
+    }
+    if (mode === 'login') {
+      const u = nameInput('pw-user'), p = pwInput('current-password', 'pw-pass');
+      return el('div', { class: 'auth' }, authForm({
+        title: t('signInTitle'), submitText: t('signIn'),
+        fields: [field(t('username'), u), field(t('password'), p)],
+        onSubmit: async () => {
+          if (!cleanName(u.value)) return t('needUsername');
+          if (!p.value) return t('needPassword');
+          const me = await api('POST', '/auth/login', { username: cleanName(u.value), password: p.value });
+          state.authMode = null;
+          setSession(me, me.token);
+          await loadHome();
+        },
+        extra: [el('button', { class: 'btn quiet', type: 'button', text: t('forgotPassword'), onclick: () => setMode('forgot') }), back],
+      }));
+    }
+    if (mode === 'signup') {
+      const u = nameInput('su-user'), p1 = pwInput('new-password', 'su-pass'), p2 = pwInput('new-password', 'su-pass2');
+      return el('div', { class: 'auth' }, authForm({
+        title: t('createAccount'), lede: t('signUpLede'), submitText: t('createBtn'),
+        fields: [field(t('username'), u, t('usernameHint')), field(t('password'), p1, t('passwordHint')), field(t('passwordAgain'), p2)],
+        onSubmit: async () => {
+          const problem = newPasswordProblem(u.value, p1.value, p2.value);
+          if (problem) return problem;
+          const me = await api('POST', '/auth/signup', { username: cleanName(u.value), password: p1.value });
+          state.authMode = null;
+          setSession(me, me.token);
+          showCode(me.recoveryCode, false);
+        },
+        extra: [back],
+      }));
+    }
+    const u = nameInput('rc-user'), p1 = pwInput('new-password', 'rc-pass'), p2 = pwInput('new-password', 'rc-pass2');
+    const code = el('input', { type: 'text', id: 'rc-input', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', maxlength: 40 });
+    return el('div', { class: 'auth' }, authForm({
+      title: t('forgotTitle'), lede: t('forgotLede'), submitText: t('resetBtn'),
+      fields: [field(t('username'), u), field(t('recoveryCode'), code), field(t('newPassword'), p1, t('passwordHint')), field(t('newPasswordAgain'), p2)],
+      onSubmit: async () => {
+        if (!cleanName(u.value)) return t('needUsername');
+        if (!code.value.trim()) return t('needCode');
+        const problem = newPasswordProblem(u.value, p1.value, p2.value);
+        if (problem) return problem;
+        const me = await api('POST', '/auth/recover', { username: cleanName(u.value), recoveryCode: code.value, newPassword: p1.value });
+        state.authMode = null;
+        setSession(me, me.token);
+        toast(t('passwordReset'));
+        showCode(me.recoveryCode, true);
+      },
+      extra: [back],
+    }));
+  }
+  function showCode(code, replaced) {
+    state.newCode = { code, replaced };
+    state.view = 'code';
+    render();
+    const copy = document.getElementById('rc-copy');
+    if (copy) copy.focus();
+  }
+  // The one-time recovery code, with Copy and "I've saved it".
+  function codePanel(code, onDone, replaced) {
+    const box = el('p', { class: 'code', id: 'rc-code', text: code });
+    return [
+      el('p', { class: 'code-note', text: t('codeNote') }),
+      box,
+      el('button', { class: 'btn', type: 'button', id: 'rc-copy', text: t('copy'), onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(code);
+          toast(t('copied'));
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(box);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          toast(t('copyFailed'));
+        }
+      } }),
+      el('p', { class: 'fine', text: t(replaced ? 'codeReplaced' : 'codeOnce') }),
+      el('button', { class: 'btn work', type: 'button', id: 'rc-done', text: t('savedIt'), onclick: onDone }),
+    ];
+  }
+
   async function signOut() {
     try { await api('POST', '/auth/logout'); } catch {}
     if (window.google && window.google.accounts && window.google.accounts.id) window.google.accounts.id.disableAutoSelect();

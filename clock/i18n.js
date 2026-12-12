@@ -6,6 +6,16 @@ window.CLOCK_I18N = (() => {
 
   const day = (iso) => new Date(iso + 'T12:00:00Z');
   const en = (iso, opts) => day(iso).toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' });
+  const reqNum = (n) => {
+    const v = Number(n);
+    if (n === null || n === undefined || n === '' || !Number.isFinite(v)) throw new Error();
+    return v;
+  };
+  const reqStr = (s) => { if (typeof s !== 'string' || !s) throw new Error(); return s; };
+  const reqIso = (s) => {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(day(s).getTime())) throw new Error();
+    return s;
+  };
 
   // The server writes dates with Python's %a %-d %b, so its messages get the same short names.
   const PY_WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -147,6 +157,49 @@ window.CLOCK_I18N = (() => {
     signedOut: 'Signed out.',
     signedOutAgain: 'You’ve been signed out. Sign in again to carry on.',
 
+    orUsername: 'Or use a username',
+    signIn: 'Sign in',
+    createAccount: 'Create an account',
+    signInTitle: 'Sign in with a username',
+    signUpLede: 'No email needed. You’ll get a recovery code instead.',
+    username: 'Username',
+    password: 'Password',
+    passwordAgain: 'Password again',
+    currentPassword: 'Current password',
+    newPassword: 'New password',
+    newPasswordAgain: 'New password again',
+    usernameHint: '3 to 30 letters, numbers, dots, dashes or underscores.',
+    passwordHint: 'At least 10 characters. Not a common password, and not your username.',
+    createBtn: 'Create account',
+    forgotPassword: 'Forgot password?',
+    back: 'Back',
+    forgotTitle: 'Reset your password',
+    forgotLede: 'Use the recovery code you saved when you made your account.',
+    recoveryCode: 'Recovery code',
+    resetBtn: 'Reset password',
+    codeTitle: 'Your recovery code',
+    codeNote: 'Save this. It’s the only way to get back in if you forget your password.',
+    codeOnce: 'You’ll only see this code once.',
+    codeReplaced: 'You’ll only see this code once. Your old code no longer works.',
+    copy: 'Copy',
+    copied: 'Copied.',
+    copyFailed: 'Couldn’t copy. Select the code and copy it yourself.',
+    savedIt: 'I’ve saved it',
+    passwordsDiffer: 'The two passwords don’t match.',
+    needUsername: 'Add your username.',
+    needPassword: 'Add your password.',
+    needCode: 'Add your recovery code.',
+    usernameAccount: 'Signed in with a username',
+    changePassword: 'Change password',
+    changePasswordSub: 'Your other devices will be signed out.',
+    savePassword: 'Save password',
+    passwordChanged: 'Password changed. Your other devices are signed out.',
+    passwordReset: 'Password reset. Your other devices are signed out.',
+    newCodeBtn: 'Make a new recovery code',
+    newCodeSub: 'Type your password. Your old code will stop working.',
+    makeCode: 'Make code',
+    deletePasswordHint: 'Type your password to confirm.',
+
     netLoad: 'Couldn’t reach Clock. Check your connection and try again.',
     netSave: 'Couldn’t save. Check your connection and try again.',
     busy: 'That was a lot at once. Wait a moment and try again.',
@@ -171,7 +224,7 @@ window.CLOCK_I18N = (() => {
       google_unreachable: "Couldn't reach Google. Try again.",
       google_failed: "Google sign-in didn't work. Try again.",
       shift_not_found: "We couldn't find that shift. It may have been deleted.",
-      shift_limit: ({ max }) => `You've reached the limit of ${Number(max).toLocaleString('en-US')} shifts. Delete some old ones to add more.`,
+      shift_limit: ({ max }) => `You've reached the limit of ${reqNum(max).toLocaleString('en-US')} shifts. Delete some old ones to add more.`,
       already_clocked_in: "You're already clocked in.",
       overlaps_logged: "That overlaps a shift you've already logged. Check your history.",
       not_clocked_in: "You're not clocked in.",
@@ -192,25 +245,39 @@ window.CLOCK_I18N = (() => {
       break_outside_shift: 'Breaks have to fit inside the shift.',
       breaks_overlap: "Breaks can't overlap each other.",
       overlap: ({ date, start, end }) =>
-        `This overlaps your shift on ${pyDay(date)}, ${start} to ${end || 'now'}. Change the times or fix that shift first.`,
+        `This overlaps your shift on ${pyDay(reqIso(date))}, ${reqStr(start)} to ${end || 'now'}. Change the times or fix that shift first.`,
       end_break_first: 'End your break first, or add the time you finished.',
       range_backwards: 'The last day has to be on or after the first day.',
       range_too_long: 'Pick a range of up to {years} years.',
-      invalid_date: ({ field }) => `${EN_FIELDS[field] || field} isn't a valid date.`,
-      invalid_datetime: ({ field }) => `${EN_FIELDS[field] || field} isn't a valid date and time.`,
+      invalid_date: ({ field }) => `${EN_FIELDS[reqStr(field)] || field} isn't a valid date.`,
+      invalid_datetime: ({ field }) => `${EN_FIELDS[reqStr(field)] || field} isn't a valid date and time.`,
       date_out_of_range: 'Pick a date between {first} and {last}.',
       date_too_early: 'Pick a date from {first} onwards.',
       length_required: 'Send a Content-Length.',
       too_large: "That's too long to save.",
+      username_invalid: 'Usernames are 3 to 30 letters, numbers, dots, dashes or underscores.',
+      username_taken: 'That username is taken. Try another one.',
+      password_too_short: 'Use at least {min} characters for your password.',
+      password_too_long: 'Keep your password under {max} characters.',
+      password_common: 'That password is too common. Pick something harder to guess.',
+      password_has_username: "Your password can't contain your username.",
+      bad_login: "That username and password don't match. Check them and try again.",
+      bad_recovery: "That username and recovery code don't match. Check them and try again.",
+      account_locked: ({ minutes }) => { const m = reqNum(minutes); return `Too many wrong tries. Try again in ${m} minute${m === 1 ? '' : 's'}.`; },
+      too_many_tries: 'Too many tries. Wait a minute and try again.',
+      too_many_signups_today: 'Too many new accounts from your network today. Try again tomorrow.',
+      wrong_password: "That password isn't right.",
+      password_required: 'Type your password to do this.',
+      not_password_account: 'This account signs in with Google, so it has no password.',
+      busy: 'Clock is busy right now. Try again in a moment.',
     },
   };
 
   // ── 日本語 ──────────────────────────────────────────────────────────────────
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
   const md = (iso) => { const d = day(iso); return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`; };
-  const JA_FIELDS = {
-    week: '週', from: '開始日', to: '終了日', start: '出勤', end: '退勤', break_start: '休憩の開始', break_end: '休憩の終了',
-  };
+  const JA_DATE_FIELDS = { week: '週の開始日', from: '開始日', to: '終了日' };
+  const JA_DATETIME_FIELDS = { start: '出勤日時', end: '退勤日時', break_start: '休憩の開始時刻', break_end: '休憩の終了時刻' };
   const jaHm = (sec) => {
     const m = Math.floor(Math.max(0, sec) / 60), h = Math.floor(m / 60), mm = m % 60;
     if (!h) return `${mm}分`;
@@ -248,7 +315,7 @@ window.CLOCK_I18N = (() => {
 
     clockIn: '出勤',
     clockInSub: 'タップして勤務開始',
-    clockedIn: '出勤しました。今日もよろしくお願いします。',
+    clockedIn: '出勤しました。今日も一日がんばりましょう。',
     firstLine: '仕事を始めるときは「出勤」、終わるときは「退勤」をタップしてください。勤務時間はここに週ごとにまとまります。',
     paidToday: '今日の実働 ',
     addByHand: '打刻を忘れたときは手入力で追加',
@@ -339,6 +406,49 @@ window.CLOCK_I18N = (() => {
     signedOut: 'ログアウトしました。',
     signedOutAgain: 'ログアウトされました。続けるには、もう一度ログインしてください。',
 
+    orUsername: 'またはユーザー名で',
+    signIn: 'ログイン',
+    createAccount: 'アカウントを作成',
+    signInTitle: 'ユーザー名でログイン',
+    signUpLede: 'メールアドレスは不要です。代わりにリカバリーコードをお渡しします。',
+    username: 'ユーザー名',
+    password: 'パスワード',
+    passwordAgain: 'パスワード（確認）',
+    currentPassword: '現在のパスワード',
+    newPassword: '新しいパスワード',
+    newPasswordAgain: '新しいパスワード（確認）',
+    usernameHint: '3〜30文字。半角英数字と「.」「_」「-」が使えます。',
+    passwordHint: '10文字以上。よく使われるパスワードや、ユーザー名を含むものは使えません。',
+    createBtn: '作成する',
+    forgotPassword: 'パスワードを忘れた場合',
+    back: '戻る',
+    forgotTitle: 'パスワードの再設定',
+    forgotLede: 'アカウント作成時に保存したリカバリーコードを使います。',
+    recoveryCode: 'リカバリーコード',
+    resetBtn: '再設定する',
+    codeTitle: 'リカバリーコード',
+    codeNote: 'このコードを保存してください。パスワードを忘れたときに、ログインし直す唯一の方法です。',
+    codeOnce: 'このコードは一度しか表示されません。',
+    codeReplaced: 'このコードは一度しか表示されません。以前のコードは使えなくなりました。',
+    copy: 'コピー',
+    copied: 'コピーしました。',
+    copyFailed: 'コピーできませんでした。コードを選択して、手動でコピーしてください。',
+    savedIt: '保存しました',
+    passwordsDiffer: '2つのパスワードが一致しません。',
+    needUsername: 'ユーザー名を入力してください。',
+    needPassword: 'パスワードを入力してください。',
+    needCode: 'リカバリーコードを入力してください。',
+    usernameAccount: 'ユーザー名でログイン中',
+    changePassword: 'パスワードを変更',
+    changePasswordSub: 'ほかの端末ではログアウトされます。',
+    savePassword: '変更する',
+    passwordChanged: 'パスワードを変更しました。ほかの端末はログアウトされました。',
+    passwordReset: 'パスワードを再設定しました。ほかの端末はログアウトされました。',
+    newCodeBtn: '新しいリカバリーコードを作成',
+    newCodeSub: 'パスワードを入力してください。今のコードは使えなくなります。',
+    makeCode: '作成する',
+    deletePasswordHint: '確認のため、パスワードを入力してください。',
+
     netLoad: 'Clockに接続できませんでした。通信状況を確認して、' + JA_TRY,
     netSave: '保存できませんでした。通信状況を確認して、' + JA_TRY,
     busy: '操作が集中しています。' + JA_WAIT,
@@ -363,7 +473,7 @@ window.CLOCK_I18N = (() => {
       google_unreachable: 'Google に接続できませんでした。' + JA_TRY,
       google_failed: 'Google ログインに失敗しました。' + JA_TRY,
       shift_not_found: 'その勤務が見つかりません。削除された可能性があります。',
-      shift_limit: ({ max }) => `勤務は${Number(max).toLocaleString('ja-JP')}件まで記録できます。追加するには、古い勤務を削除してください。`,
+      shift_limit: ({ max }) => `勤務は${reqNum(max).toLocaleString('ja-JP')}件まで記録できます。追加するには、古い勤務を削除してください。`,
       already_clocked_in: 'すでに出勤しています。',
       overlaps_logged: '記録済みの勤務と重なっています。勤務記録を確認してください。',
       not_clocked_in: 'まだ出勤していません。',
@@ -384,16 +494,31 @@ window.CLOCK_I18N = (() => {
       break_outside_shift: '休憩は勤務時間の中に収めてください。',
       breaks_overlap: '休憩どうしが重ならないようにしてください。',
       overlap: ({ date, start, end }) =>
-        `${JA.dayShort(date)} ${start}～${end || '現在'}の勤務と重なっています。時刻を変えるか、先にその勤務を修正してください。`,
+        `${JA.dayShort(reqIso(date))} ${reqStr(start)}～${end || '現在'}の勤務と重なっています。時刻を変えるか、先にその勤務を修正してください。`,
       end_break_first: '先に休憩を終了するか、退勤時刻を入力してください。',
       range_backwards: '終了日は開始日と同じ日か、それより後にしてください。',
       range_too_long: '期間は最長{years}年までです。',
-      invalid_date: ({ field }) => `${JA_FIELDS[field] || '日付'}の日付が正しくありません。`,
-      invalid_datetime: ({ field }) => `${JA_FIELDS[field] || '日時'}の日時が正しくありません。`,
+      invalid_date: ({ field }) => `${JA_DATE_FIELDS[reqStr(field)] || '日付'}が正しくありません。`,
+      invalid_datetime: ({ field }) => `${JA_DATETIME_FIELDS[reqStr(field)] || '日時'}が正しくありません。`,
       date_out_of_range: '{first}年から{last}年までの日付を選んでください。',
       date_too_early: '{first}年以降の日付を選んでください。',
       length_required: '送信できませんでした。' + JA_TRY,
       too_large: '内容が長すぎて保存できません。',
+      username_invalid: 'ユーザー名は3〜30文字で、半角英数字と「.」「_」「-」が使えます。',
+      username_taken: 'そのユーザー名はすでに使われています。別の名前にしてください。',
+      password_too_short: 'パスワードは{min}文字以上にしてください。',
+      password_too_long: 'パスワードは{max}文字以内にしてください。',
+      password_common: 'よく使われるパスワードです。推測されにくいものにしてください。',
+      password_has_username: 'パスワードにユーザー名を含めることはできません。',
+      bad_login: 'ユーザー名かパスワードが違います。確認して、' + JA_TRY,
+      bad_recovery: 'ユーザー名かリカバリーコードが違います。確認して、' + JA_TRY,
+      account_locked: ({ minutes }) => `間違いが続いたため、一時的にロックしています。${reqNum(minutes)}分後に${JA_TRY}`,
+      too_many_tries: '試行回数が多すぎます。1分ほど待ってから、' + JA_TRY,
+      too_many_signups_today: '本日、このネットワークからのアカウント作成が上限に達しました。明日もう一度お試しください。',
+      wrong_password: 'パスワードが正しくありません。',
+      password_required: 'パスワードを入力してください。',
+      not_password_account: 'このアカウントはGoogleでログインするため、パスワードはありません。',
+      busy: '現在、混み合っています。しばらくしてから、' + JA_TRY,
     },
   };
 
