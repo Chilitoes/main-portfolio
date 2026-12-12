@@ -608,7 +608,7 @@
   function openSheet(labelId, build, returnFocus) {
     sheetReturnFocus = returnFocus || document.activeElement;
     const sheet = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': labelId });
-    const scrim = el('div', { class: 'scrim', onclick: (e) => { if (e.target === scrim) closeSheet(); } }, sheet);
+    const scrim = el('div', { class: 'scrim', onclick: (e) => { if (e.target === scrim && !codeInSheet()) closeSheet(); } }, sheet);
     sheetRoot.replaceChildren(scrim);
     document.body.style.overflow = 'hidden';
     build(sheet);
@@ -622,8 +622,13 @@
     if (sheetReturnFocus && sheetReturnFocus.isConnected) sheetReturnFocus.focus({ preventScroll: true });
     sheetReturnFocus = null;
   }
+  // A new recovery code is shown only once: while it's on screen, only "I've saved it" moves on.
+  const codeInSheet = () => !!sheetRoot.querySelector('#rc-code');
+  window.addEventListener('beforeunload', (e) => {
+    if (state.view === 'code' || codeInSheet()) { e.preventDefault(); e.returnValue = ''; }
+  });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sheetRoot.firstChild) closeSheet();
+    if (e.key === 'Escape' && sheetRoot.firstChild && !codeInSheet()) closeSheet();
     if (e.key === 'Tab' && sheetRoot.firstChild) {   // keep focus inside the open sheet
       const items = [...sheetRoot.querySelectorAll('button, input, textarea')].filter((n) => !n.disabled);
       if (!items.length) return;
@@ -1039,7 +1044,10 @@
     applyLang();
     const inAccount = !!document.getElementById('acc-title');
     if (inAccount) closeSheet();
+    // What was typed in a sign-in form survives the redraw (kept in this variable only).
+    const typed = [...appRoot.querySelectorAll('.auth-form input[id]')].map((n) => [n.id, n.value]);
     render();
+    for (const [id, value] of typed) { const n = document.getElementById(id); if (n) n.value = value; }
     if (inAccount) openAccount(document.querySelector('.me'));
     const pressed = document.querySelector(`.lang-btn[data-lang="${code}"]`);
     if (pressed) pressed.focus({ preventScroll: true });
