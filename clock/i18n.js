@@ -50,6 +50,13 @@ window.CLOCK_I18N = (() => {
 
     title: 'Clock — alstonshi.com',
     language: 'Language',
+    timeZone: 'Time zone',
+    timeZoneHint: 'Your days, weeks and totals use this time zone. Changing it doesn’t change your hours.',
+    tzSuggested: 'Suggested',
+    tzAll: 'All time zones',
+    tzThisDevice: '{zone}, this device',
+    tzSaved: 'Time zone saved.',
+    tzTimesIn: 'Times here are in {zone}.',
     loading: 'Loading…',
     loadFailed: 'Couldn’t load Clock.',
     tryAgain: 'Try again',
@@ -215,6 +222,7 @@ window.CLOCK_I18N = (() => {
       too_many_requests: 'Too many requests. Try again shortly.',
       too_many_changes: "You're making changes very quickly. Wait a moment and try again.",
       too_many_downloads: "You're downloading very often. Wait a moment and try again.",
+      too_many_zone_changes: "You're changing your time zone very often. Wait a minute and try again.",
       too_many_signins: 'Too many sign-in attempts. Try again in a minute.',
       too_many_signins_later: 'Too many sign-in attempts. Try again later.',
       too_many_new_accounts_network: 'Too many new accounts from your network. Try again later.',
@@ -270,6 +278,8 @@ window.CLOCK_I18N = (() => {
       password_required: 'Type your password to do this.',
       not_password_account: 'This account signs in with Google, so it has no password.',
       busy: 'Clock is busy right now. Try again in a moment.',
+      unknown_timezone: "We don't know that time zone. Pick one from the list.",
+      time_skipped: ({ field }) => `${EN_FIELDS[reqStr(field)] || field} is a time the clocks skip that day. Pick another time.`,
     },
   };
 
@@ -299,6 +309,13 @@ window.CLOCK_I18N = (() => {
 
     title: 'Clock — 勤務時間の記録 | alstonshi.com',
     language: '言語',
+    timeZone: 'タイムゾーン',
+    timeZoneHint: '日付・週・合計はこのタイムゾーンで数えます。変更しても、記録した時間は変わりません。',
+    tzSuggested: 'おすすめ',
+    tzAll: 'すべてのタイムゾーン',
+    tzThisDevice: '{zone}（この端末）',
+    tzSaved: 'タイムゾーンを保存しました。',
+    tzTimesIn: 'ここでの時刻は{zone}です。',
     loading: '読み込み中…',
     loadFailed: 'Clockを読み込めませんでした。',
     tryAgain: 'もう一度試す',
@@ -464,6 +481,7 @@ window.CLOCK_I18N = (() => {
       too_many_requests: 'アクセスが集中しています。' + JA_WAIT,
       too_many_changes: '変更が続いています。' + JA_WAIT,
       too_many_downloads: 'ダウンロードが続いています。' + JA_WAIT,
+      too_many_zone_changes: 'タイムゾーンの変更が続いています。1分ほど待ってから、' + JA_TRY,
       too_many_signins: 'ログインの試行が多すぎます。1分ほど待ってから、' + JA_TRY,
       too_many_signins_later: 'ログインの試行が多すぎます。しばらくしてから、' + JA_TRY,
       too_many_new_accounts_network: 'このネットワークからのアカウント作成が多すぎます。しばらくしてから、' + JA_TRY,
@@ -519,6 +537,8 @@ window.CLOCK_I18N = (() => {
       password_required: 'パスワードを入力してください。',
       not_password_account: 'このアカウントはGoogleでログインするため、パスワードはありません。',
       busy: '現在、混み合っています。しばらくしてから、' + JA_TRY,
+      unknown_timezone: 'このタイムゾーンは使えません。一覧から選んでください。',
+      time_skipped: ({ field }) => `${JA_DATETIME_FIELDS[reqStr(field)] || '日時'}は、夏時間の切り替えでその日にはない時刻です。別の時刻を選んでください。`,
     },
   };
 

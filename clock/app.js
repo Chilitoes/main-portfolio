@@ -50,6 +50,7 @@
     lang: pickLang(),
     authMode: null,  // username forms on the sign-in screen: null | login | signup | forgot
     newCode: null,   // { code, replaced } shown once after sign-up or a reset
+    zones: null,     // GET /timezones, loaded when the Account sheet first opens
   };
   L = I18N[state.lang];
 
@@ -233,7 +234,7 @@
   }
 
   function setSession(user, token) {
-    state.user = { id: user.id, name: user.name, email: user.email, kind: user.kind };
+    state.user = { id: user.id, name: user.name, email: user.email, kind: user.kind, timezone: user.timezone || 'Asia/Singapore' };
     if (token) {
       state.token = token;
       localStorage.setItem(TOKEN_KEY, token);
@@ -276,7 +277,7 @@
   async function signInWith(credential) {
     state.authErr = '';
     try {
-      const me = await api('POST', '/auth/google', { credential });
+      const me = await api('POST', '/auth/google', { credential, timezone: deviceZone() });
       setSession(me, me.token);
       await loadHome();
     } catch (e) {
@@ -668,6 +669,9 @@
       if (shift) for (const b of shift.breaks) addBreakRow(timeOf(b.startLocal), timeOf(b.endLocal));
       const err = el('p', { class: 'err', role: 'alert', hidden: true });
       const save = el('button', { class: 'btn work', type: 'submit', text: t(shift ? 'saveChanges' : 'addShift') });
+      // Typed times are in the account's zone: say so when this device is somewhere else.
+      const zoneNote = deviceZone() && !sameZone(deviceZone(), state.user.timezone)
+        ? el('p', { class: 'fine', id: 'ed-zone', text: t('tzTimesIn', { zone: zoneLabel(state.user.timezone) }) }) : null;
 
       const form = el('form', { class: 'stack', novalidate: true, oninput: () => { err.hidden = true; }, onsubmit: async (e) => {
         e.preventDefault();
@@ -714,7 +718,7 @@
       sheet.replaceChildren(
         el('div', null,
           el('h2', { id: 'ed-title', text: t(shift ? (running ? 'fixShift' : 'changeShift') : 'addMissed') }),
-          el('p', { class: 'sub', text: shift ? dayName(shift.date, 'long') : t('addShiftSub') })),
+          el('p', { class: 'sub', text: shift ? dayName(shift.date, 'long') : t('addShiftSub') }), zoneNote),
         form);
     }, returnFocus);
   }
@@ -780,6 +784,7 @@
         el('div', { class: 'who' }, el('b', { text: state.user.name }), el('span', { text: pwAccount ? t('usernameAccount') : state.user.email })),
         el('p', { class: 'fine', text: t('private') }),
         el('div', { class: 'field' }, el('span', { id: 'acc-lang', text: t('language') }), langSwitch('acc-lang')),
+        el('label', { class: 'field' }, el('span', { text: t('timeZone') }), zonePicker(), el('span', { class: 'hint', text: t('timeZoneHint') })),
         pwAccount && el('button', { class: 'btn', type: 'button', text: t('changePassword'), onclick: changePassword }),
         pwAccount && el('button', { class: 'btn', type: 'button', text: t('newCodeBtn'), onclick: newCode }),
         el('button', { class: 'btn', type: 'button', text: t('signOut'), onclick: signOut }),
@@ -957,7 +962,7 @@
         onSubmit: async () => {
           const problem = newPasswordProblem(u.value, p1.value, p2.value);
           if (problem) return problem;
-          const me = await api('POST', '/auth/signup', { username: cleanName(u.value), password: p1.value });
+          const me = await api('POST', '/auth/signup', { username: cleanName(u.value), password: p1.value, timezone: deviceZone() });
           state.authMode = null;
           setSession(me, me.token);
           showCode(me.recoveryCode, false);
@@ -1020,6 +1025,89 @@
     clearSession();
     render();
     toast(t('signedOut'));
+  }
+
+  // ── Time zone ───────────────────────────────────────────────────────────────
+
+  function deviceZone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
+  }
+  // Old and new names of one zone (Asia/Calcutta and Asia/Kolkata, Europe/Kiev and Europe/Kyiv) are the
+  // same place: the browser gives both the same canonical name.
+  const canonZone = new Map();
+  function canon(z) {
+    if (!canonZone.has(z)) {
+      let c = z;
+      try { c = new Intl.DateTimeFormat('en', { timeZone: z }).resolvedOptions().timeZone; } catch {}
+      canonZone.set(z, c);
+    }
+    return canonZone.get(z);
+  }
+  const sameZone = (a, b) => !!a && !!b && (a === b || canon(a) === canon(b));
+  // Minutes ahead of UTC right now, and a name in the page's language: "Japan Time · Tokyo (UTC+9)".
+  const zoneInfo = new Map();
+  function zoneFacts(z) {
+    const key = state.lang + ' ' + z;
+    if (zoneInfo.has(key)) return zoneInfo.get(key);
+    const part = (opt) => {
+      try {
+        const fmt = new Intl.DateTimeFormat(state.lang === 'ja' ? 'ja-JP' : 'en-GB', { timeZone: z, timeZoneName: opt });
+        return (fmt.formatToParts(new Date()).find((p) => p.type === 'timeZoneName') || {}).value || '';
+      } catch { return ''; }
+    };
+    const off = part('shortOffset').replace(/^GMT/, '');                      // "+9", "+5:30", "" for UTC
+    const m = /^([+-−])(\d{1,2})(?::(\d{2}))?$/.exec(off);
+    const minutes = m ? (m[1] === '+' ? 1 : -1) * (Number(m[2]) * 60 + Number(m[3] || 0)) : 0;
+    const city = z === 'UTC' ? 'UTC' : z.slice(z.lastIndexOf('/') + 1).replace(/_/g, ' ');
+    const generic = part('longGeneric');
+    const named = generic && !/^(GMT|UTC)/.test(generic);
+    const name = !named ? city : generic.includes(city) ? generic : `${generic} · ${city}`;   // no "Singapore Time · Singapore"
+    const facts = { minutes, label: `${name} (UTC${off})` };
+    zoneInfo.set(key, facts);
+    return facts;
+  }
+  const zoneLabel = (z) => zoneFacts(z).label;
+  async function ensureZones() {
+    if (!state.zones) state.zones = (await api('GET', '/timezones')).zones;
+    return state.zones;
+  }
+  // A native list (easy on phones): this device's zone, Singapore and Tokyo first, then every zone by UTC offset.
+  function zonePicker() {
+    const sel = el('select', { id: 'acc-tz', name: 'timezone' });
+    const fill = (zones) => {
+      const mine = state.user.timezone, device = deviceZone();
+      const known = new Set(zones);
+      // This device's zone as the server lists it, which may be its newer name.
+      const here = known.has(device) ? device : zones.find((z) => sameZone(z, device)) || device;
+      const top = [...new Set([here, 'Asia/Singapore', 'Asia/Tokyo', mine])].filter((z) => z && (known.has(z) || z === mine));
+      const opt = (z) => el('option', { value: z, text: z === here ? t('tzThisDevice', { zone: zoneLabel(z) }) : zoneLabel(z) });
+      const rest = zones.filter((z) => !top.includes(z))
+        .sort((a, b) => zoneFacts(a).minutes - zoneFacts(b).minutes || zoneLabel(a).localeCompare(zoneLabel(b)));
+      sel.replaceChildren(
+        el('optgroup', { label: t('tzSuggested') }, ...top.map(opt)),
+        el('optgroup', { label: t('tzAll') }, ...rest.map(opt)));
+      sel.value = mine;
+    };
+    fill([state.user.timezone]);
+    ensureZones().then(fill).catch(() => {});   // without the list, the current zone stays the only choice
+    sel.addEventListener('change', async () => {
+      const before = state.user.timezone;
+      sel.disabled = true;
+      try {
+        const me = await api('PATCH', '/me', { timezone: sel.value });
+        state.user.timezone = me.timezone;
+        // Shifts are filed again under their days in the new zone, so this week may have moved.
+        if (state.week && state.weekStart === state.week.thisWeekStart) state.weekStart = null;
+        await loadHome();
+        toast(t('tzSaved'));
+      } catch (ex) {
+        sel.value = before;
+        if (ex.status !== 401) toast(errText(ex));
+      }
+      sel.disabled = false;
+      if (sel.isConnected) sel.focus({ preventScroll: true });
+    });
+    return sel;
   }
 
   // ── Language ────────────────────────────────────────────────────────────────

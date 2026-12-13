@@ -160,13 +160,13 @@ h1, h2, h3, p { margin: 0; }
 /* ── Fields ──────────────────────────────────────────────────────────────── */
 .field { display: grid; gap: 6px; min-width: 0; }
 .field > span, .lbl-row { font-weight: 700; }
-input[type="date"], input[type="time"], input[type="text"], input[type="password"], textarea {
+input[type="date"], input[type="time"], input[type="text"], input[type="password"], textarea, select {
   width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line2);
   background: #fff; font-size: 16px; font-weight: 500; min-width: 0;
 }
 input[type="date"], input[type="time"] { font-family: var(--mono); }
 textarea { min-height: 84px; resize: vertical; line-height: 1.4; }
-input:focus, textarea:focus { outline: 3px solid rgba(31, 107, 80, .35); border-color: var(--work); }
+input:focus, textarea:focus, select:focus { outline: 3px solid rgba(31, 107, 80, .35); border-color: var(--work); }
 .pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 10px; }
 .hint { color: var(--dim); }
 .err { color: var(--danger); background: var(--danger-soft); border-radius: 12px; padding: 10px 12px; font-weight: 600; }
