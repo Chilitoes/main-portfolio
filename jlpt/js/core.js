@@ -9,7 +9,7 @@
   J.IS_LOCAL = IS_LOCAL;
   J.API = IS_LOCAL ? '/jlpt-api' : 'https://alston-b550mh.tail8c7cb3.ts.net/jlpt-api';
   J.DATA = 'data/';
-  J.DATA_V = '2026.12.1';
+  J.DATA_V = '2026.12.2';
   J.LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   J.READY_LEVELS = ['N5'];             // replaced at start by the levels data/meta.json has (app.js)
   const LANG_KEY = 'jlpt_lang';
