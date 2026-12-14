@@ -8,7 +8,7 @@
 
   // ── Shell ───────────────────────────────────────────────────────────────────
 
-  const TABS = [['home', 'home'], ['practice', 'practice'], ['review', 'review'], ['tests', 'test'], ['more', 'more']];
+  const TABS = ['home', 'practice', 'review', 'tests', 'more'];
   const TAB_OF = { drill: 'practice', reading: 'practice', listening: 'practice', words: 'practice', kanji: 'practice', grammar: 'practice',
     mock: 'tests', result: 'tests', progress: 'home', placement: 'home', start: 'home', account: 'more', credits: 'more', officials: 'more' };
   // During a mock test the tab bar and the account link are hidden (J.setFocus(true)).
@@ -22,26 +22,18 @@
     const due = J.srs.due().length;
     const lv = S.level();
     const header = el('header', { class: 'top' },
-      el('a', { class: 'brand', href: '#/home' }, logo(), el('span', { class: 'name', text: t('appName') })),
+      el('a', { class: 'brand', href: '#/home' }, el('span', { class: 'name', text: t('appName') })),
       el('span', { class: 'chip beta', title: t('betaTitle') }, t('beta')),
       el('span', { class: 'spacer' }),
       lv && el('a', { class: 'chip lv link', href: '#/more', 'aria-label': t('levelIs', { lv }) }, lv),
       el('a', { class: 'me', href: '#/account', 'aria-label': J.account.user ? t('yourAccount') : t('signIn') },
         J.account.user ? el('span', { class: 'avatar', text: (J.account.user.name || '?').slice(0, 1).toUpperCase() }) : el('span', { class: 'signin-link', text: t('signIn') })));
-    const nav = el('nav', { class: 'tabs', 'aria-label': t('mainNav') }, TABS.map(([name, ic]) =>
+    const nav = el('nav', { class: 'tabs', 'aria-label': t('mainNav') }, TABS.map((name) =>
       el('a', { href: '#/' + name, class: 'tab' + (tab === name ? ' on' : ''), 'aria-current': tab === name ? 'page' : null },
-        J.icon(ic), el('span', { text: t('tab_' + name) }), name === 'review' && due > 0 ? el('span', { class: 'badge', text: due > 99 ? '99+' : due }) : null)));
+        el('span', { text: t('tab_' + name) }), name === 'review' && due > 0 ? el('span', { class: 'badge', text: due > 99 ? '99+' : due }) : null)));
     app.replaceChildren(header, el('main', { id: 'main', tabindex: '-1' }), nav);
     J.setFocus(false);
   };
-  function logo() {
-    // Three rising steps (the levels) and a small seal: the app's own mark.
-    const s = J.svg('svg', { viewBox: '0 0 32 32', width: 28, height: 28, 'aria-hidden': 'true', class: 'logo' });
-    s.append(J.svg('rect', { x: 1, y: 1, width: 30, height: 30, rx: 8, fill: '#2B4C9B' }),
-      J.svg('path', { d: 'M7 24h5v-5h5v-5h5v-5h3v15z', fill: '#fff' }),
-      J.svg('circle', { cx: 10.5, cy: 10.5, r: 3, fill: '#E0573A' }));
-    return s;
-  }
   document.addEventListener('jlpt-synced', () => { if (J.current && !J.sheetOpen()) refreshBadge(); });
   function refreshBadge() {
     const tab = document.querySelector('.tab[href="#/review"]');
@@ -155,22 +147,22 @@
         el('h1', { text: t('homeTitle', { lv }) }),
         el('p', { class: 'fine', text: t('homeSub') })),
       el('div', { class: 'grid3' },
-        el('div', { class: 'stat' }, J.icon('flame'), el('b', { id: 'streak', text: t('streakDays', { n: streak.days }) }), el('span', { text: streak.today ? t('streakToday') : t('streakKeep') })),
-        el('a', { class: 'stat link', href: '#/review' }, J.icon('review'), el('b', { text: t('dueCards', { n: due }) }), el('span', { text: t('reviewNow') })),
-        exam && el('a', { class: 'stat link', href: '#/more' }, J.icon('calendar'), el('b', { id: 'countdown', text: t('daysToExam', { n: exam.days }) }),
+        el('div', { class: 'stat' }, el('b', { id: 'streak', text: t('streakDays', { n: streak.days }) }), el('span', { text: streak.today ? t('streakToday') : t('streakKeep') })),
+        el('a', { class: 'stat link', href: '#/review' }, el('b', { text: t('dueCards', { n: due }) }), el('span', { text: t('reviewNow') })),
+        exam && el('a', { class: 'stat link', href: '#/more' }, el('b', { id: 'countdown', text: t('daysToExam', { n: exam.days }) }),
           el('span', { text: t('examOn', { date: exam.date.toLocaleDateString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }) }) }))),
       el('p', { class: 'fine', text: t('answeredToday', { n: today }) }),
       el('h2', { text: t('keepGoing') }),
       el('div', { class: 'grid2' },
-        bigLink('#/practice', 'practice', t('tab_practice'), t('practiceSub')),
-        bigLink('#/tests', 'test', t('mockTests'), t('mockSub')),
-        bigLink('#/reading', 'book', t('readingTitle'), t('readingSub')),
-        bigLink('#/listening', 'ear', t('listeningTitle'), t('listeningSub')),
-        bigLink('#/progress', 'calendar', t('progressTitle'), t('progressSub')),
-        bigLink('#/words', 'search', t('wordsTitle'), t('wordsSub'))),
+        bigLink('#/practice', t('tab_practice'), t('practiceSub')),
+        bigLink('#/tests', t('mockTests'), t('mockSub')),
+        bigLink('#/reading', t('readingTitle'), t('readingSub')),
+        bigLink('#/listening', t('listeningTitle'), t('listeningSub')),
+        bigLink('#/progress', t('progressTitle'), t('progressSub')),
+        bigLink('#/words', t('wordsTitle'), t('wordsSub'))),
       !J.account.user && el('div', { class: 'card note' }, el('p', { text: t('guestBanner') }), el('a', { class: 'btn', href: '#/account', text: t('signInToSync') })));
   };
-  const bigLink = (href, ic, title, sub) => el('a', { class: 'big-link', href }, J.icon(ic, 26), el('b', { text: title }), el('span', { text: sub }));
+  const bigLink = (href, title, sub) => el('a', { class: 'big-link', href }, el('b', { text: title }), el('span', { text: sub }));
 
   // ── Practice hub ────────────────────────────────────────────────────────────
 
@@ -597,9 +589,9 @@
     const last14 = [...Array(14)].map((_, k) => J.addDays(J.today(), k - 13));
     main.append(pageHead(t('progressTitle'), t('progressLede', { lv }), '#/home'),
       el('div', { class: 'grid3' },
-        el('div', { class: 'stat' }, J.icon('flame'), el('b', { text: t('streakDays', { n: streak.days }) }), el('span', { text: t('streakLabel') })),
-        el('div', { class: 'stat' }, J.icon('review'), el('b', { text: t('cardCount', { n: J.store.liveCards().length }) }), el('span', { text: t('dueCards', { n: J.srs.due().length }) })),
-        el('div', { class: 'stat' }, J.icon('test'), el('b', { text: t('testsTaken', { n: S.results().filter((r) => r.l === lv).length }) }), el('span', { text: lv }))),
+        el('div', { class: 'stat' }, el('b', { text: t('streakDays', { n: streak.days }) }), el('span', { text: t('streakLabel') })),
+        el('div', { class: 'stat' }, el('b', { text: t('cardCount', { n: J.store.liveCards().length }) }), el('span', { text: t('dueCards', { n: J.srs.due().length }) })),
+        el('div', { class: 'stat' }, el('b', { text: t('testsTaken', { n: S.results().filter((r) => r.l === lv).length }) }), el('span', { text: lv }))),
       el('h2', { text: t('last14') }),
       el('div', { class: 'days', role: 'img', 'aria-label': t('last14') }, last14.map((d) => el('span', { class: 'day' + (days[d] ? ' on' : ''), title: `${d}: ${days[d] || 0}` },
         el('span', { class: 'dn', text: String(Number(d.slice(8))) })))),
