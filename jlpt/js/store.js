@@ -1,0 +1,151 @@
+// Progress on this device: one slot for the guest and one per signed-in account.
+// A slot holds settings, review cards, answer counts (per day, level and question type) and
+// test results. Signed in, changes are marked dirty and sent by J.sync (account.js).
+(() => {
+  'use strict';
+  const J = window.J;
+  const GUEST = 'jlpt_slot_guest';
+  const slotKey = (userId) => (userId ? 'jlpt_slot_u' + userId : GUEST);
+
+  function blank() {
+    return {
+      v: 1, device: J.uid(12),
+      prefs: { level: null, exam: 'next', furigana: true, t: 0 },
+      cards: {},      // id -> { s: state, t: ms of last change, lv: level the card came from }
+      stats: {},      // "day|level|qtype" -> [right, total] on this device
+      others: {},     // "device|day|level|qtype" -> [right, total] from the account's other devices
+      results: {},    // id -> { t, l, b }
+      seq: 0,
+      dirty: { cards: {}, stats: {}, results: {}, prefs: false },
+    };
+  }
+  function read(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s && s.v === 1) return Object.assign(blank(), s);
+      }
+    } catch {}
+    return blank();
+  }
+
+  const S = { key: GUEST, slot: read(GUEST) };
+  J.store = S;
+  let saveTimer = null;
+  S.save = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(S.saveNow, 150);
+  };
+  S.saveNow = () => {
+    clearTimeout(saveTimer);
+    try { localStorage.setItem(S.key, JSON.stringify(S.slot)); } catch { J.toast(J.t('storageLocalFull')); }
+  };
+  // Leaving or hiding the page writes at once, so a batched save is never lost.
+  window.addEventListener('pagehide', () => S.saveNow());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) S.saveNow(); });
+  // Switches slot. save: false drops the current slot's unsaved state (it is about to be forgotten).
+  S.use = (userId, { save = true } = {}) => {
+    if (save) S.saveNow(); else clearTimeout(saveTimer);
+    S.key = slotKey(userId);
+    S.slot = read(S.key);
+  };
+  S.guestHasProgress = () => {
+    const g = read(GUEST);
+    return Object.keys(g.cards).length + Object.keys(g.stats).length + Object.keys(g.results).length > 0 ? g : null;
+  };
+  S.resetGuest = () => { localStorage.setItem(GUEST, JSON.stringify(blank())); };
+  S.forget = (userId) => { try { localStorage.removeItem(slotKey(userId)); } catch {} };
+  S.changed = () => { S.save(); if (J.syncSoon) J.syncSoon(); };
+
+  // ── Settings ────────────────────────────────────────────────────────────────
+  S.pref = (k) => S.slot.prefs[k];
+  S.setPref = (k, v) => {
+    S.slot.prefs[k] = v;
+    S.slot.prefs.t = Date.now();
+    S.slot.dirty.prefs = true;
+    S.changed();
+  };
+  S.level = () => S.slot.prefs.level;
+
+  // ── Answers ─────────────────────────────────────────────────────────────────
+  S.answer = (level, qtype, right) => {
+    const k = `${J.today()}|${level}|${qtype}`;
+    const c = S.slot.stats[k] || [0, 0];
+    c[1] += 1;
+    if (right) c[0] += 1;
+    S.slot.stats[k] = c;
+    S.slot.dirty.stats[k] = 1;
+    S.changed();
+  };
+  // [day, level, qtype, right, total] over this device and the account's others.
+  S.allStats = () => {
+    const rows = [];
+    for (const [k, [r, n]] of Object.entries(S.slot.stats)) rows.push([...k.split('|'), r, n]);
+    for (const [k, [r, n]] of Object.entries(S.slot.others)) rows.push([...k.split('|').slice(1), r, n]);
+    return rows;
+  };
+  S.streak = () => {
+    const days = new Set(S.allStats().filter((r) => r[4] > 0).map((r) => r[0]));
+    let d = J.today();
+    if (!days.has(d)) d = J.addDays(d, -1);
+    let n = 0;
+    while (days.has(d)) { n++; d = J.addDays(d, -1); }
+    return { days: n, today: days.has(J.today()) };
+  };
+
+  // ── Review cards ────────────────────────────────────────────────────────────
+  S.card = (id) => S.slot.cards[id];
+  S.putCard = (id, state, lv) => {
+    const now = Date.now();
+    const prev = S.slot.cards[id];
+    S.slot.cards[id] = { s: state, t: Math.max(now, prev ? prev.t + 1 : 0), lv: lv || (prev && prev.lv) };
+    S.slot.dirty.cards[id] = 1;
+    S.changed();
+  };
+  S.removeCard = (id) => {
+    const c = S.slot.cards[id];
+    if (!c) return;
+    // Removing is a change with a newer time, so other devices drop it too.
+    S.putCard(id, { ...c.s, gone: 1 }, c.lv);
+  };
+  S.liveCards = () => Object.entries(S.slot.cards).filter(([, c]) => !c.s.gone);
+
+  // ── Test results ────────────────────────────────────────────────────────────
+  S.addResult = (body) => {
+    const id = J.uid(16);
+    S.slot.results[id] = { t: Date.now(), l: body.level, b: body };
+    S.slot.dirty.results[id] = 1;
+    S.changed();
+    return id;
+  };
+  S.results = () => Object.entries(S.slot.results).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.t - a.t);
+
+  // ── Merging what the server sends ───────────────────────────────────────────
+  S.mergeFromServer = (out) => {
+    const s = S.slot;
+    for (const c of out.cards || []) {
+      let st;
+      try { st = JSON.parse(c.s); } catch { continue; }
+      const mine = s.cards[c.id];
+      if (!mine || c.t > mine.t) {
+        s.cards[c.id] = { s: st.state || st, t: c.t, lv: st.lv };
+        delete s.dirty.cards[c.id];
+      }
+    }
+    for (const r of out.stats || []) s.others[`${r.device}|${r.d}|${r.l}|${r.q}`] = [r.r, r.n];
+    for (const r of out.results || []) {
+      if (s.results[r.id]) continue;
+      try { s.results[r.id] = { t: r.t, l: r.l, b: JSON.parse(r.b) }; } catch {}
+    }
+    if (out.prefs && out.prefs.t > (s.prefs.t || 0)) {
+      try { s.prefs = { ...s.prefs, ...JSON.parse(out.prefs.v), t: out.prefs.t }; s.dirty.prefs = false; } catch {}
+    }
+    s.seq = out.seq;
+  };
+  // A card as sent: the FSRS state plus the level it came from.
+  S.cardWire = (id) => {
+    const c = S.slot.cards[id];
+    return { id, s: JSON.stringify({ state: c.s, lv: c.lv }), t: c.t };
+  };
+})();
