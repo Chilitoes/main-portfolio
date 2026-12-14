@@ -480,7 +480,7 @@
       onclick: () => { J.store.putCard(g.card, J.srs.fresh(), lv); add.disabled = true; add.textContent = t('inReview'); add.classList.remove('primary'); J.toast(t('addedToReview')); } });
     const exBox = el('div', { class: 'stack' });
     exBox.replaceChildren(...g.ex.map((x) => el('div', { class: 'example' },
-      el('p', { class: 'jp', lang: 'ja' }, J.text(x.tk, { tap: lv, ruby: true })), el('p', { class: 'fine', lang: 'en', text: x.en }))));
+      el('p', { class: 'jp', lang: 'ja' }, J.text(x.tk, { tap: lv, ruby: true })), el('p', { class: 'fine', lang: 'en', text: x.en }), J.sourceLine(x))));
     main.append(pageHead(g.pat, null, '#/grammar'), el('div', { class: 'narrow stack' },
       el('div', { class: 'card stack' }, el('p', { class: 'big-note', lang: 'en', text: g.m }), el('p', { lang: 'en', text: g.note }),
         J.lang === 'ja' ? el('p', { class: 'fine', text: t('explainInEnglish') }) : null),
@@ -675,6 +675,10 @@
       src('SudachiPy / SudachiDict', t('creditSudachi'), [['SudachiDict', 'https://github.com/WorksApplications/SudachiDict'], ['Apache-2.0', 'https://www.apache.org/licenses/LICENSE-2.0']]),
       src(t('creditFsrsTitle'), t('creditFsrs'), [['open-spaced-repetition', 'https://github.com/open-spaced-repetition']]),
       el('div', { class: 'card stack' }, el('h2', { text: t('creditOursTitle') }), el('p', { text: t('creditOurs') })),
+      el('h2', { text: t('creditBanksTitle') }),
+      src('JLPTSuccess', t('creditJls'), [['JLPTSuccess', 'https://github.com/gauravhq/JLPTSuccess'], ['MIT', 'https://github.com/gauravhq/JLPTSuccess/blob/main/LICENSE'], ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/']]),
+      src('Japanese AI Coach bank', t('creditAic'), [['Japanese-AI-Coach-bank', 'https://github.com/Aymeric-Dcn/Japanese-AI-Coach-bank'], ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'], ['Tatoeba', 'https://tatoeba.org/']]),
+      src('Hanabira', t('creditHnb'), [['hanabira.org', 'https://hanabira.org'], ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/']]),
       meta && el('p', { class: 'fine', text: t('dataVersion', { v: meta.version, jm: meta.jmdict || '' }) })));
   };
 })();

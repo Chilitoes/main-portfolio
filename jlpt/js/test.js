@@ -321,6 +321,7 @@
           stem, isListen ? J.scriptNode(it, { practice: true, level: lv }) : null, c,
           it.full ? el('p', { class: 'jp full', lang: 'ja' }, J.text(it.full, { tap: lv, ruby: true })) : null,
           it.ex ? el('p', { class: 'ex', lang: 'en', text: it.ex }) : null,
+          J.sourceLine(it),
           el('a', { class: 'fine', href: J.practiceHref(q.type), text: t('practiseType', { type: t('type_' + q.type) }) })));
       });
       if (!list.firstChild) list.append(el('p', { text: t('allRight') }));

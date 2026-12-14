@@ -6,12 +6,12 @@
 
   J.SECTION_OF = {
     kanji: 'vocab', ortho: 'vocab', context: 'vocab', para: 'vocab', usage: 'vocab',
-    form: 'grammar', order: 'grammar', textg: 'grammar',
+    form: 'grammar', order: 'grammar', textg: 'grammar', particle: 'grammar',
     rshort: 'reading', rmid: 'reading', rinfo: 'reading',
     ltask: 'listening', lpoint: 'listening', lutter: 'listening', lquick: 'listening',
   };
   J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage'];
-  J.GRAMMAR_TYPES = ['form', 'order', 'textg'];
+  J.GRAMMAR_TYPES = ['form', 'particle', 'order', 'textg'];
   J.READING_TYPES = ['rshort', 'rmid', 'rinfo'];
   J.LISTEN_TYPES = ['ltask', 'lpoint', 'lutter', 'lquick'];
 
@@ -55,6 +55,21 @@
     return group;
   };
 
+  // Questions imported from open banks carry src; each shows where it came from.
+  J.SOURCES = {
+    jls: { name: 'JLPTSuccess', lic: 'MIT / CC BY 4.0', url: 'https://github.com/gauravhq/JLPTSuccess' },
+    aic: { name: 'Japanese AI Coach bank', lic: 'CC BY-SA 4.0', url: 'https://github.com/Aymeric-Dcn/Japanese-AI-Coach-bank' },
+    hnb: { name: 'Hanabira', lic: 'CC BY 4.0', url: 'https://hanabira.org' },
+  };
+  J.sourceLine = (item) => {
+    const s = item && J.SOURCES[item.src];
+    if (!s) return null;
+    return el('p', { class: 'fine src' },
+      el('a', { href: s.url, target: '_blank', rel: 'noopener', text: t('srcBeta', { name: s.name, lic: s.lic }) }),
+      item.tat ? ' · ' : null,
+      item.tat ? el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tat}`, target: '_blank', rel: 'noopener', text: t('srcSentence', { n: item.tat }) }) : null);
+  };
+
   function explanation(item, right, level) {
     const box = el('div', { class: 'explain ' + (right ? 'ok' : 'no'), role: 'status' },
       el('p', { class: 'verdict' }, J.icon(right ? 'check' : 'x'), right ? t('right') : t('notQuite', { n: item.a + 1 })));
@@ -63,6 +78,8 @@
     if (item.full) box.append(el('p', { class: 'jp full', lang: 'ja' }, J.text(item.full, { tap: level, ruby: true })));
     if (item.ex) box.append(el('p', { class: 'ex', lang: 'en', text: item.ex }));
     if (J.lang === 'ja' && item.ex) box.append(el('p', { class: 'fine', text: t('explainInEnglish') }));
+    const src = J.sourceLine(item);
+    if (src) box.append(src);
     return box;
   }
 
