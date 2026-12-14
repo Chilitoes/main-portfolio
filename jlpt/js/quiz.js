@@ -1,0 +1,107 @@
+// Questions: the stem, the answer choices and, in practice mode, the explanation after each answer.
+(() => {
+  'use strict';
+  const J = window.J;
+  const { el, t } = J;
+
+  J.SECTION_OF = {
+    kanji: 'vocab', ortho: 'vocab', context: 'vocab', para: 'vocab', usage: 'vocab',
+    form: 'grammar', order: 'grammar', textg: 'grammar',
+    rshort: 'reading', rmid: 'reading', rinfo: 'reading',
+    ltask: 'listening', lpoint: 'listening', lutter: 'listening', lquick: 'listening',
+  };
+  J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage'];
+  J.GRAMMAR_TYPES = ['form', 'order', 'textg'];
+  J.READING_TYPES = ['rshort', 'rmid', 'rinfo'];
+  J.LISTEN_TYPES = ['ltask', 'lpoint', 'lutter', 'lquick'];
+
+  // Items answered on this device (not synced): the drills pick new and missed ones first.
+  J.store.markItem = (id, right) => {
+    const s = J.store.slot;
+    s.seen = s.seen || {};
+    s.seen[id] = right ? 1 : 0;
+    J.store.save();
+  };
+  J.store.itemState = (id) => (J.store.slot.seen || {})[id];
+
+  // The stem of a one-line question. opts: { practice, level, answered }
+  J.stemNode = (item, opts) => el('p', { class: 'stem jp', lang: 'ja' }, J.text(item.q, {
+    tap: opts.practice ? opts.level : null,
+    ruby: !!opts.practice,
+    lockU: !opts.answered, noRubyU: !!item.noruby,
+  }));
+
+  // Choices 1-4 as one radio group. choice: string, or tokens (用法 sentences). Never word buttons.
+  J.choicesNode = (item, opts) => {
+    const group = el('div', { class: 'choices', role: 'radiogroup', 'aria-label': t('choices') });
+    const list = item.ch.map((c, i) => {
+      const label = Array.isArray(c) ? J.text(c, { ruby: false }) : c;
+      const b = el('button', { class: 'choice', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-i': i,
+        onclick: () => opts.onPick(i, b) }, el('span', { class: 'num', text: String(i + 1) }), el('span', { class: 'ct jp', lang: 'ja' }, label));
+      return b;
+    });
+    group.append(...list);
+    group.mark = (picked, answer) => {
+      list.forEach((b, i) => {
+        b.setAttribute('aria-checked', String(i === picked));
+        b.classList.toggle('picked', i === picked);
+        if (answer !== undefined) {
+          b.disabled = true;
+          b.classList.toggle('right', i === answer);
+          b.classList.toggle('wrong', i === picked && i !== answer);
+        }
+      });
+    };
+    return group;
+  };
+
+  function explanation(item, right, level) {
+    const box = el('div', { class: 'explain ' + (right ? 'ok' : 'no'), role: 'status' },
+      el('p', { class: 'verdict' }, J.icon(right ? 'check' : 'x'), right ? t('right') : t('notQuite', { n: item.a + 1 })));
+    const ans = item.ch[item.a];
+    if (!right) box.append(el('p', { class: 'jp', lang: 'ja' }, t('answerIs'), ' ', Array.isArray(ans) ? J.text(ans, {}) : ans));
+    if (item.full) box.append(el('p', { class: 'jp full', lang: 'ja' }, J.text(item.full, { tap: level, ruby: true })));
+    if (item.ex) box.append(el('p', { class: 'ex', lang: 'en', text: item.ex }));
+    if (J.lang === 'ja' && item.ex) box.append(el('p', { class: 'fine', text: t('explainInEnglish') }));
+    return box;
+  }
+
+  // One practice question (one-line types or one question of a passage): answer, then explanation.
+  // opts: { level, qtype, onAnswered(right), stem: node|null }
+  J.practiceQuestion = (item, opts) => {
+    const wrap = el('div', { class: 'q' });
+    let stem = opts.stem === undefined ? J.stemNode(item, { practice: true, level: opts.level, answered: false }) : opts.stem;
+    if (stem) wrap.append(stem);
+    let done = false;
+    const choices = J.choicesNode(item, { onPick: (i) => {
+      if (done) return;
+      done = true;
+      const right = i === item.a;
+      choices.mark(i, item.a);
+      J.store.answer(opts.level, opts.qtype, right);
+      J.store.markItem(item.id, right);
+      if (stem && opts.stem === undefined) {          // the target can be looked up now
+        const fresh = J.stemNode(item, { practice: true, level: opts.level, answered: true });
+        stem.replaceWith(fresh);
+        stem = fresh;
+      }
+      const ex = explanation(item, right, opts.level);
+      wrap.append(ex);
+      if (opts.onAnswered) opts.onAnswered(right, wrap);
+    } });
+    wrap.append(choices);
+    return wrap;
+  };
+
+  // A passage (文章の文法 or 読解): its text, then each question.
+  J.passageNode = (block, opts) => {
+    const blanks = {};
+    const body = el('div', { class: 'passage jp', lang: 'ja' });
+    const draw = () => body.replaceChildren(...[
+      block.title ? el('h3', { class: 'ptitle' }, block.title) : null,
+      ...block.text.map((line) => (line.length ? el('p', {}, J.text(line, { tap: opts.practice ? opts.level : null, ruby: !!opts.practice, blanks })) : el('p', { class: 'gap' })))].filter(Boolean));
+    draw();
+    body.fillBlank = (n, text) => { blanks[n] = text; draw(); };
+    return body;
+  };
+})();

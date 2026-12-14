@@ -1,0 +1,331 @@
+// Mock tests: the real section order and time limits, listening played once with no pause, then an
+// estimated score per scoring section and a review with explanations and "practise this next".
+(() => {
+  'use strict';
+  const J = window.J;
+  const { el, t } = J;
+  const S = J.store;
+
+  // Every question of a mock in order: { id, type, si (section), item (the question), block (passage) }
+  function flatten(mock) {
+    const qs = [];
+    mock.sections.forEach((sec, si) => sec.parts.forEach((part, pi) => part.items.forEach((it) => {
+      if (it.qs) it.qs.forEach((q) => qs.push({ id: q.id, type: it.type, si, pi, item: q, block: it }));
+      else qs.push({ id: it.id, type: it.type, si, pi, item: it });
+    })));
+    return qs;
+  }
+  const secName = (key) => t('msec_' + key);
+  const mmss = (s) => `${Math.floor(s / 60)}:${J.pad(s % 60)}`;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Scaled scores are not public, so the estimate is the share right times each section's maximum.
+  function score(mock, qs, answers) {
+    const bySec = mock.sections.map(() => [0, 0]);
+    const byType = {};
+    qs.forEach((q, i) => {
+      const right = answers[i] === q.item.a;
+      bySec[q.si][1]++;
+      if (right) bySec[q.si][0]++;
+      const b = (byType[q.type] = byType[q.type] || [0, 0]);
+      b[1]++;
+      if (right) b[0]++;
+    });
+    const groups = mock.scoring.groups.map((g) => {
+      let r = 0, n = 0;
+      mock.sections.forEach((s, si) => { if (g.sections.includes(s.key)) { r += bySec[si][0]; n += bySec[si][1]; } });
+      const est = n ? Math.round((r / n) * g.max) : 0;
+      return { key: g.key, r, n, est, max: g.max, min: g.min, ok: est >= g.min };
+    });
+    const total = groups.reduce((a, g) => a + g.est, 0);
+    const passed = total >= mock.scoring.pass && groups.every((g) => g.ok);
+    return { groups, total, pass: mock.scoring.pass, passed, bySec, byType };
+  }
+
+  // ── Test list ───────────────────────────────────────────────────────────────
+
+  J.views.tests = async (main) => {
+    if (!S.level()) { J.go('#/start'); return; }
+    const lv = S.level();
+    const mocks = await J.levelData(lv, 'mocks');
+    const past = S.results().filter((r) => r.l === lv);
+    main.append(el('div', { class: 'page-head' }, el('div', {}, el('h1', { text: t('mockTests') }), el('p', { class: 'fine', text: t('mockLede', { lv }) }))),
+      el('div', { class: 'list' }, mocks.map((m, k) => {
+        const mine = past.filter((r) => r.b.mock === m.id);
+        const best = mine.length ? Math.max(...mine.map((r) => r.b.total)) : null;
+        return el('a', { class: 'row-link', href: '#/mock/' + m.id, 'data-mock': m.id },
+          el('span', { class: 'rl-main' }, el('b', { text: t('mockN', { lv, n: k + 1 }) }),
+            el('span', { class: 'fine', text: t('mockInfo', { n: m.count, min: m.sections.reduce((a, s) => a + s.minutes, 0) }) })),
+          best !== null ? el('span', { class: 'chip', text: t('bestScore', { n: best }) }) : null, J.icon('next'));
+      })),
+      el('p', { class: 'fine', text: t('estimateNote') }),
+      past.length ? el('h2', { text: t('pastResults') }) : null,
+      past.length ? el('div', { class: 'list' }, past.slice(0, 20).map((r) => el('a', { class: 'row-link', href: '#/result/' + r.id },
+        el('span', { class: 'rl-main' }, el('b', { text: r.b.title || r.b.mock }),
+          el('span', { class: 'fine', text: new Date(r.t).toLocaleString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) })),
+        el('span', { class: 'chip ' + (r.b.passed ? 'ok' : 'no'), text: `${r.b.total} / 180` }), J.icon('next')))) : null);
+  };
+
+  // ── Taking a mock ───────────────────────────────────────────────────────────
+
+  J.views.mock = async (main, id) => {
+    const lv = S.level();
+    if (!lv) { J.go('#/start'); return; }
+    const mocks = await J.levelData(lv, 'mocks');
+    const k = mocks.findIndex((m) => m.id === id);
+    if (k < 0) { J.go('#/tests'); return; }
+    const mock = mocks[k];
+    const title = t('mockN', { lv, n: k + 1 });
+    const qs = flatten(mock);
+    const answers = new Array(qs.length).fill(null);
+    const hasVoice = await J.audio.ready();
+    const started = Date.now();
+    let alive = true;          // false once the page is left
+    let timer = null;
+
+    main.append(el('div', { class: 'narrow stack', id: 'mock-intro' },
+      el('h1', { text: title }),
+      el('p', { text: t('mockIntro') }),
+      el('ol', { class: 'plain' }, mock.sections.map((s) => el('li', {}, el('b', { text: secName(s.key) }), ' — ',
+        t('minQuestions', { min: s.minutes, n: qs.filter((q) => mock.sections[q.si] === s).length })))),
+      el('ul', { class: 'plain dots' },
+        el('li', { text: t('ruleTimer') }), el('li', { text: t('ruleNoTaps') }), el('li', { text: t('ruleOnce') }),
+        el('li', { text: t('ruleSections') })),
+      hasVoice ? el('p', { class: 'fine', text: t('soundOn') }) : el('div', { class: 'card note', id: 'no-voice' }, el('p', { text: t('noVoiceTest') })),
+      el('p', { class: 'fine', text: t('estimateNote') }),
+      el('button', { class: 'btn primary', type: 'button', id: 'start-mock', text: t('startTest'), onclick: () => {
+        J.setFocus(true);
+        J.leaveGuard = () => (alive ? t('leaveTest') : null);
+        runSection(0);
+      } }),
+      el('a', { class: 'btn quiet', href: '#/tests', text: t('back') })));
+
+    const stillHere = () => alive && main.isConnected;
+    window.addEventListener('hashchange', function gone() {
+      if (main.isConnected) return;
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener('hashchange', gone);
+    });
+
+    function between(si) {
+      const next = mock.sections[si];
+      main.replaceChildren(el('div', { class: 'narrow stack', id: 'mock-break' },
+        el('h1', { text: t('sectionDone', { s: secName(mock.sections[si - 1].key) }) }),
+        el('p', { text: t('nextSection', { s: secName(next.key), min: next.minutes }) }),
+        next.key === 'listening' ? el('p', { class: 'card note', text: hasVoice ? t('listenWarn') : t('noVoiceTest') }) : null,
+        el('button', { class: 'btn primary', type: 'button', id: 'start-section', text: t('startSection'), onclick: () => runSection(si) })));
+      window.scrollTo(0, 0);
+      main.querySelector('#start-section').focus();
+    }
+    function endSection(si) {
+      clearInterval(timer);
+      if (!stillHere()) return;
+      if (si + 1 < mock.sections.length) between(si + 1);
+      else finish();
+    }
+    function runSection(si) {
+      if (mock.sections[si].key === 'listening') return runListening(si);
+      return runPaper(si);
+    }
+
+    // Numbered questions of one section, grouped by part ("問題 1" and so on).
+    function questionCards(si, opts) {
+      const box = el('div', { class: 'stack' });
+      let n = 0;
+      const sec = mock.sections[si];
+      sec.parts.forEach((part, pi) => {
+        box.append(el('h2', { class: 'part-head' }, el('span', { text: t('partN', { n: pi + 1 }) }), ' ', el('span', { class: 'fine', text: t('test_' + part.type) })));
+        part.items.forEach((it) => {
+          if (opts.listening) { box.append(listenCard(it, ++n, opts)); return; }
+          if (it.qs) {
+            const wrap = el('div', { class: 'qblock' }, J.passageNode(it, { practice: false }));
+            it.qs.forEach((q) => wrap.append(paperQ(q, ++n, it)));
+            box.append(wrap);
+          } else box.append(paperQ(it, ++n, null));
+        });
+      });
+      return box;
+    }
+    function picker(item, idx) {
+      const c = J.choicesNode(item, { onPick: (i) => { answers[idx] = i; c.mark(i); } });
+      if (answers[idx] !== null) c.mark(answers[idx]);
+      return c;
+    }
+    function paperQ(item, n, block) {
+      const idx = qs.findIndex((q) => q.item === item);
+      let stem;
+      if (block && block.type === 'textg') stem = el('p', { class: 'stem jp', lang: 'ja', text: `（${item.qt}）` });
+      else if (block) stem = el('p', { class: 'stem jp', lang: 'ja' }, J.text(item.q, {}));
+      else if (item.type === 'usage') stem = el('p', { class: 'stem jp big', lang: 'ja' }, J.text(item.q, {}));
+      else stem = J.stemNode(item, { practice: false });
+      return el('div', { class: 'q test-q', 'data-q': idx }, el('span', { class: 'qn', text: String(n) }), stem, picker(item, idx));
+    }
+
+    function runPaper(si) {
+      const sec = mock.sections[si];
+      const ends = Date.now() + sec.minutes * 60000;
+      const clock = el('span', { class: 'timer', role: 'timer', id: 'section-timer' });
+      let warned = false;
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((ends - Date.now()) / 1000));
+        clock.textContent = mmss(left);
+        clock.classList.toggle('low', left <= 300);
+        if (left <= 300 && !warned) { warned = true; J.toast(t('fiveLeft')); }
+        if (left <= 0) { J.toast(t('timeUp')); endSection(si); }
+      };
+      const secQs = qs.map((q, i) => [q, i]).filter(([q]) => q.si === si);
+      main.replaceChildren(
+        el('div', { class: 'sticky-bar test-bar' }, el('b', { text: secName(sec.key) }), clock,
+          el('button', { class: 'btn small', type: 'button', id: 'finish-section', text: t('finishSection'), onclick: () => {
+            const blank = secQs.filter(([, i]) => answers[i] === null).length;
+            if (!confirm(blank ? t('finishBlank', { n: blank }) : t('finishSure'))) return;
+            endSection(si);
+          } })),
+        el('div', { class: 'narrow' }, questionCards(si, {}),
+          el('button', { class: 'btn primary', type: 'button', text: t('finishSection'), onclick: () => main.querySelector('#finish-section').click() })));
+      window.scrollTo(0, 0);
+      timer = setInterval(tick, 1000);
+      tick();
+    }
+
+    // Listening: each item plays once, in order, then a short time to answer. No pause, no replay.
+    function listenCard(it, n) {
+      const idx = qs.findIndex((q) => q.item === it);
+      const shown = J.listenChoices(it);
+      return el('div', { class: 'q test-q listen-q', 'data-q': idx, 'data-item': it.id },
+        el('span', { class: 'qn', text: String(n) }),
+        el('div', { class: 'script-slot' }),
+        picker(shown, idx));
+    }
+    async function runListening(si) {
+      const sec = mock.sections[si];
+      const status = el('span', { class: 'timer', role: 'status', id: 'listen-status' });
+      main.replaceChildren(
+        el('div', { class: 'sticky-bar test-bar' }, el('b', { text: secName(sec.key) }), status),
+        el('p', { class: 'fine narrow', text: hasVoice ? t('listenWarn') : t('noVoiceTest') }),
+        el('div', { class: 'narrow' }, questionCards(si, { listening: true })));
+      window.scrollTo(0, 0);
+      const items = qs.filter((q) => q.si === si);
+      for (let k = 0; k < items.length; k++) {
+        if (!stillHere()) return;
+        const it = items[k].item;
+        const card = main.querySelector(`[data-item="${it.id}"]`);
+        main.querySelectorAll('.listen-q.now').forEach((c) => c.classList.remove('now'));
+        card.classList.add('now');
+        card.scrollIntoView({ block: 'center', behavior: 'instant' });
+        status.textContent = t('nowPlaying', { i: k + 1, n: items.length });
+        if (hasVoice) {
+          await J.audio.play(J.listenParts(it));
+        } else {
+          // No Japanese voice: the script is shown for about as long as it would take to hear.
+          const slot = card.querySelector('.script-slot');
+          slot.replaceChildren(J.scriptNode(it, { practice: false }));
+          const chars = J.listenParts(it).reduce((a, p) => a + p.t.length, 0);
+          await sleep(4000 + chars * 180);
+          if (stillHere()) slot.replaceChildren(el('p', { class: 'fine', text: t('scriptGone') }));
+        }
+        if (!stillHere()) return;
+        status.textContent = t('answerNow', { i: k + 1, n: items.length });
+        await sleep(it.type === 'ltask' || it.type === 'lpoint' ? 10000 : 6000);
+      }
+      card0Done();
+      endSection(si);
+    }
+    const card0Done = () => main.querySelectorAll('.listen-q.now').forEach((c) => c.classList.remove('now'));
+
+    function finish() {
+      alive = false;
+      J.leaveGuard = null;
+      J.audio.stop();
+      const sc = score(mock, qs, answers);
+      qs.forEach((q, i) => S.answer(lv, q.type, answers[i] === q.item.a));
+      const rid = S.addResult({
+        level: lv, mock: mock.id, title, total: sc.total, pass: sc.pass, passed: sc.passed,
+        groups: sc.groups.map((g) => ({ key: g.key, est: g.est, max: g.max, min: g.min, r: g.r, n: g.n })),
+        types: sc.byType, ans: answers.map((a) => (a === null ? '-' : String(a))).join(''), ms: Date.now() - started,
+      });
+      J.go('#/result/' + rid);
+    }
+  };
+
+  // ── Result and review ───────────────────────────────────────────────────────
+
+  J.views.result = async (main, rid) => {
+    const r = S.slot.results[rid];
+    if (!r) { J.go('#/tests'); return; }
+    const b = r.b;
+    const mocks = await J.levelData(b.level, 'mocks');
+    const mock = mocks.find((m) => m.id === b.mock);
+    const qs = mock ? flatten(mock) : [];
+    const answers = [...(b.ans || '')].map((c) => (c === '-' ? null : Number(c)));
+    const weak = Object.entries(b.types).filter(([, [ok, n]]) => n && ok / n < 0.7).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]);
+    const meter = (g) => el('div', { class: 'score-row', 'data-group': g.key },
+      el('div', { class: 'row-between' }, el('b', { text: t('grp_' + g.key) }), el('span', { class: 'score', text: `${g.est} / ${g.max}` })),
+      el('span', { class: 'meter', role: 'img', 'aria-label': `${g.est} / ${g.max}` },
+        el('span', { class: 'fill' + (g.est >= g.min ? '' : ' low'), style: { width: `${(100 * g.est) / g.max}%` } }),
+        el('span', { class: 'min', style: { left: `${(100 * g.min) / g.max}%` }, title: t('minimum') })),
+      el('p', { class: 'fine', text: t(g.est >= g.min ? 'minMet' : 'minMissed', { min: g.min, r: g.r, n: g.n }) }));
+    main.append(el('div', { class: 'page-head' }, el('a', { class: 'icon-btn', href: '#/tests', 'aria-label': t('back') }, J.icon('back')),
+      el('div', {}, el('h1', { text: b.title }), el('p', { class: 'fine', text: new Date(r.t).toLocaleString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) }))),
+    el('div', { class: 'narrow stack', id: 'result' },
+      el('div', { class: 'card stack' },
+        el('p', { class: 'chip beta', text: t('estimateLabel') }),
+        el('p', { class: 'total' }, el('span', { class: 'big-num', id: 'total-score', text: String(b.total) }), el('span', { text: ' / 180' })),
+        el('p', { class: 'verdict-line ' + (b.passed ? 'ok' : 'no'), id: 'pass-line', text: t(b.passed ? 'wouldPass' : 'wouldNotPass', { pass: b.pass }) }),
+        ...b.groups.map(meter),
+        el('p', { class: 'fine', text: t('estimateNote') })),
+      el('h2', { text: t('byType') }),
+      el('div', { class: 'list' }, Object.entries(b.types).map(([q, [ok, n]]) => el('div', { class: 'row-static' },
+        el('span', { text: t('type_' + q) }), el('span', { class: 'fine', text: `${ok} / ${n}` })))),
+      weak.length ? el('h2', { text: t('practiseNext') }) : null,
+      weak.length ? el('div', { class: 'list', id: 'weak' }, weak.slice(0, 4).map(([q, [ok, n]]) => el('a', { class: 'row-link', href: J.practiceHref(q), 'data-type': q },
+        el('span', { class: 'rl-main' }, el('b', { text: t('type_' + q) }), el('span', { class: 'fine', text: t('pctOf', { p: Math.round((100 * ok) / n), n }) })),
+        el('span', { class: 'chip', text: t('practise') }), J.icon('next')))) : el('p', { text: t('noWeak') }),
+      mock ? el('button', { class: 'btn primary', type: 'button', id: 'show-review', text: t('reviewAnswers'), onclick: (e) => { e.currentTarget.replaceWith(review(mock, qs, answers, b.level)); } }) : el('p', { class: 'fine', text: t('mockGone') }),
+      el('a', { class: 'btn', href: '#/tests', text: t('backToTests') })));
+  };
+
+  // Every question with the answer given, the right one and why; listening with its script.
+  function review(mock, qs, answers, lv) {
+    const box = el('div', { class: 'stack', id: 'review' });
+    const onlyWrong = el('input', { type: 'checkbox', id: 'only-wrong' });
+    const list = el('div', { class: 'stack' });
+    const draw = () => {
+      list.replaceChildren();
+      let lastBlock = null;
+      let lastSec = -1;
+      qs.forEach((q, i) => {
+        const right = answers[i] === q.item.a;
+        if (onlyWrong.checked && right) return;
+        if (q.si !== lastSec) { lastSec = q.si; list.append(el('h2', { text: t('msec_' + mock.sections[q.si].key) })); }
+        if (q.block && q.block !== lastBlock) {
+          lastBlock = q.block;
+          list.append(el('details', { class: 'card' }, el('summary', { text: t('showPassage') }), J.passageNode(q.block, { practice: true, level: lv })));
+        }
+        const it = q.item;
+        const isListen = J.LISTEN_TYPES.includes(q.type);
+        const shown = isListen ? J.listenChoices(it) : it;
+        const stem = q.block && q.block.type === 'textg' ? el('p', { class: 'stem jp', lang: 'ja', text: `（${it.qt}）` })
+          : q.block ? el('p', { class: 'stem jp', lang: 'ja' }, J.text(it.q, { tap: lv, ruby: true }))
+          : isListen ? null
+          : q.type === 'usage' ? el('p', { class: 'stem jp big', lang: 'ja' }, J.text(it.q, { tap: lv, ruby: true }))
+          : J.stemNode(it, { practice: true, level: lv, answered: true });
+        const c = J.choicesNode(shown, { onPick: () => {} });
+        c.mark(answers[i] === null ? -1 : answers[i], it.a);
+        list.append(el('div', { class: 'q review-q ' + (right ? 'ok' : 'no') },
+          el('p', { class: 'fine' }, el('b', { text: `${i + 1}. ` }), t('type_' + q.type), ' · ', answers[i] === null ? t('noAnswer') : right ? t('right') : t('wrong')),
+          stem, isListen ? J.scriptNode(it, { practice: true, level: lv }) : null, c,
+          it.full ? el('p', { class: 'jp full', lang: 'ja' }, J.text(it.full, { tap: lv, ruby: true })) : null,
+          it.ex ? el('p', { class: 'ex', lang: 'en', text: it.ex }) : null,
+          el('a', { class: 'fine', href: J.practiceHref(q.type), text: t('practiseType', { type: t('type_' + q.type) }) })));
+      });
+      if (!list.firstChild) list.append(el('p', { text: t('allRight') }));
+    };
+    onlyWrong.addEventListener('change', draw);
+    box.append(el('label', { class: 'check-row' }, onlyWrong, el('span', { text: t('onlyWrong') })), J.furiganaSwitch(), list);
+    draw();
+    return box;
+  }
+  J.scoreMock = score;
+})();

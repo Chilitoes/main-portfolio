@@ -1,0 +1,183 @@
+// Japanese text split into words at build time, shown with optional furigana. In practice mode a
+// tap on a word opens its dictionary entry: reading, meanings, level, kanji with stroke order, a
+// speak button and "Add to review". Answer choices are never word buttons, so a tap on a choice
+// only ever picks the answer.
+(() => {
+  'use strict';
+  const J = window.J;
+  const { el, t } = J;
+
+  // tokens -> nodes. opts: { tap: level | null, ruby: bool, lockU: bool (the underlined target can't
+  // be looked up yet), noRubyU: bool (no furigana on the underlined target), blanks: {n: text} }
+  J.text = (tokens, opts = {}) => {
+    const frag = document.createDocumentFragment();
+    for (const tk of tokens || []) frag.append(tokenNode(tk, opts, false));
+    return frag;
+  };
+  function rubyNode(tk) {
+    const r = el('ruby');
+    for (const part of tk.r) {
+      if (part.length === 1) r.append(part[0]);
+      else r.append(part[0], el('rp', { text: '(' }), el('rt', { text: part[1] }), el('rp', { text: ')' }));
+    }
+    return r;
+  }
+  function tokenNode(tk, opts, inU) {
+    if (tk.u) {
+      const u = el('span', { class: 'target' });
+      for (const x of tk.u) u.append(tokenNode(x, opts, true));
+      return u;
+    }
+    if (tk.b !== undefined) {
+      const label = opts.blanks && opts.blanks[tk.b] !== undefined ? opts.blanks[tk.b] : (tk.b === 1 ? '　　' : tk.b);
+      return el('span', { class: 'blank' + (opts.blanks && opts.blanks[tk.b] !== undefined ? ' filled' : '') }, String(label));
+    }
+    if (tk.slot) {
+      return el('span', { class: 'slot' + (tk.star ? ' star' : '') }, tk.star ? '★' : '　');
+    }
+    const showRuby = tk.r && opts.ruby && !(inU && opts.noRubyU);
+    const face = showRuby ? rubyNode(tk) : document.createTextNode(tk.s);
+    if (!tk.k && !(tk.s || '').trim()) return document.createTextNode(tk.s === ' ' ? ' ' : tk.s);
+    const canTap = opts.tap && !(inU && opts.lockU) && /[぀-ヿ㐀-鿿]/.test(tk.s);
+    if (!canTap) return el('span', { class: 'w' }, face);
+    return el('button', { class: 'w tap', type: 'button', 'data-k': tk.k || '', onclick: (e) => J.showWord(tk, opts.tap, e.currentTarget) }, face);
+  }
+
+  // ── The word sheet ──────────────────────────────────────────────────────────
+
+  const hira = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  const readingOf = (tk) => (tk.r ? tk.r.map((p) => (p.length > 1 ? p[1] : hira(p[0]))).join('') : '');
+
+  J.showWord = (tk, level, from) => openStack({ kind: 'word', tk }, level, from);
+  J.showKanji = (c, level, from) => openStack({ kind: 'kanji', c }, level, from);
+  async function openStack(first, level, from) {
+    const lex = await J.levelData(level, 'lex');
+    const stack = [];
+    J.openSheet('w-title', (sheet) => {
+      const render = () => {
+        const top = stack[stack.length - 1];
+        sheet.replaceChildren(...(top.kind === 'kanji' ? kanjiPanel(top.c, lex, level, back) : wordPanel(top.tk, lex, level, openKanji)));
+        const f = sheet.querySelector('h2');
+        if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); }
+      };
+      const openKanji = (c) => { stack.push({ kind: 'kanji', c }); render(); };
+      const back = () => { if (stack.length < 2) { J.closeSheet(); return; } stack.pop(); render(); };
+      stack.push(first);
+      render();
+    }, { returnFocus: from });
+  }
+
+  function levelChip(l) {
+    return l ? el('span', { class: 'chip lv' }, l) : el('span', { class: 'chip dim' }, t('notOnLists'));
+  }
+  function credit() {
+    return el('p', { class: 'credit' }, t('dictCredit'), ' ', el('a', { href: '#/credits', text: t('sources') }));
+  }
+  function wordPanel(tk, lex, level, openKanji) {
+    const e = tk.k ? lex.entries[tk.k] : null;
+    const head = e ? e.w : tk.s;
+    const reading = e ? (e.r || '') : readingOf(tk);
+    const out = [];
+    out.push(el('div', { class: 'w-head' },
+      el('h2', { id: 'w-title', class: 'jp big', lang: 'ja', text: head }),
+      reading && el('span', { class: 'jp reading', lang: 'ja', text: reading }),
+      el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('speak'), onclick: () => J.audio.word(reading || head).then((ok) => { if (ok === false) noVoice(); }) }, J.icon('speak'))));
+    if (tk.s !== head) out.push(el('p', { class: 'fine' }, t('formInText'), ' ', el('span', { class: 'jp', lang: 'ja', text: tk.s })));
+    if (!e) {
+      out.push(el('p', { text: t('noEntry') }));
+    } else {
+      out.push(el('div', { class: 'chips' }, levelChip(e.l), e.p && el('span', { class: 'chip' }, t('pos_' + e.p.replace(/-/g, '')))));
+      out.push(el('ol', { class: 'meanings' }, e.m.map((m) => el('li', { text: m }))));
+      const kanji = [...new Set([...head].filter((c) => /[㐀-鿿]/.test(c)))];
+      if (kanji.length) {
+        out.push(el('h3', { text: t('kanjiInWord') }));
+        out.push(el('div', { class: 'kanji-row' }, kanji.map((c) => {
+          const k = lex.kanji[c] || {};
+          return el('button', { class: 'kanji-tile', type: 'button', onclick: () => openKanji(c), 'aria-label': t('strokeOrderOf', { c }) },
+            el('span', { class: 'jp kc', lang: 'ja', text: c }),
+            el('span', { class: 'km', text: (k.m || []).slice(0, 2).join(', ') || '—' }),
+            k.l && el('span', { class: 'chip lv sm' }, k.l));
+        })));
+      }
+      const id = 'w:' + tk.k;
+      const has = J.store.card(id) && !J.store.card(id).s.gone;
+      const add = el('button', { class: 'btn' + (has ? '' : ' primary'), type: 'button', id: 'add-card', disabled: has, text: has ? t('inReview') : t('addToReview'), onclick: () => {
+        J.store.putCard(id, J.srs.fresh(), level);
+        add.textContent = t('inReview');
+        add.disabled = true;
+        add.classList.remove('primary');
+        J.toast(t('addedToReview'));
+      } });
+      out.push(add);
+    }
+    out.push(el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: J.closeSheet }));
+    out.push(credit());
+    return out;
+  }
+
+  function kanjiPanel(c, lex, level, back) {
+    const k = lex.kanji[c] || {};
+    const box = el('div', { class: 'strokes' });
+    const out = [
+      el('div', { class: 'w-head' },
+        el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), onclick: back }, J.icon('back')),
+        el('h2', { id: 'w-title', class: 'jp big', lang: 'ja', text: c }),
+        k.l && el('span', { class: 'chip lv' }, k.l)),
+      el('dl', { class: 'kinfo' },
+        el('dt', { text: t('meaning') }), el('dd', { text: (k.m || []).join(', ') || '—' }),
+        el('dt', { text: t('onReading') }), el('dd', { class: 'jp', lang: 'ja', text: (k.on || []).join('、') || '—' }),
+        el('dt', { text: t('kunReading') }), el('dd', { class: 'jp', lang: 'ja', text: (k.kun || []).join('、') || '—' }),
+        el('dt', { text: t('strokes') }), el('dd', { text: k.n || '—' })),
+      el('h3', { text: t('strokeOrder') }),
+      box,
+    ];
+    drawStrokes(c, box);
+    const id = 'k:' + c;
+    const has = J.store.card(id) && !J.store.card(id).s.gone;
+    const add = el('button', { class: 'btn' + (has ? '' : ' primary'), type: 'button', disabled: has, text: has ? t('inReview') : t('addKanjiToReview'), onclick: () => {
+      J.store.putCard(id, J.srs.fresh(), level);
+      add.textContent = t('inReview');
+      add.disabled = true;
+      J.toast(t('addedToReview'));
+    } });
+    out.push(add, el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: J.closeSheet }),
+      el('p', { class: 'credit' }, t('kanjiCredit'), ' ', el('a', { href: '#/credits', text: t('sources') })));
+    return out;
+  }
+
+  // KanjiVG stroke paths, numbered, with a replay that draws them one by one.
+  async function drawStrokes(c, box) {
+    let d;
+    try { d = await J.load(`strokes/${c.codePointAt(0).toString(16).padStart(5, '0')}.json`); } catch {
+      box.replaceChildren(el('p', { class: 'fine', text: t('noStrokes') }));
+      return;
+    }
+    const svg = J.svg('svg', { viewBox: '0 0 109 109', class: 'kvg', role: 'img', 'aria-label': t('strokeOrderOf', { c }) });
+    svg.append(J.svg('path', { d: 'M54.5 4v101M4 54.5h101', class: 'guide' }));
+    const paths = d.p.map((p) => J.svg('path', { d: p, class: 'stroke' }));
+    svg.append(...paths);
+    d.n.forEach(([x, y], i) => { const n = J.svg('text', { x, y, class: 'num' }); n.textContent = String(i + 1); svg.append(n); });
+    const replay = el('button', { class: 'btn', type: 'button', text: t('replayStrokes'), onclick: () => animate() });
+    box.replaceChildren(svg, el('p', { class: 'fine', text: t('strokeCount', { n: paths.length }) }), replay);
+    function animate() {
+      let delay = 0;
+      for (const p of paths) {
+        const len = p.getTotalLength ? p.getTotalLength() : 100;
+        p.style.transition = 'none';
+        p.style.strokeDasharray = `${len} ${len}`;
+        p.style.strokeDashoffset = String(len);
+      }
+      svg.getBoundingClientRect();
+      for (const p of paths) {
+        const len = p.getTotalLength ? p.getTotalLength() : 100;
+        const dur = Math.max(0.25, len / 120);
+        p.style.transition = `stroke-dashoffset ${dur}s linear ${delay}s`;
+        p.style.strokeDashoffset = '0';
+        delay += dur + 0.12;
+      }
+    }
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) animate();
+  }
+
+  function noVoice() { J.toast(t('noVoiceShort')); }
+})();
