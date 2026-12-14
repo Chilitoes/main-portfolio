@@ -57,15 +57,16 @@
 
   // Questions imported from open banks carry src; each shows where it came from.
   J.SOURCES = {
-    jls: { name: 'JLPTSuccess', lic: 'MIT / CC BY 4.0', url: 'https://github.com/gauravhq/JLPTSuccess' },
+    jls: { name: 'JLPTSuccess', lic: 'CC BY-SA 4.0', licN4: 'CC BY 4.0', url: 'https://github.com/gauravhq/JLPTSuccess' },
     aic: { name: 'Japanese AI Coach bank', lic: 'CC BY-SA 4.0', url: 'https://github.com/Aymeric-Dcn/Japanese-AI-Coach-bank' },
     hnb: { name: 'Hanabira', lic: 'CC BY 4.0', url: 'https://hanabira.org' },
   };
   J.sourceLine = (item) => {
     const s = item && J.SOURCES[item.src];
     if (!s) return null;
+    const lic = s.licN4 && /^n4-/.test(item.id || '') ? s.licN4 : s.lic;   // JLPTSuccess: N5 CC BY-SA, N4 CC BY
     return el('p', { class: 'fine src' },
-      el('a', { href: s.url, target: '_blank', rel: 'noopener', text: t('srcBeta', { name: s.name, lic: s.lic }) }),
+      el('a', { href: s.url, target: '_blank', rel: 'noopener', text: t('srcBeta', { name: s.name, lic }) }),
       item.tat ? ' · ' : null,
       item.tat ? el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tat}`, target: '_blank', rel: 'noopener', text: t('srcSentence', { n: item.tat }) }) : null);
   };
@@ -89,6 +90,8 @@
     const wrap = el('div', { class: 'q' });
     let stem = opts.stem === undefined ? J.stemNode(item, { practice: true, level: opts.level, answered: false }) : opts.stem;
     if (stem) wrap.append(stem);
+    // A particle drill shows its English sentence first: it says which particle is meant (も = too).
+    if (item.type === 'particle' && item.en) wrap.append(el('p', { class: 'fine en-hint', lang: 'en', text: item.en }));
     let done = false;
     const choices = J.choicesNode(item, { onPick: (i) => {
       if (done) return;

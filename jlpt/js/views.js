@@ -676,7 +676,7 @@
       src(t('creditFsrsTitle'), t('creditFsrs'), [['open-spaced-repetition', 'https://github.com/open-spaced-repetition']]),
       el('div', { class: 'card stack' }, el('h2', { text: t('creditOursTitle') }), el('p', { text: t('creditOurs') })),
       el('h2', { text: t('creditBanksTitle') }),
-      src('JLPTSuccess', t('creditJls'), [['JLPTSuccess', 'https://github.com/gauravhq/JLPTSuccess'], ['MIT', 'https://github.com/gauravhq/JLPTSuccess/blob/main/LICENSE'], ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/']]),
+      src('JLPTSuccess', t('creditJls'), [['JLPTSuccess', 'https://github.com/gauravhq/JLPTSuccess'], ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'], ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/']]),
       src('Japanese AI Coach bank', t('creditAic'), [['Japanese-AI-Coach-bank', 'https://github.com/Aymeric-Dcn/Japanese-AI-Coach-bank'], ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'], ['Tatoeba', 'https://tatoeba.org/']]),
       src('Hanabira', t('creditHnb'), [['hanabira.org', 'https://hanabira.org'], ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/']]),
       meta && el('p', { class: 'fine', text: t('dataVersion', { v: meta.version, jm: meta.jmdict || '' }) })));
