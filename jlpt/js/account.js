@@ -73,13 +73,15 @@
     J.store.use(A.user.id);
   }
   // The session ended (signed out, expired or deleted): back to the guest's progress.
+  // forgetId: also remove that account's progress from this device (switch first, so nothing
+  // writes the slot back).
   function signedOutHere(forgetId) {
-    if (forgetId) J.store.forget(forgetId);
     A.token = null;
     A.user = null;
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
-    J.store.use(null);
+    J.store.use(null, { save: !forgetId });
+    if (forgetId) J.store.forget(forgetId);
     J.route();
   }
 
@@ -91,9 +93,19 @@
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => J.sync(), 2500);
   };
-  // Sends this device's changes in batches and takes in everything changed elsewhere.
-  J.sync = async () => {
-    if (!A.token || A.syncing) return;
+  // Sends this device's changes in batches and takes in everything changed elsewhere. A call while
+  // a sync runs waits for that one. Resolves true when everything was sent and received.
+  let inFlight = null;
+  J.sync = () => {
+    if (!A.token) return Promise.resolve(false);
+    if (!inFlight) inFlight = syncOnce().finally(() => { inFlight = null; });
+    return inFlight;
+  };
+  J.unsynced = () => {
+    const d = J.store.slot.dirty;
+    return Object.keys(d.cards).length + Object.keys(d.stats).length + Object.keys(d.results).length + (d.prefs ? 1 : 0);
+  };
+  async function syncOnce() {
     clearTimeout(syncTimer);
     A.syncing = true;
     const slot = J.store.slot;
@@ -114,7 +126,7 @@
         };
         if (slot.dirty.prefs) body.prefs = { v: JSON.stringify({ level: slot.prefs.level, exam: slot.prefs.exam, furigana: slot.prefs.furigana }), t: slot.prefs.t };
         const out = await api('POST', '/sync', body);
-        if (J.store.slot !== slot) return;          // signed out meanwhile
+        if (J.store.slot !== slot) return false;    // signed out meanwhile
         for (const id of cardIds) if (slot.cards[id] && slot.cards[id].t === sent.cards[id]) delete slot.dirty.cards[id];
         for (const k of statKeys) if (slot.stats[k] && slot.stats[k][1] === sent.stats[k]) delete slot.dirty.stats[k];
         for (const id of resultIds) delete slot.dirty.results[id];
@@ -126,13 +138,15 @@
       }
       A.syncErr = '';
       A.lastSync = Date.now();
+      return true;
     } catch (e) {
       A.syncErr = e.status === 401 ? '' : J.errText(e);
+      return false;
     } finally {
       A.syncing = false;
       document.dispatchEvent(new CustomEvent('jlpt-synced'));
     }
-  };
+  }
   document.addEventListener('visibilitychange', () => {
     if (!A.token) return;
     if (document.hidden) J.sync();
@@ -142,6 +156,8 @@
   // A guest's progress moves into the account: uploaded under the guest's own device id (the
   // server adds it to the account's totals and never counts it twice), then the guest slot empties.
   async function moveGuest(g) {
+    // Read the account first, so settings already saved on the server are never replaced by the guest's.
+    if (!(await J.sync())) throw new Error(A.syncErr || t('netSave'));
     const send = (part) => api('POST', '/sync', { device: g.device, since: 0, ...part });
     const chunks = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
     for (const ids of chunks(Object.keys(g.cards), 300)) {
@@ -228,8 +244,8 @@
       if (errNode && errNode.isConnected) { errNode.textContent = J.errText(e) || t('signinFailed'); errNode.hidden = false; }
     }
   }
-  // Local tests sign in with a fake credential the test server accepts.
-  J.testSignIn = (name) => signInWith('test-cred:' + name);
+  // Local tests sign in with a fake credential the test server accepts (never on the live site).
+  if (J.IS_LOCAL) J.testSignIn = (name) => signInWith('test-cred:' + name);
   async function mountGoogle(slot, errNode) {
     try {
       const cfg = await ensureConfig();
@@ -393,7 +409,11 @@
       status.textContent = A.syncing ? t('syncing') : A.syncErr ? t('syncFailed', { why: A.syncErr }) : A.lastSync ? t('synced') : '';
     };
     showStatus();
-    document.addEventListener('jlpt-synced', showStatus);
+    const onSynced = () => {
+      if (!main.isConnected) { document.removeEventListener('jlpt-synced', onSynced); return; }
+      showStatus();
+    };
+    document.addEventListener('jlpt-synced', onSynced);
     const box = el('div', { class: 'narrow stack' });
     main.append(box);
     const show = () => box.replaceChildren(
@@ -469,7 +489,8 @@
   }
 
   async function signOut() {
-    await J.sync();               // send what's left first
+    const ok = await J.sync();    // send what's left first
+    if ((!ok || J.unsynced()) && !confirm(t('unsyncedSignOut', { why: A.syncErr || t('netSave') }))) return;
     try { await api('POST', '/auth/logout'); } catch {}
     if (window.google && window.google.accounts && window.google.accounts.id) window.google.accounts.id.disableAutoSelect();
     const id = A.user && A.user.id;

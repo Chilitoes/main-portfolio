@@ -33,6 +33,17 @@
         if (grade === 1) { c.st = 1; c.due = now + MIN; }
         else if (grade === 2) { c.st = 1; c.due = now + 6 * MIN; }
         else { c.st = 2; c.due = now + intervalDays(c.s) * DAY; }
+      } else if (c.st === 1 || c.st === 3) {
+        // Learning (after Again or Hard on a new card) and relearning (after a lapse): short steps,
+        // no new lapse, then back to review. Easy is always at least a day longer than Good.
+        const step = c.st === 1 ? [MIN, 6 * MIN] : [10 * MIN, 10 * MIN];
+        if (grade <= 2) c.due = now + step[grade - 1];
+        else {
+          const good = intervalDays(c.s);
+          c.st = 2;
+          c.due = now + (grade === 3 ? good : Math.max(intervalDays(c.s * 2), good + 1)) * DAY;
+        }
+        c.d = nextD(c.d, grade);
       } else {
         const days = Math.max(0, (now - (c.last || now)) / DAY);
         const r = recall(days, Math.max(0.1, c.s));

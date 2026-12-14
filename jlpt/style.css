@@ -257,7 +257,8 @@ input[type="search"], input[type="text"], input[type="password"] {
 .example { display: grid; gap: 2px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .example .jp { font-size: 19px; line-height: 2; overflow-wrap: anywhere; }
 .credit { font-size: 16px; color: var(--dim); }
-.credit a { display: inline-block; min-height: 24px; }
+/* Inline links in text get a 44 px tap area. */
+#main p a:not(.btn), #main a.fine, .sheet p a:not(.btn) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 6px; vertical-align: middle; }
 .flash { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 28px 18px; }
 .flash .front { font-size: 40px; line-height: 1.3; overflow-wrap: anywhere; }
 .card-back { display: grid; gap: 8px; justify-items: center; border-top: 1px solid var(--line); padding-top: 12px; width: 100%; }

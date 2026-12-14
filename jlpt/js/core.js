@@ -6,6 +6,7 @@
   const J = (window.J = window.J || {});
   const I18N = window.JLPT_I18N;
   const IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  J.IS_LOCAL = IS_LOCAL;
   J.API = IS_LOCAL ? '/jlpt-api' : 'https://alston-b550mh.tail8c7cb3.ts.net/jlpt-api';
   J.DATA = 'data/';
   J.DATA_V = '2026.12.1';

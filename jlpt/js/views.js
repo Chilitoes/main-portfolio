@@ -116,6 +116,7 @@
       window.scrollTo(0, 0);
     };
     const show = () => {
+      if (!main.isConnected) { clearInterval(tick); return; }   // left the page
       const left = Math.max(0, Math.round((ends - Date.now()) / 1000));
       timer.textContent = t('timeLeft', { t: `${Math.floor(left / 60)}:${J.pad(left % 60)}` });
       if (left <= 0) finish();
@@ -319,14 +320,13 @@
   J.listenParts = (it) => {
     const parts = [];
     const nar = (tx, pause) => parts.push({ t: tx, sp: 'N', pause });
+    // The scene ends with the question (the build checks), so it is not read again before the talk.
     if (it.type === 'ltask' || it.type === 'lpoint') {
       nar(it.scene);
-      nar(it.qt, 300);
       for (const ln of it.lines) parts.push({ t: ln.t, sp: ln.sp, pause: 350 });
       nar(it.qt, 700);
     } else if (it.type === 'lutter') {
       nar(it.scene);
-      nar(it.qt, 300);
       it.ch.forEach((c, i) => parts.push({ t: `${i + 1}、${c}`, sp: 'F', pause: 500 }));
     } else {
       for (const ln of it.lines) parts.push({ t: ln.t, sp: ln.sp });
@@ -539,11 +539,19 @@
       return;
     }
     let i = 0;
+    let shown = 0;
     const show = async () => {
-      if (i >= queue.length) { J.route(); return; }
+      if (i >= queue.length) {
+        if (shown) { J.route(); return; }
+        // Every due card belongs to study data this version doesn't have: don't loop.
+        box.replaceChildren(el('div', { class: 'card stack', id: 'review-clear' }, el('p', { class: 'big-note', text: t('allDone') }),
+          el('p', { class: 'fine', text: t('cardsMissing', { n: queue.length }) })));
+        return;
+      }
       const [id, c] = queue[i];
       const face = await cardFace(id, c.lv);
       if (!face) { i++; show(); return; }
+      shown++;
       const answer = el('div', { class: 'card-back', hidden: true },
         face.reading ? el('p', { class: 'jp reading', lang: 'ja', text: face.reading }) : null,
         el('p', { class: 'big-note', text: face.back }),

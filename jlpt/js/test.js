@@ -22,9 +22,11 @@
   // Scaled scores are not public, so the estimate is the share right times each section's maximum.
   function score(mock, qs, answers) {
     const bySec = mock.sections.map(() => [0, 0]);
+    const tried = mock.sections.map(() => 0);
     const byType = {};
     qs.forEach((q, i) => {
       const right = answers[i] === q.item.a;
+      if (answers[i] !== null) tried[q.si]++;
       bySec[q.si][1]++;
       if (right) bySec[q.si][0]++;
       const b = (byType[q.type] = byType[q.type] || [0, 0]);
@@ -32,10 +34,11 @@
       if (right) b[0]++;
     });
     const groups = mock.scoring.groups.map((g) => {
-      let r = 0, n = 0;
-      mock.sections.forEach((s, si) => { if (g.sections.includes(s.key)) { r += bySec[si][0]; n += bySec[si][1]; } });
+      let r = 0, n = 0, absent = false;
+      mock.sections.forEach((s, si) => { if (g.sections.includes(s.key)) { r += bySec[si][0]; n += bySec[si][1]; if (!tried[si]) absent = true; } });
       const est = n ? Math.round((r / n) * g.max) : 0;
-      return { key: g.key, r, n, est, max: g.max, min: g.min, ok: est >= g.min };
+      // A section left wholly blank is like being absent from it, which fails the real test.
+      return { key: g.key, r, n, est, max: g.max, min: g.min, absent, ok: est >= g.min && !absent };
     });
     const total = groups.reduce((a, g) => a + g.est, 0);
     const passed = total >= mock.scoring.pass && groups.every((g) => g.ok);
@@ -242,7 +245,7 @@
       qs.forEach((q, i) => S.answer(lv, q.type, answers[i] === q.item.a));
       const rid = S.addResult({
         level: lv, mock: mock.id, title, total: sc.total, pass: sc.pass, passed: sc.passed,
-        groups: sc.groups.map((g) => ({ key: g.key, est: g.est, max: g.max, min: g.min, r: g.r, n: g.n })),
+        groups: sc.groups.map((g) => ({ key: g.key, est: g.est, max: g.max, min: g.min, r: g.r, n: g.n, absent: g.absent })),
         types: sc.byType, ans: answers.map((a) => (a === null ? '-' : String(a))).join(''), ms: Date.now() - started,
       });
       J.go('#/result/' + rid);
@@ -263,9 +266,9 @@
     const meter = (g) => el('div', { class: 'score-row', 'data-group': g.key },
       el('div', { class: 'row-between' }, el('b', { text: t('grp_' + g.key) }), el('span', { class: 'score', text: `${g.est} / ${g.max}` })),
       el('span', { class: 'meter', role: 'img', 'aria-label': `${g.est} / ${g.max}` },
-        el('span', { class: 'fill' + (g.est >= g.min ? '' : ' low'), style: { width: `${(100 * g.est) / g.max}%` } }),
+        el('span', { class: 'fill' + (g.est >= g.min && !g.absent ? '' : ' low'), style: { width: `${(100 * g.est) / g.max}%` } }),
         el('span', { class: 'min', style: { left: `${(100 * g.min) / g.max}%` }, title: t('minimum') })),
-      el('p', { class: 'fine', text: t(g.est >= g.min ? 'minMet' : 'minMissed', { min: g.min, r: g.r, n: g.n }) }));
+      el('p', { class: 'fine', text: t(g.absent ? 'sectionBlank' : g.est >= g.min ? 'minMet' : 'minMissed', { min: g.min, r: g.r, n: g.n }) }));
     main.append(el('div', { class: 'page-head' }, el('a', { class: 'icon-btn', href: '#/tests', 'aria-label': t('back') }, J.icon('back')),
       el('div', {}, el('h1', { text: b.title }), el('p', { class: 'fine', text: new Date(r.t).toLocaleString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) }))),
     el('div', { class: 'narrow stack', id: 'result' },

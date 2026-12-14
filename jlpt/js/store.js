@@ -44,7 +44,12 @@
   // Leaving or hiding the page writes at once, so a batched save is never lost.
   window.addEventListener('pagehide', () => S.saveNow());
   document.addEventListener('visibilitychange', () => { if (document.hidden) S.saveNow(); });
-  S.use = (userId) => { S.saveNow(); S.key = slotKey(userId); S.slot = read(S.key); };
+  // Switches slot. save: false drops the current slot's unsaved state (it is about to be forgotten).
+  S.use = (userId, { save = true } = {}) => {
+    if (save) S.saveNow(); else clearTimeout(saveTimer);
+    S.key = slotKey(userId);
+    S.slot = read(S.key);
+  };
   S.guestHasProgress = () => {
     const g = read(GUEST);
     return Object.keys(g.cards).length + Object.keys(g.stats).length + Object.keys(g.results).length > 0 ? g : null;
