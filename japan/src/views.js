@@ -76,13 +76,25 @@
       el('span', { text: `${t('capital')}: ${JP.lang === 'ja' ? p.capJa : p.capEn}` }),
     );
 
-    // 3-way status buttons
+    const notesIn = el('textarea', {
+      class: 'input textarea',
+      rows: 3,
+      maxlength: 1000,
+      placeholder: t('notesPlaceholder'),
+    });
+    notesIn.value = st.notes || '';
+
+    // 3-way status buttons. Dated visits mean Visited: they must be removed before switching away.
     const setStatus = async (next) => {
+      if (next !== 'visited' && visits.length) {
+        JP.toast(JP.L().err.prefecture_has_visits);
+        return;
+      }
       try {
         await JP.store.setPrefecture(p.code, {
           visited: next === 'visited',
           wantToGo: next === 'want',
-          notes: st.notes,
+          notes: notesIn.value,
         });
         rerenderDetail();
       } catch (e) {
@@ -96,13 +108,6 @@
     );
 
     // Notes editor
-    const notesIn = el('textarea', {
-      class: 'input textarea',
-      rows: 3,
-      maxlength: 1000,
-      placeholder: t('notesPlaceholder'),
-    });
-    notesIn.value = st.notes || '';
     const notesForm = el('form', {
       class: 'stack-sm',
       onsubmit: async (e) => {
@@ -393,7 +398,14 @@
       else mainPaths.push(pathNode);
     }
 
-    // Show Okinawa inset whenever viewing All Japan or Kyushu-Okinawa
+    // Okinawa inset: full size in the Japan Sea corner for All Japan; for Kyushu-Okinawa, shrunk into
+    // the open sea at that view's bottom-left corner so Okinawa stays on the map.
+    let insetTransform = null;
+    if (ui.activeRegion === 'kyushu-okinawa') {
+      const s = 0.36;
+      const [rx, ry, , rh] = BY_REGION['kyushu-okinawa'].viewBox;
+      insetTransform = `translate(${rx + 1.5 - inset.x * s} ${ry + rh - 5 - (inset.y + inset.h) * s}) scale(${s})`;
+    }
     const showInset = ui.activeRegion === 'all' || ui.activeRegion === 'kyushu-okinawa';
     const mapSvg = svg('svg', {
       viewBox: vb.join(' '),
@@ -402,9 +414,7 @@
       'aria-label': t('title'),
     },
       svg('g', { class: 'main-islands' }, mainPaths),
-      showInset && ui.activeRegion === 'all'
-        ? svg('g', { class: 'okinawa-inset' }, insetGroupKids, insetPaths)
-        : null,
+      showInset ? svg('g', { class: 'okinawa-inset', transform: insetTransform }, insetGroupKids, insetPaths) : null,
     );
 
     // Interactive Okinawa inset label button (always >=44px tap target in HTML!)
@@ -679,6 +689,7 @@
 
   function buildLogTab(stats) {
     const years = stats.visitsByYear.map((y) => y.year);
+    if (ui.logYear !== 'all' && !years.includes(ui.logYear)) ui.logYear = 'all';
     const yearFilter = years.length
       ? el('div', { class: 'region-bar' },
           el('button', { type: 'button', class: 'reg-btn' + (ui.logYear === 'all' ? ' on' : ''), text: t('allYears'), onclick: () => { ui.logYear = 'all'; JP.render(); } }),
@@ -716,6 +727,7 @@
         const f = e.target.files && e.target.files[0];
         if (!f) return;
         try {
+          if (f.size > JP.store.MAX_IMPORT_BYTES) throw new Error(t('importTooLarge'));
           const text = await f.text();
           const res = await JP.store.importJsonText(text);
           JP.toast(t('importDone', { visits: res.visitsAdded || 0, prefs: res.prefecturesUpdated || 0 }));

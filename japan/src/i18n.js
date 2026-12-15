@@ -159,6 +159,7 @@
         photo_type: 'Choose a JPEG, PNG, WebP, or HEIC photo.',
         photo_dimensions: 'Photo dimensions are too large to process.',
         invalid_date: 'Choose a valid date (YYYY-MM-DD).',
+        prefecture_has_visits: 'This prefecture has dated visits. Delete them first to mark it Unvisited or Want to go.',
       },
     },
     ja: {
@@ -317,6 +318,7 @@
         photo_type: 'JPEG・PNG・WebP・HEIC形式の写真を選んでください。',
         photo_dimensions: '画像の解像度が大きすぎます。',
         invalid_date: '有効な日付（YYYY-MM-DD）を入力してください。',
+        prefecture_has_visits: '日付つきの訪問記録があります。「未訪問」や「行きたい」にするには、先に訪問記録を削除してください。',
       },
     },
   };

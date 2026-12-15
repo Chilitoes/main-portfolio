@@ -274,6 +274,7 @@
     },
 
     revokeAllPhotoUrls,
+    MAX_IMPORT_BYTES,
 
     async exportData() {
       if (S.isSignedIn()) {
@@ -325,7 +326,8 @@
         const nw = nv ? false : Boolean(cur.wantToGo || inc.wantToGo);
         let nn = cur.notes || '';
         if (inc.notes && inc.notes.trim()) {
-          if (!nn) nn = inc.notes;
+          // Same rule as the server's _merge_notes: keep the longer note when one contains the other.
+          if (!nn || inc.notes.includes(nn)) nn = inc.notes.slice(0, 1000);
           else if (!nn.includes(inc.notes)) nn = `${nn}\n${inc.notes}`.slice(0, 1000);
         }
         if (nv !== cur.visited || nw !== cur.wantToGo || nn !== cur.notes) {
