@@ -31,13 +31,20 @@
     lockU: !opts.answered, noRubyU: !!item.noruby,
   }));
 
-  // Choices 1-4 as one radio group. choice: string, or tokens (用法 sentences). Never word buttons.
+  // A word with its reading and short English meaning: 貸す（かす） to lend; to loan. w: [head, reading, meaning]
+  J.wordLine = (w) => el('span', { class: 'wm' },
+    el('span', { class: 'jp', lang: 'ja', text: w[0] + (w[1] ? `（${w[1]}）` : '') }), ' ',
+    el('span', { lang: 'en', text: t('meanTag') + w[2] }));
+
+  // Choices 1-4 as one radio group, numbered like a paper test. choice: string, or tokens (用法 sentences).
+  // Never word buttons. Once answered, each choice that is a real word shows its meaning (item.chm).
   J.choicesNode = (item, opts) => {
     const group = el('div', { class: 'choices', role: 'radiogroup', 'aria-label': t('choices') });
     const list = item.ch.map((c, i) => {
       const label = Array.isArray(c) ? J.text(c, { ruby: false }) : c;
       const b = el('button', { class: 'choice', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-i': i,
-        onclick: () => opts.onPick(i, b) }, el('span', { class: 'num', text: String(i + 1) }), el('span', { class: 'ct jp', lang: 'ja' }, label));
+        onclick: () => opts.onPick(i, b) }, el('span', { class: 'num', text: `${i + 1}.` }),
+        el('span', { class: 'cbody' }, el('span', { class: 'ct jp', lang: 'ja' }, label)));
       return b;
     });
     group.append(...list);
@@ -49,10 +56,21 @@
           b.disabled = true;
           b.classList.toggle('right', i === answer);
           b.classList.toggle('wrong', i === picked && i !== answer);
+          const w = item.chm && item.chm[i];
+          if (w && !b.querySelector('.cm')) b.lastChild.append(el('span', { class: 'cm' }, J.wordLine(w)));
         }
       });
     };
     return group;
+  };
+
+  // After answering: the target word's meaning and the sentence in English (the particle drill
+  // already showed its English before the choices).
+  J.meaningsNode = (item) => {
+    const rows = [];
+    if (item.tm) rows.push(el('dt', { text: t('meanWord') }), el('dd', {}, J.wordLine(item.tm)));
+    if (item.en && item.type !== 'particle') rows.push(el('dt', { text: t('meanSentence') }), el('dd', { lang: 'en', text: item.en }));
+    return rows.length ? el('dl', { class: 'mean' }, rows) : null;
   };
 
   // Questions imported from open banks carry src; each shows where it came from.
@@ -73,10 +91,13 @@
 
   function explanation(item, right, level) {
     const box = el('div', { class: 'explain ' + (right ? 'ok' : 'no'), role: 'status' },
-      el('p', { class: 'verdict' }, J.icon(right ? 'check' : 'x'), right ? t('right') : t('notQuite', { n: item.a + 1 })));
+      el('p', { class: 'verdict' }, el('span', { class: 'mark', 'aria-hidden': 'true', text: right ? '○' : '×' }),
+        right ? t('right') : t('notQuite', { n: item.a + 1 })));
     const ans = item.ch[item.a];
-    if (!right) box.append(el('p', { class: 'jp', lang: 'ja' }, t('answerIs'), ' ', Array.isArray(ans) ? J.text(ans, {}) : ans));
+    if (!right) box.append(el('p', {}, t('answerIs'), ' ', el('span', { class: 'jp', lang: 'ja' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
     if (item.full) box.append(el('p', { class: 'jp full', lang: 'ja' }, J.text(item.full, { tap: level, ruby: true })));
+    const mean = J.meaningsNode(item);
+    if (mean) box.append(mean);
     if (item.ex) box.append(el('p', { class: 'ex', lang: 'en', text: item.ex }));
     if (J.lang === 'ja' && item.ex) box.append(el('p', { class: 'fine', text: t('explainInEnglish') }));
     const src = J.sourceLine(item);

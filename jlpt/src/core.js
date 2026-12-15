@@ -9,7 +9,7 @@
   J.IS_LOCAL = IS_LOCAL;
   J.API = IS_LOCAL ? '/jlpt-api' : 'https://alston-b550mh.tail8c7cb3.ts.net/jlpt-api';
   J.DATA = 'data/';
-  J.DATA_V = '2026.12.4';
+  J.DATA_V = '2026.12.6';
   J.LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   J.READY_LEVELS = ['N5'];             // replaced at start by the levels data/meta.json has (app.js)
   const LANG_KEY = 'jlpt_lang';
@@ -84,25 +84,9 @@
     return n;
   };
   const ICONS = {
-    home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5',
-    practice: 'M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 17h5',
-    review: 'M4 7h12v12H4zM8 3h12v12',
-    test: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
-    more: 'M5 12h.01M12 12h.01M19 12h.01',
     speak: 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11',
-    plus: 'M12 5v14M5 12h14',
-    check: 'M5 12.5l4.5 4.5L19 7.5',
-    x: 'M6 6l12 12M18 6L6 18',
     back: 'M15 5l-7 7 7 7',
     next: 'M9 5l7 7-7 7',
-    play: 'M8 5.5v13l10-6.5z',
-    stop: 'M7 7h10v10H7z',
-    flame: 'M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .5 2 1.5 3 2.5 3 0-3-1-5 0-8z',
-    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
-    search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20',
-    book: 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14',
-    ear: 'M8 9a4 4 0 1 1 8 0c0 3-3 3.5-3 6.5a2.5 2.5 0 0 1-5 0M10.5 10a1.5 1.5 0 1 1 3 0',
-    lookup: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20M8 10.5h5',
   };
   J.icon = (name, size) => {
     const s = J.svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2,

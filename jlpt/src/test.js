@@ -319,7 +319,7 @@
         list.append(el('div', { class: 'q review-q ' + (right ? 'ok' : 'no') },
           el('p', { class: 'fine' }, el('b', { text: `${i + 1}. ` }), t('type_' + q.type), ' · ', answers[i] === null ? t('noAnswer') : right ? t('right') : t('wrong')),
           stem, isListen ? J.scriptNode(it, { practice: true, level: lv }) : null, c,
-          it.full ? el('p', { class: 'jp full', lang: 'ja' }, J.text(it.full, { tap: lv, ruby: true })) : null,
+          it.full ? el('p', { class: 'jp full', lang: 'ja' }, J.text(it.full, { tap: lv, ruby: true })) : null, J.meaningsNode(it),
           it.ex ? el('p', { class: 'ex', lang: 'en', text: it.ex }) : null,
           J.sourceLine(it),
           el('a', { class: 'fine', href: J.practiceHref(q.type), text: t('practiseType', { type: t('type_' + q.type) }) })));
