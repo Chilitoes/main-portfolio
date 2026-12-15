@@ -2,7 +2,9 @@
 // A slot holds settings, review cards, answer counts (per day, level and question type) and
 // test results. Signed in, changes are marked dirty and sent by J.sync (account.js).
 // Several tabs share a slot: before each write, and whenever another tab writes, the stored slot is
-// merged in, so one tab never overwrites what another saved (see absorb).
+// merged in, so one tab never overwrites what another saved (see absorb). An unsynced flag holds
+// the change's time or count (not just 1), so a tab that changes an item again keeps it unsynced
+// even when another tab has just synced and cleared the earlier version. Old flags of 1/true still count.
 (() => {
   'use strict';
   const J = window.J;
@@ -127,8 +129,8 @@
   S.pref = (k) => S.slot.prefs[k];
   S.setPref = (k, v) => {
     S.slot.prefs[k] = v;
-    S.slot.prefs.t = Date.now();
-    S.slot.dirty.prefs = true;
+    S.slot.prefs.t = Math.max(Date.now(), (S.slot.prefs.t || 0) + 1);
+    S.slot.dirty.prefs = S.slot.prefs.t;
     S.changed();
   };
   S.level = () => S.slot.prefs.level;
@@ -140,7 +142,7 @@
     c[1] += 1;
     if (right) c[0] += 1;
     S.slot.stats[k] = c;
-    S.slot.dirty.stats[k] = 1;
+    S.slot.dirty.stats[k] = c[1];
     S.changed();
   };
   // [day, level, qtype, right, total] over this device and the account's others.
@@ -165,7 +167,7 @@
     const now = Date.now();
     const prev = S.slot.cards[id];
     S.slot.cards[id] = { s: state, t: Math.max(now, prev ? prev.t + 1 : 0), lv: lv || (prev && prev.lv) };
-    S.slot.dirty.cards[id] = 1;
+    S.slot.dirty.cards[id] = S.slot.cards[id].t;
     S.changed();
   };
   S.removeCard = (id) => {

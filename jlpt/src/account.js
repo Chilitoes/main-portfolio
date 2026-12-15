@@ -171,8 +171,8 @@
     }
     const slot = J.store.slot;
     if (!slot.prefs.level && g.prefs.level) {
-      slot.prefs = { ...g.prefs, t: Date.now() };
-      slot.dirty.prefs = true;
+      slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (slot.prefs.t || 0) + 1) };
+      slot.dirty.prefs = slot.prefs.t;
     }
     J.store.resetGuest();
     J.store.saveNow();
