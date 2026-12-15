@@ -1,6 +1,10 @@
 // Progress on this device: one slot for the guest and one per signed-in account.
 // A slot holds settings, review cards, answer counts (per day, level and question type) and
 // test results. Signed in, changes are marked dirty and sent by J.sync (account.js).
+// Several tabs share a slot: before each write, and whenever another tab writes, the stored slot is
+// merged in, so one tab never overwrites what another saved (see absorb). An unsynced flag holds
+// the change's time or count (not just 1), so a tab that changes an item again keeps it unsynced
+// even when another tab has just synced and cleared the earlier version. Old flags of 1/true still count.
 (() => {
   'use strict';
   const J = window.J;
@@ -19,19 +23,70 @@
       dirty: { cards: {}, stats: {}, results: {}, prefs: false },
     };
   }
-  function read(key) {
+  const getRaw = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  function parse(raw) {
     try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const s = JSON.parse(raw);
-        if (s && s.v === 1) return Object.assign(blank(), s);
-      }
+      const s = raw && JSON.parse(raw);
+      if (s && s.v === 1) return Object.assign(blank(), s);
     } catch {}
-    return blank();
+    return null;
+  }
+  const read = (key) => parse(getRaw(key)) || blank();
+
+  // ── Tabs sharing a slot ─────────────────────────────────────────────────────
+  // base is the slot as this tab last read or wrote it. A value this tab changed since base keeps
+  // this tab's version; anything else takes the stored version (another tab's change).
+  let base = null;
+  let baseRaw = null;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const pick = (mine, was, disk, both) => {
+    if (same(mine, was)) return disk;
+    if (same(disk, was) || !both) return mine;
+    return both(mine, disk, was);
+  };
+  function mergeMap(mine = {}, was = {}, disk = {}, both) {
+    const out = {};
+    for (const k of new Set([...Object.keys(mine), ...Object.keys(was), ...Object.keys(disk)])) {
+      const v = pick(mine[k], was[k], disk[k], both);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  const newer = (m, d) => (!d || (m && m.t >= d.t) ? m : d);
+  const addCounts = (m = [0, 0], d = [0, 0], w = [0, 0]) => [0, 1].map((i) => d[i] + m[i] - w[i]);
+  // Folds the stored slot into this tab's slot in place (J.sync holds the slot object across awaits).
+  function absorb(disk) {
+    const s = S.slot;
+    const was = base || blank();
+    for (const k of new Set([...Object.keys(s), ...Object.keys(disk)])) {
+      if (k === 'dirty') continue;
+      if (k === 'cards') s.cards = mergeMap(s.cards, was.cards, disk.cards, newer);
+      else if (k === 'stats') s.stats = mergeMap(s.stats, was.stats, disk.stats, addCounts);
+      else if (k === 'prefs') {
+        const mineFirst = (s.prefs.t || 0) >= (disk.prefs.t || 0);
+        s.prefs = mergeMap(s.prefs, was.prefs, disk.prefs, (m, d) => (mineFirst ? m : d));
+        s.prefs.t = Math.max(s.prefs.t || 0, disk.prefs.t || 0);
+      } else if (k === 'seq') s.seq = pick(s.seq, was.seq, disk.seq, Math.max);
+      else if (s[k] && typeof s[k] === 'object') s[k] = mergeMap(s[k], was[k], disk[k]);
+      else s[k] = pick(s[k], was[k], disk[k]);
+    }
+    const d = s.dirty, wd = was.dirty, dd = disk.dirty;
+    for (const k of ['cards', 'stats', 'results']) d[k] = mergeMap(d[k], wd[k], dd[k]);
+    d.prefs = pick(d.prefs, wd.prefs, dd.prefs, (m, x) => m || x);
+  }
+  function setBase(raw) {
+    baseRaw = raw;
+    base = parse(raw) || JSON.parse(JSON.stringify(S.slot));
+  }
+  function load(key) {
+    const raw = getRaw(key);
+    S.slot = parse(raw) || blank();
+    setBase(raw);
   }
 
-  const S = { key: GUEST, slot: read(GUEST) };
+  const S = { key: GUEST, slot: null };
   J.store = S;
+  load(GUEST);
   let saveTimer = null;
   S.save = () => {
     clearTimeout(saveTimer);
@@ -39,8 +94,20 @@
   };
   S.saveNow = () => {
     clearTimeout(saveTimer);
-    try { localStorage.setItem(S.key, JSON.stringify(S.slot)); } catch { J.toast(J.t('storageLocalFull')); }
+    const raw = getRaw(S.key);
+    if (raw !== baseRaw) absorb(parse(raw) || blank());
+    const out = JSON.stringify(S.slot);
+    try { localStorage.setItem(S.key, out); setBase(out); } catch { J.toast(J.t('storageLocalFull')); }
   };
+  // Another tab saved this slot: take its changes now, keeping this tab's own unsaved ones.
+  window.addEventListener('storage', (e) => {
+    if (e.storageArea !== localStorage || (e.key !== null && e.key !== S.key)) return;
+    const raw = getRaw(S.key);
+    if (raw === baseRaw) return;
+    absorb(parse(raw) || blank());
+    setBase(raw);
+    document.dispatchEvent(new CustomEvent('jlpt-stored'));
+  });
   // Leaving or hiding the page writes at once, so a batched save is never lost.
   window.addEventListener('pagehide', () => S.saveNow());
   document.addEventListener('visibilitychange', () => { if (document.hidden) S.saveNow(); });
@@ -48,7 +115,7 @@
   S.use = (userId, { save = true } = {}) => {
     if (save) S.saveNow(); else clearTimeout(saveTimer);
     S.key = slotKey(userId);
-    S.slot = read(S.key);
+    load(S.key);
   };
   S.guestHasProgress = () => {
     const g = read(GUEST);
@@ -62,8 +129,8 @@
   S.pref = (k) => S.slot.prefs[k];
   S.setPref = (k, v) => {
     S.slot.prefs[k] = v;
-    S.slot.prefs.t = Date.now();
-    S.slot.dirty.prefs = true;
+    S.slot.prefs.t = Math.max(Date.now(), (S.slot.prefs.t || 0) + 1);
+    S.slot.dirty.prefs = S.slot.prefs.t;
     S.changed();
   };
   S.level = () => S.slot.prefs.level;
@@ -75,7 +142,7 @@
     c[1] += 1;
     if (right) c[0] += 1;
     S.slot.stats[k] = c;
-    S.slot.dirty.stats[k] = 1;
+    S.slot.dirty.stats[k] = c[1];
     S.changed();
   };
   // [day, level, qtype, right, total] over this device and the account's others.
@@ -100,7 +167,7 @@
     const now = Date.now();
     const prev = S.slot.cards[id];
     S.slot.cards[id] = { s: state, t: Math.max(now, prev ? prev.t + 1 : 0), lv: lv || (prev && prev.lv) };
-    S.slot.dirty.cards[id] = 1;
+    S.slot.dirty.cards[id] = S.slot.cards[id].t;
     S.changed();
   };
   S.removeCard = (id) => {

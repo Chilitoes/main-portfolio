@@ -47,7 +47,7 @@
         el('span', { class: 'cbody' }, el('span', { class: 'ct jp', lang: 'ja' }, label)));
       return b;
     });
-    group.append(...list);
+    J.append(group, ...list);
     group.mark = (picked, answer) => {
       list.forEach((b, i) => {
         b.setAttribute('aria-checked', String(i === picked));
@@ -57,7 +57,7 @@
           b.classList.toggle('right', i === answer);
           b.classList.toggle('wrong', i === picked && i !== answer);
           const w = item.chm && item.chm[i];
-          if (w && !b.querySelector('.cm')) b.lastChild.append(el('span', { class: 'cm' }, J.wordLine(w)));
+          if (w && !b.querySelector('.cm')) J.append(b.lastChild, el('span', { class: 'cm' }, J.wordLine(w)));
         }
       });
     };
@@ -94,14 +94,14 @@
       el('p', { class: 'verdict' }, el('span', { class: 'mark', 'aria-hidden': 'true', text: right ? '○' : '×' }),
         right ? t('right') : t('notQuite', { n: item.a + 1 })));
     const ans = item.ch[item.a];
-    if (!right) box.append(el('p', {}, t('answerIs'), ' ', el('span', { class: 'jp', lang: 'ja' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
-    if (item.full) box.append(el('p', { class: 'jp full', lang: 'ja' }, J.text(item.full, { tap: level, ruby: true })));
+    if (!right) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: 'jp', lang: 'ja' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
+    if (item.full) J.append(box, el('p', { class: 'jp full', lang: 'ja' }, J.text(item.full, { tap: level, ruby: true })));
     const mean = J.meaningsNode(item);
-    if (mean) box.append(mean);
-    if (item.ex) box.append(el('p', { class: 'ex', lang: 'en', text: item.ex }));
-    if (J.lang === 'ja' && item.ex) box.append(el('p', { class: 'fine', text: t('explainInEnglish') }));
+    if (mean) J.append(box, mean);
+    if (item.ex) J.append(box, el('p', { class: 'ex', lang: 'en', text: item.ex }));
+    if (J.lang === 'ja' && item.ex) J.append(box, el('p', { class: 'fine', text: t('explainInEnglish') }));
     const src = J.sourceLine(item);
-    if (src) box.append(src);
+    if (src) J.append(box, src);
     return box;
   }
 
@@ -110,9 +110,9 @@
   J.practiceQuestion = (item, opts) => {
     const wrap = el('div', { class: 'q' });
     let stem = opts.stem === undefined ? J.stemNode(item, { practice: true, level: opts.level, answered: false }) : opts.stem;
-    if (stem) wrap.append(stem);
+    if (stem) J.append(wrap, stem);
     // A particle drill shows its English sentence first: it says which particle is meant (も = too).
-    if (item.type === 'particle' && item.en) wrap.append(el('p', { class: 'fine en-hint', lang: 'en', text: item.en }));
+    if (item.type === 'particle' && item.en) J.append(wrap, el('p', { class: 'fine en-hint', lang: 'en', text: item.en }));
     let done = false;
     const choices = J.choicesNode(item, { onPick: (i) => {
       if (done) return;
@@ -127,10 +127,10 @@
         stem = fresh;
       }
       const ex = explanation(item, right, opts.level);
-      wrap.append(ex);
+      J.append(wrap, ex);
       if (opts.onAnswered) opts.onAnswered(right, wrap);
     } });
-    wrap.append(choices);
+    J.append(wrap, choices);
     return wrap;
   };
 
@@ -138,7 +138,7 @@
   J.passageNode = (block, opts) => {
     const blanks = {};
     const body = el('div', { class: 'passage jp', lang: 'ja' });
-    const draw = () => body.replaceChildren(...[
+    const draw = () => J.replace(body, ...[
       block.title ? el('h3', { class: 'ptitle' }, block.title) : null,
       ...block.text.map((line) => (line.length ? el('p', {}, J.text(line, { tap: opts.practice ? opts.level : null, ruby: !!opts.practice, blanks })) : el('p', { class: 'gap' })))].filter(Boolean));
     draw();

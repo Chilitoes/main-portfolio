@@ -11,21 +11,21 @@
   // be looked up yet), noRubyU: bool (no furigana on the underlined target), blanks: {n: text} }
   J.text = (tokens, opts = {}) => {
     const frag = document.createDocumentFragment();
-    for (const tk of tokens || []) frag.append(tokenNode(tk, opts, false));
+    for (const tk of tokens || []) J.append(frag, tokenNode(tk, opts, false));
     return frag;
   };
   function rubyNode(tk) {
     const r = el('ruby');
     for (const part of tk.r) {
-      if (part.length === 1) r.append(part[0]);
-      else r.append(part[0], el('rp', { text: '(' }), el('rt', { text: part[1] }), el('rp', { text: ')' }));
+      if (part.length === 1) J.append(r, part[0]);
+      else J.append(r, part[0], el('rp', { text: '(' }), el('rt', { text: part[1] }), el('rp', { text: ')' }));
     }
     return r;
   }
   function tokenNode(tk, opts, inU) {
     if (tk.u) {
       const u = el('span', { class: 'target' });
-      for (const x of tk.u) u.append(tokenNode(x, opts, true));
+      for (const x of tk.u) J.append(u, tokenNode(x, opts, true));
       return u;
     }
     if (tk.b !== undefined) {
@@ -56,7 +56,7 @@
     J.openSheet('w-title', (sheet) => {
       const render = () => {
         const top = stack[stack.length - 1];
-        sheet.replaceChildren(...(top.kind === 'kanji' ? kanjiPanel(top.c, lex, level, back) : wordPanel(top.tk, lex, level, openKanji)));
+        J.replace(sheet, ...(top.kind === 'kanji' ? kanjiPanel(top.c, lex, level, back) : wordPanel(top.tk, lex, level, openKanji)));
         const f = sheet.querySelector('h2');
         if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); }
       };
@@ -149,16 +149,16 @@
   async function drawStrokes(c, box) {
     let d;
     try { d = await J.load(`strokes/${c.codePointAt(0).toString(16).padStart(5, '0')}.json`); } catch {
-      box.replaceChildren(el('p', { class: 'fine', text: t('noStrokes') }));
+      J.replace(box, el('p', { class: 'fine', text: t('noStrokes') }));
       return;
     }
     const svg = J.svg('svg', { viewBox: '0 0 109 109', class: 'kvg', role: 'img', 'aria-label': t('strokeOrderOf', { c }) });
-    svg.append(J.svg('path', { d: 'M54.5 4v101M4 54.5h101', class: 'guide' }));
+    J.append(svg, J.svg('path', { d: 'M54.5 4v101M4 54.5h101', class: 'guide' }));
     const paths = d.p.map((p) => J.svg('path', { d: p, class: 'stroke' }));
-    svg.append(...paths);
-    d.n.forEach(([x, y], i) => { const n = J.svg('text', { x, y, class: 'num' }); n.textContent = String(i + 1); svg.append(n); });
+    J.append(svg, ...paths);
+    d.n.forEach(([x, y], i) => { const n = J.svg('text', { x, y, class: 'num' }); n.textContent = String(i + 1); J.append(svg, n); });
     const replay = el('button', { class: 'btn', type: 'button', text: t('replayStrokes'), onclick: () => animate() });
-    box.replaceChildren(svg, el('p', { class: 'fine', text: t('strokeCount', { n: paths.length }) }), replay);
+    J.replace(box, svg, el('p', { class: 'fine', text: t('strokeCount', { n: paths.length }) }), replay);
     function animate() {
       let delay = 0;
       for (const p of paths) {

@@ -171,8 +171,8 @@
     }
     const slot = J.store.slot;
     if (!slot.prefs.level && g.prefs.level) {
-      slot.prefs = { ...g.prefs, t: Date.now() };
-      slot.dirty.prefs = true;
+      slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (slot.prefs.t || 0) + 1) };
+      slot.dirty.prefs = slot.prefs.t;
     }
     J.store.resetGuest();
     J.store.saveNow();
@@ -187,7 +187,7 @@
     const tests = Object.keys(g.results).length;
     J.openSheet('mv-title', (sheet) => {
       const err = el('p', { class: 'err', role: 'alert', hidden: true });
-      sheet.append(
+      J.append(sheet,
         el('h2', { id: 'mv-title', text: t('moveTitle') }),
         el('p', { text: t('moveBody', { cards: n, answers, tests }) }),
         err,
@@ -256,13 +256,13 @@
         client_id: cfg.googleClientId,
         callback: (r) => { if (r && r.credential) signInWith(r.credential, errNode); },
       });
-      slot.replaceChildren();
+      J.replace(slot);
       window.google.accounts.id.renderButton(slot, {
         theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: J.lang,
         width: Math.min(320, Math.max(240, slot.clientWidth || 300)),
       });
     } catch (e) {
-      if (slot.isConnected) slot.replaceChildren(el('p', { class: 'fine', text: e.info ? J.errText(e) : t(['gLoadFailed', 'gNotSetUp'].includes(e.message) ? e.message : 'gCouldntLoad') }));
+      if (slot.isConnected) J.replace(slot, el('p', { class: 'fine', text: e.info ? J.errText(e) : t(['gLoadFailed', 'gNotSetUp'].includes(e.message) ? e.message : 'gCouldntLoad') }));
     }
   }
 
@@ -309,7 +309,7 @@
   function showCode(code, replaced, onDone) {
     J.openSheet('rc-title', (sheet) => {
       const box = el('p', { class: 'code', id: 'rc-code', text: code });
-      sheet.append(
+      J.append(sheet,
         el('h2', { id: 'rc-title', text: t('codeTitle') }),
         el('p', { text: t('codeNote') }), box,
         el('button', { class: 'btn', type: 'button', id: 'rc-copy', text: t('copy'), onclick: async () => {
@@ -335,11 +335,11 @@
     if (A.user) return accountView(main);
     const back = el('a', { class: 'btn quiet', href: '#/account', text: t('back') });
     const wrap = el('div', { class: 'narrow stack' });
-    main.append(wrap);
+    J.append(main, wrap);
     if (!mode) {
       const gErr = el('p', { class: 'err', role: 'alert', hidden: true });
       const gSlot = el('div', { class: 'gslot' });
-      wrap.append(
+      J.append(wrap,
         el('h1', { text: t('signInTitle') }),
         el('p', { text: t('signInWhy') }),
         el('p', { class: 'fine', text: t('guestNote') }),
@@ -353,7 +353,7 @@
     }
     if (mode === 'login') {
       const u = nameInput('pw-user'), p = pwInput('current-password', 'pw-pass');
-      wrap.append(authForm({
+      J.append(wrap, authForm({
         title: t('signInTitle'), submitText: t('signIn'),
         fields: [field(t('username'), u), field(t('password'), p)],
         onSubmit: async () => {
@@ -369,7 +369,7 @@
     }
     if (mode === 'signup') {
       const u = nameInput('su-user'), p1 = pwInput('new-password', 'su-pass'), p2 = pwInput('new-password', 'su-pass2');
-      wrap.append(authForm({
+      J.append(wrap, authForm({
         title: t('createAccount'), lede: t('signUpLede'), submitText: t('createBtn'),
         fields: [field(t('username'), u, t('usernameHint')), field(t('password'), p1, t('passwordHint')), field(t('passwordAgain'), p2)],
         onSubmit: async () => {
@@ -385,7 +385,7 @@
     }
     const u = nameInput('rc-user'), p1 = pwInput('new-password', 'rc-pass'), p2 = pwInput('new-password', 'rc-pass2');
     const code = el('input', { type: 'text', id: 'rc-input', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', maxlength: 40 });
-    wrap.append(authForm({
+    J.append(wrap, authForm({
       title: t('forgotTitle'), lede: t('forgotLede'), submitText: t('resetBtn'),
       fields: [field(t('username'), u), field(t('recoveryCode'), code), field(t('newPassword'), p1, t('passwordHint')), field(t('newPasswordAgain'), p2)],
       onSubmit: async () => {
@@ -415,8 +415,8 @@
     };
     document.addEventListener('jlpt-synced', onSynced);
     const box = el('div', { class: 'narrow stack' });
-    main.append(box);
-    const show = () => box.replaceChildren(
+    J.append(main, box);
+    const show = () => J.replace(box,
       el('h1', { text: t('yourAccount') }),
       el('div', { class: 'card stack' },
         el('div', { class: 'who' }, el('b', { text: A.user.name }), el('span', { class: 'dim', text: pw ? t('usernameAccount') : A.user.email })),
@@ -432,7 +432,7 @@
         el('button', { class: 'btn quiet red', type: 'button', text: t('deleteAccount'), onclick: confirmDelete })));
     const changePassword = () => {
       const cur = pwInput('current-password', 'cp-cur'), n1 = pwInput('new-password', 'cp-new'), n2 = pwInput('new-password', 'cp-new2');
-      box.replaceChildren(authForm({
+      J.replace(box, authForm({
         title: t('changePassword'), lede: t('changePasswordSub'), submitText: t('savePassword'),
         fields: [hiddenUsername(), field(t('currentPassword'), cur), field(t('newPassword'), n1, t('passwordHint')), field(t('newPasswordAgain'), n2)],
         onSubmit: async () => {
@@ -449,7 +449,7 @@
     };
     const newCode = () => {
       const cur = pwInput('current-password', 'nc-cur');
-      box.replaceChildren(authForm({
+      J.replace(box, authForm({
         title: t('newCodeBtn'), lede: t('newCodeSub'), submitText: t('makeCode'),
         fields: [hiddenUsername(), field(t('currentPassword'), cur)],
         onSubmit: async () => {
@@ -465,7 +465,7 @@
       const pass = pwInput('current-password', 'del-pass');
       const err = el('p', { class: 'err', role: 'alert', hidden: true });
       const go = el('button', { class: 'btn danger', type: 'submit', id: 'del-go', text: t('deleteEverything') });
-      box.replaceChildren(el('form', { class: 'stack card', novalidate: true, onsubmit: async (e) => {
+      J.replace(box, el('form', { class: 'stack card', novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
         if (pw && !pass.value) { err.textContent = t('needPassword'); err.hidden = false; return; }
         go.disabled = true;
