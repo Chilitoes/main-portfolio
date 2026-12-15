@@ -74,6 +74,11 @@
     return node;
   }
   J.el = el;
+  // The browser's own append() / replaceChildren() print null and false as text ("nullnull").
+  // Views use these instead: they flatten arrays and drop null, undefined and false children.
+  const kids = (list) => list.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false);
+  J.append = (node, ...list) => { node.append(...kids(list)); return node; };
+  J.replace = (node, ...list) => { node.replaceChildren(...kids(list)); return node; };
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   J.SVG_NS = SVG_NS;
@@ -91,7 +96,7 @@
   J.icon = (name, size) => {
     const s = J.svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', width: size || 22, height: size || 22 });
-    s.append(J.svg('path', { d: ICONS[name] }));
+    J.append(s, J.svg('path', { d: ICONS[name] }));
     return s;
   };
 
@@ -115,7 +120,7 @@
     sheetLocked = opts.locked || (() => false);
     const sheet = el('div', { class: 'sheet' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': labelId });
     const scrim = el('div', { class: 'scrim', onclick: (e) => { if (e.target === scrim && !sheetLocked()) J.closeSheet(); } }, sheet);
-    sheetRoot().replaceChildren(scrim);
+    J.replace(sheetRoot(), scrim);
     document.body.classList.add('sheet-open');
     build(sheet);
     const first = sheet.querySelector('[autofocus], input, textarea, button');
@@ -125,7 +130,7 @@
   J.closeSheet = () => {
     const root = sheetRoot();
     if (!root.firstChild) return;
-    root.replaceChildren();
+    J.replace(root);
     document.body.classList.remove('sheet-open');
     if (sheetReturnFocus && sheetReturnFocus.isConnected) sheetReturnFocus.focus({ preventScroll: true });
     sheetReturnFocus = null;
@@ -214,11 +219,11 @@
     J.current = name in J.views ? name : 'home';
     J.renderShell();
     const main = document.getElementById('main');
-    main.replaceChildren();
+    J.replace(main);
     window.scrollTo(0, 0);
     Promise.resolve(view(main, ...args)).catch((e) => {
       console.error(e);
-      main.replaceChildren(el('div', { class: 'card' }, el('p', { text: J.t('loadFailed') }),
+      J.replace(main, el('div', { class: 'card' }, el('p', { text: J.t('loadFailed') }),
         el('button', { class: 'btn', type: 'button', text: J.t('tryAgain'), onclick: () => J.route() })));
     });
   };

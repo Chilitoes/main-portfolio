@@ -31,17 +31,17 @@
     const nav = el('nav', { class: 'tabs', 'aria-label': t('mainNav') }, TABS.map((name) =>
       el('a', { href: '#/' + name, class: 'tab' + (tab === name ? ' on' : ''), 'aria-current': tab === name ? 'page' : null },
         el('span', { text: t('tab_' + name) }), name === 'review' && due > 0 ? el('span', { class: 'badge', text: due > 99 ? '99+' : due }) : null)));
-    app.replaceChildren(header, el('main', { id: 'main', tabindex: '-1' }), nav);
+    J.replace(app, header, el('main', { id: 'main', tabindex: '-1' }), nav);
     J.setFocus(false);
   };
-  document.addEventListener('jlpt-synced', () => { if (J.current && !J.sheetOpen()) refreshBadge(); });
+  for (const ev of ['jlpt-synced', 'jlpt-stored']) document.addEventListener(ev, () => { if (J.current && !J.sheetOpen()) refreshBadge(); });
   function refreshBadge() {
     const tab = document.querySelector('.tab[href="#/review"]');
     if (!tab) return;
     const due = J.srs.due().length;
     let b = tab.querySelector('.badge');
     if (!due) { if (b) b.remove(); return; }
-    if (!b) { b = el('span', { class: 'badge' }); tab.append(b); }
+    if (!b) { b = el('span', { class: 'badge' }); J.append(tab, b); }
     b.textContent = due > 99 ? '99+' : String(due);
   }
 
@@ -58,7 +58,7 @@
   // ── First run ───────────────────────────────────────────────────────────────
 
   J.views.start = (main) => {
-    main.append(el('div', { class: 'narrow stack' },
+    J.append(main, el('div', { class: 'narrow stack' },
       el('h1', { text: t('welcomeTitle') }),
       el('p', { text: t('welcomeBody') }),
       el('p', { class: 'fine', text: t('unofficialShort') }),
@@ -97,7 +97,7 @@
       const strong = pct('N5') >= 0.7 && pct('N4') >= 0.6;
       const suggest = strong && J.READY_LEVELS.includes('N4') ? 'N4' : 'N5';
       const other = suggest === 'N4' ? 'N5' : 'N4';
-      main.replaceChildren(el('div', { class: 'narrow stack', id: 'placement-result' },
+      J.replace(main, el('div', { class: 'narrow stack', id: 'placement-result' },
         el('h1', { text: t('placementDone') }),
         el('div', { class: 'card stack' },
           ['N5', 'N4'].filter((lv) => score[lv]).map((lv) => el('p', {}, el('b', { text: lv + ': ' }), t('rightOf', { r: score[lv][0], n: score[lv][1] }))),
@@ -122,7 +122,7 @@
         el('p', { class: 'qtype', text: typeName(it.type) }),
         J.stemNode(it, { practice: false }), c);
     }));
-    main.append(el('div', { class: 'narrow stack' },
+    J.append(main, el('div', { class: 'narrow stack' },
       el('div', { class: 'sticky-bar' }, el('h1', { text: t('placementTitle') }), timer),
       el('p', { text: t('placementHow', { n: items.length, m: data.minutes }) }),
       list,
@@ -142,7 +142,7 @@
     const streak = S.streak();
     const exam = J.nextExam(S.pref('exam'));
     const today = S.allStats().filter((r) => r[0] === J.today()).reduce((a, r) => a + Number(r[4]), 0);
-    main.append(
+    J.append(main,
       el('div', { class: 'hero' },
         el('h1', { text: t('homeTitle', { lv }) }),
         el('p', { class: 'fine', text: t('homeSub') })),
@@ -177,7 +177,7 @@
         el('span', { class: 'fine', text: t('nQuestions', { n: count }) })), J.icon('next'));
     const vocab = J.VOCAB_TYPES.filter((q) => drills[q]);
     const grammar = J.GRAMMAR_TYPES.filter((q) => drills[q]);
-    main.append(pageHead(t('practiceTitle', { lv }), t('practiceLede')),
+    J.append(main, pageHead(t('practiceTitle', { lv }), t('practiceLede')),
       el('h2', { text: t('sec_vocab') }), el('div', { class: 'list' }, vocab.map((q) => row(q, `#/drill/${q}`, drills[q].length))),
       el('h2', { text: t('sec_grammar') }), el('div', { class: 'list' }, grammar.map((q) => row(q, `#/drill/${q}`, q === 'textg' ? drills[q].reduce((a, b) => a + b.qs.length, 0) : drills[q].length))),
       el('h2', { text: t('sec_reading_listening') }),
@@ -237,10 +237,10 @@
     let i = 0;
     let right = 0;
     const box = el('div', { class: 'narrow stack' });
-    main.append(pageHead(typeName(qtype), t('typeHelp_' + qtype), '#/practice'), box);
+    J.append(main, pageHead(typeName(qtype), t('typeHelp_' + qtype), '#/practice'), box);
     const next = () => {
       if (i >= items.length) {
-        box.replaceChildren(el('div', { class: 'card stack', id: 'drill-done' },
+        J.replace(box, el('div', { class: 'card stack', id: 'drill-done' },
           el('h2', { text: t('setDone') }), el('p', { class: 'big-note', text: t('rightOf', { r: right, n: items.length }) }),
           el('button', { class: 'btn primary', type: 'button', text: t('anotherSet'), onclick: () => J.route() }),
           el('a', { class: 'btn', href: '#/practice', text: t('backToPractice') })));
@@ -248,11 +248,11 @@
       }
       const item = items[i];
       const nextBtn = el('button', { class: 'btn primary', type: 'button', id: 'next-q', text: i + 1 < items.length ? t('nextQ') : t('seeScore'), onclick: () => { i++; next(); window.scrollTo(0, 0); } });
-      box.replaceChildren(...[
+      J.replace(box, ...[
         el('p', { class: 'progress-line' }, el('span', { text: t('qOfN', { i: i + 1, n: items.length }) }), furiganaSwitch()),
         qtype === 'usage' ? el('p', { class: 'stem jp big', lang: 'ja' }, J.text(item.q, { tap: lv, ruby: true })) : null,
         el('p', { class: 'fine', text: t('ask_' + qtype) }),
-        J.practiceQuestion(item, { level: lv, qtype, stem: qtype === 'usage' ? null : undefined, onAnswered: (ok, wrap) => { if (ok) right++; wrap.append(nextBtn); nextBtn.focus({ preventScroll: true }); } }),
+        J.practiceQuestion(item, { level: lv, qtype, stem: qtype === 'usage' ? null : undefined, onAnswered: (ok, wrap) => { if (ok) right++; J.append(wrap, nextBtn); nextBtn.focus({ preventScroll: true }); } }),
       ].filter(Boolean));
     };
     next();
@@ -269,18 +269,18 @@
       const label = qtype === 'textg' ? `（${q.qt}）` : `${k + 1}. `;
       const stem = qtype === 'textg' ? el('p', { class: 'stem jp', lang: 'ja', text: label })
         : el('p', { class: 'stem jp', lang: 'ja' }, label, J.text(q.q, { tap: lv, ruby: true }));
-      qs.append(J.practiceQuestion(q, { level: lv, qtype: block.type, stem, onAnswered: (ok) => {
+      J.append(qs, J.practiceQuestion(q, { level: lv, qtype: block.type, stem, onAnswered: (ok) => {
         if (ok) right++;
         if (qtype === 'textg') body.fillBlank(q.qt, q.ch[q.a]);
         if (--left === 0) {
-          done.replaceChildren(el('p', { class: 'big-note', text: t('rightOf', { r: right, n: block.qs.length }) }),
+          J.replace(done, el('p', { class: 'big-note', text: t('rightOf', { r: right, n: block.qs.length }) }),
             el('a', { class: 'btn primary', href: againHref, text: t('anotherPassage'), onclick: () => { if (location.hash === againHref) J.route(); } }),
             el('a', { class: 'btn', href: backHref, text: t('back') }));
           done.hidden = false;
         }
       } }));
     });
-    main.append(pageHead(typeName(qtype === 'textg' ? 'textg' : block.type), t('tapWordsHint'), backHref),
+    J.append(main, pageHead(typeName(qtype === 'textg' ? 'textg' : block.type), t('tapWordsHint'), backHref),
       el('div', { class: 'reader' }, el('div', { class: 'reader-text' }, furiganaSwitch(), body), el('div', { class: 'reader-qs' }, qs, done)));
   }
 
@@ -296,7 +296,7 @@
       const nextOne = list[(list.indexOf(block) + 1) % list.length];
       return passageSession(main, lv, 'reading', block, '#/reading/' + nextOne.id, '#/reading');
     }
-    main.append(pageHead(t('readingTitle'), t('readingLede'), '#/practice'),
+    J.append(main, pageHead(t('readingTitle'), t('readingLede'), '#/practice'),
       el('div', { class: 'list' }, list.map((b, k) => {
         const seen = b.qs.every((q) => J.store.itemState(q.id) !== undefined);
         return el('a', { class: 'row-link', href: '#/reading/' + b.id },
@@ -333,10 +333,10 @@
     const ruby = !!opts.practice;
     const sp = { M: t('spM'), F: t('spF'), N: '' };
     const box = el('div', { class: 'script jp', lang: 'ja' });
-    if (it.scene) box.append(el('p', { class: 'scene' }, J.text(it.sceneTk, { tap, ruby })));
-    for (const ln of it.lines) box.append(el('p', {}, sp[ln.sp] ? el('b', { class: 'sp', text: sp[ln.sp] + '：' }) : null, J.text(ln.tk, { tap, ruby })));
+    if (it.scene) J.append(box, el('p', { class: 'scene' }, J.text(it.sceneTk, { tap, ruby })));
+    for (const ln of it.lines) J.append(box, el('p', {}, sp[ln.sp] ? el('b', { class: 'sp', text: sp[ln.sp] + '：' }) : null, J.text(ln.tk, { tap, ruby })));
     if (it.type === 'lutter' || it.type === 'lquick') {
-      box.append(el('ol', { class: 'spoken' }, it.chTk.map((c) => el('li', {}, J.text(c, { tap, ruby })))));
+      J.append(box, el('ol', { class: 'spoken' }, it.chTk.map((c) => el('li', {}, J.text(c, { tap, ruby })))));
     }
     return box;
   };
@@ -348,11 +348,11 @@
     const lv = S.level();
     const list = await J.levelData(lv, 'listening');
     if (!id) {
-      main.append(pageHead(t('listeningTitle'), t('listeningLede'), '#/practice'));
+      J.append(main, pageHead(t('listeningTitle'), t('listeningLede'), '#/practice'));
       for (const q of J.LISTEN_TYPES) {
         const items = list.filter((x) => x.type === q);
         if (!items.length) continue;
-        main.append(el('h2', { text: typeName(q) }), el('p', { class: 'fine', text: t('typeHelp_' + q) }),
+        J.append(main, el('h2', { text: typeName(q) }), el('p', { class: 'fine', text: t('typeHelp_' + q) }),
           el('div', { class: 'list' }, items.map((it, k) => el('a', { class: 'row-link', href: '#/listening/' + it.id },
             el('span', { class: 'rl-main' }, el('b', { text: t('itemN', { n: k + 1 }) }), el('span', { class: 'fine jp', lang: 'ja', text: it.type === 'lquick' ? '' : it.qt })),
             J.store.itemState(it.id) !== undefined ? el('span', { class: 'chip ok', text: t('done') }) : null, J.icon('next')))));
@@ -374,18 +374,18 @@
       playBtn.textContent = t('playAgain');
       status.textContent = '';
     } }, t('play'));
-    main.append(pageHead(typeName(it.type), t('typeHelp_' + it.type), '#/listening'));
+    J.append(main, pageHead(typeName(it.type), t('typeHelp_' + it.type), '#/listening'));
     const box = el('div', { class: 'narrow stack' });
-    main.append(box);
-    if (!hasVoice) box.append(el('div', { class: 'card note', id: 'no-voice' }, el('p', { text: t('noVoice') })));
-    else box.append(el('div', { class: 'row2' }, playBtn), status);
-    if (!hasVoice) scriptBox.append(J.scriptNode(it, { practice: true, level: lv }));
-    box.append(scriptBox);
-    if (it.type === 'ltask' || it.type === 'lpoint') box.append(el('p', { class: 'stem jp', lang: 'ja', text: it.qt }));
-    box.append(J.practiceQuestion(J.listenChoices(it), { level: lv, qtype: it.type, stem: null, onAnswered: (ok, wrap) => {
+    J.append(main, box);
+    if (!hasVoice) J.append(box, el('div', { class: 'card note', id: 'no-voice' }, el('p', { text: t('noVoice') })));
+    else J.append(box, el('div', { class: 'row2' }, playBtn), status);
+    if (!hasVoice) J.append(scriptBox, J.scriptNode(it, { practice: true, level: lv }));
+    J.append(box, scriptBox);
+    if (it.type === 'ltask' || it.type === 'lpoint') J.append(box, el('p', { class: 'stem jp', lang: 'ja', text: it.qt }));
+    J.append(box, J.practiceQuestion(J.listenChoices(it), { level: lv, qtype: it.type, stem: null, onAnswered: (ok, wrap) => {
       J.audio.stop();
-      if (hasVoice) { scriptBox.replaceChildren(el('h3', { text: t('script') }), J.scriptNode(it, { practice: true, level: lv })); scriptBox.hidden = false; }
-      wrap.append(el('a', { class: 'btn primary', href: '#/listening/' + nextOne.id, id: 'next-item', text: t('nextItem') }));
+      if (hasVoice) { J.replace(scriptBox, el('h3', { text: t('script') }), J.scriptNode(it, { practice: true, level: lv })); scriptBox.hidden = false; }
+      J.append(wrap, el('a', { class: 'btn primary', href: '#/listening/' + nextOne.id, id: 'next-item', text: t('nextItem') }));
     } }));
   };
 
@@ -400,14 +400,14 @@
     const draw = () => {
       const q = input.value.trim().toLowerCase();
       const hits = words.filter((w) => !q || w.w.includes(q) || (w.r || '').includes(q) || w.m.some((m) => m.toLowerCase().includes(q))).slice(0, 80);
-      list.replaceChildren(...hits.map((w) => el('button', { class: 'row-link word-row', type: 'button', onclick: (e) => openWord(w, lv, e.currentTarget) },
+      J.replace(list, ...hits.map((w) => el('button', { class: 'row-link word-row', type: 'button', onclick: (e) => openWord(w, lv, e.currentTarget) },
         el('span', { class: 'jp wr', lang: 'ja' }, el('b', { text: w.w }), w.r ? el('span', { class: 'dim', text: w.r }) : null),
         el('span', { class: 'fine', text: w.m.join('; ') }),
         J.store.card(w.card) && !J.store.card(w.card).s.gone ? el('span', { class: 'chip ok', text: t('inReview') }) : null)));
-      if (!hits.length) list.append(el('p', { class: 'fine', text: t('noMatches') }));
+      if (!hits.length) J.append(list, el('p', { class: 'fine', text: t('noMatches') }));
     };
     input.addEventListener('input', draw);
-    main.append(pageHead(t('wordsTitle'), t('wordsLede', { n: words.length, lv }), '#/practice'), input, list);
+    J.append(main, pageHead(t('wordsTitle'), t('wordsLede', { n: words.length, lv }), '#/practice'), input, list);
     draw();
   };
   // A list word: its entry, plus its example sentences (each word tappable, with the author's credit).
@@ -420,12 +420,12 @@
       const sync = () => { add.disabled = has(); add.textContent = has() ? t('inReview') : t('addToReview'); add.classList.toggle('primary', !has()); };
       add.onclick = () => { J.store.putCard(w.card, J.srs.fresh(), lv); sync(); J.toast(t('addedToReview')); };
       sync();
-      sheet.append(
+      J.append(sheet,
         el('div', { class: 'w-head' }, el('h2', { id: 'wl-title', class: 'jp big', lang: 'ja', text: w.w }), w.r && el('span', { class: 'jp reading', lang: 'ja', text: w.r }),
           el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('speak'), onclick: () => J.audio.word(w.r || w.w).then((ok) => { if (ok === false) J.toast(t('noVoiceShort')); }) }, J.icon('speak'))),
         el('div', { class: 'chips' }, el('span', { class: 'chip lv' }, lv), entry && entry.p && el('span', { class: 'chip' }, t('pos_' + entry.p.replace(/-/g, '')))),
         el('ol', { class: 'meanings' }, w.m.map((m) => el('li', { text: m }))),
-        entry && entry.m.length && el('details', {}, el('summary', { text: t('moreMeanings') }), el('ol', { class: 'meanings' }, entry.m.map((m) => el('li', { text: m })))),
+        entry && entry.m.length > 0 && el('details', {}, el('summary', { text: t('moreMeanings') }), el('ol', { class: 'meanings' }, entry.m.map((m) => el('li', { text: m })))),
         w.ex.length ? el('h3', { text: t('examples') }) : null,
         ...w.ex.map((x) => el('div', { class: 'example' },
           el('p', { class: 'jp', lang: 'ja' }, J.text(x.tk, { tap: lv, ruby: true })),
@@ -442,7 +442,7 @@
     if (needLevel(main)) return;
     const lv = S.level();
     const list = await J.levelData(lv, 'kanji');
-    main.append(pageHead(t('kanjiTitle'), t('kanjiLede', { n: list.length, lv }), '#/practice'),
+    J.append(main, pageHead(t('kanjiTitle'), t('kanjiLede', { n: list.length, lv }), '#/practice'),
       el('div', { class: 'kanji-grid' }, list.map((k) => el('button', { class: 'kanji-tile', type: 'button', 'data-c': k.c,
         onclick: (e) => J.showKanji(k.c, lv, e.currentTarget) },
         el('span', { class: 'jp kc', lang: 'ja', text: k.c }), el('span', { class: 'km', text: k.m.slice(0, 2).join(', ') })))));
@@ -457,11 +457,11 @@
       const box = el('div', { class: 'list' });
       const draw = () => {
         const q = input.value.trim().toLowerCase();
-        box.replaceChildren(...list.filter((g) => !q || g.pat.includes(q) || g.m.toLowerCase().includes(q)).map((g) => el('a', { class: 'row-link', href: '#/grammar/' + g.id },
+        J.replace(box, ...list.filter((g) => !q || g.pat.includes(q) || g.m.toLowerCase().includes(q)).map((g) => el('a', { class: 'row-link', href: '#/grammar/' + g.id },
           el('span', { class: 'rl-main' }, el('b', { class: 'jp', lang: 'ja', text: g.pat }), el('span', { class: 'fine', text: g.m })), J.icon('next'))));
       };
       input.addEventListener('input', draw);
-      main.append(pageHead(t('grammarTitle'), t('grammarLede', { n: list.length, lv }), '#/practice'), input, box);
+      J.append(main, pageHead(t('grammarTitle'), t('grammarLede', { n: list.length, lv }), '#/practice'), input, box);
       draw();
       return;
     }
@@ -471,9 +471,9 @@
     const add = el('button', { class: 'btn' + (has() ? '' : ' primary'), type: 'button', id: 'add-card', disabled: has(), text: has() ? t('inReview') : t('addToReview'),
       onclick: () => { J.store.putCard(g.card, J.srs.fresh(), lv); add.disabled = true; add.textContent = t('inReview'); add.classList.remove('primary'); J.toast(t('addedToReview')); } });
     const exBox = el('div', { class: 'stack' });
-    exBox.replaceChildren(...g.ex.map((x) => el('div', { class: 'example' },
+    J.replace(exBox, ...g.ex.map((x) => el('div', { class: 'example' },
       el('p', { class: 'jp', lang: 'ja' }, J.text(x.tk, { tap: lv, ruby: true })), el('p', { class: 'fine', lang: 'en', text: x.en }), J.sourceLine(x))));
-    main.append(pageHead(g.pat, null, '#/grammar'), el('div', { class: 'narrow stack' },
+    J.append(main, pageHead(g.pat, null, '#/grammar'), el('div', { class: 'narrow stack' },
       el('div', { class: 'card stack' }, el('p', { class: 'big-note', lang: 'en', text: g.m }), el('p', { lang: 'en', text: g.note }),
         J.lang === 'ja' ? el('p', { class: 'fine', text: t('explainInEnglish') }) : null),
       el('div', { class: 'row-between' }, el('h2', { text: t('examples') }), furiganaSwitch()), exBox, add));
@@ -506,11 +506,11 @@
     if (needLevel(main)) return;
     const queue = J.shuffle(J.srs.due()).slice(0, 50);
     const total = J.store.liveCards().length;
-    main.append(pageHead(t('reviewTitle'), t('reviewLede')));
+    J.append(main, pageHead(t('reviewTitle'), t('reviewLede')));
     const box = el('div', { class: 'narrow stack' });
-    main.append(box);
+    J.append(main, box);
     if (!total) {
-      box.append(el('div', { class: 'card stack' }, el('p', { text: t('noCardsYet') }),
+      J.append(box, el('div', { class: 'card stack' }, el('p', { text: t('noCardsYet') }),
         el('button', { class: 'btn primary', type: 'button', id: 'add-starter', text: t('addStarter', { lv: S.level() }), onclick: async () => {
           const words = await J.levelData(S.level(), 'words');
           let n = 0;
@@ -526,7 +526,7 @@
     }
     if (!queue.length) {
       const next = Math.min(...J.store.liveCards().map(([, c]) => c.s.due));
-      box.append(el('div', { class: 'card stack', id: 'review-clear' }, el('p', { class: 'big-note', text: t('allDone') }),
+      J.append(box, el('div', { class: 'card stack', id: 'review-clear' }, el('p', { class: 'big-note', text: t('allDone') }),
         el('p', { text: t('nextDue', { when: J.spanText(next - Date.now()) }) }), el('p', { class: 'fine', text: t('cardCount', { n: total }) })));
       return;
     }
@@ -536,7 +536,7 @@
       if (i >= queue.length) {
         if (shown) { J.route(); return; }
         // Every due card belongs to study data this version doesn't have: don't loop.
-        box.replaceChildren(el('div', { class: 'card stack', id: 'review-clear' }, el('p', { class: 'big-note', text: t('allDone') }),
+        J.replace(box, el('div', { class: 'card stack', id: 'review-clear' }, el('p', { class: 'big-note', text: t('allDone') }),
           el('p', { class: 'fine', text: t('cardsMissing', { n: queue.length }) })));
         return;
       }
@@ -558,7 +558,7 @@
         answer.hidden = false; grades.hidden = false; showBtn.hidden = true;
         grades.querySelector('[data-g="3"]').focus({ preventScroll: true });
       } });
-      box.replaceChildren(el('p', { class: 'fine', text: t('reviewCount', { i: i + 1, n: queue.length }) }),
+      J.replace(box, el('p', { class: 'fine', text: t('reviewCount', { i: i + 1, n: queue.length }) }),
         el('div', { class: 'flash card' },
           el('span', { class: 'chip', text: face.kind }),
           el('p', { class: 'jp front', lang: 'ja', text: face.front }),
@@ -587,7 +587,7 @@
     const days = {};
     for (const [d, , , , n] of S.allStats()) days[d] = (days[d] || 0) + Number(n);
     const last14 = [...Array(14)].map((_, k) => J.addDays(J.today(), k - 13));
-    main.append(pageHead(t('progressTitle'), t('progressLede', { lv }), '#/home'),
+    J.append(main, pageHead(t('progressTitle'), t('progressLede', { lv }), '#/home'),
       el('div', { class: 'grid3' },
         el('div', { class: 'stat' }, el('b', { text: t('streakDays', { n: streak.days }) }), el('span', { text: t('streakLabel') })),
         el('div', { class: 'stat' }, el('b', { text: t('cardCount', { n: J.store.liveCards().length }) }), el('span', { text: t('dueCards', { n: J.srs.due().length }) })),
@@ -614,7 +614,7 @@
     const exam = S.pref('exam') || 'next';
     const choice = (name, value, label, current, onPick) => el('button', { class: 'seg' + (current === value ? ' on' : ''), type: 'button', 'aria-pressed': String(current === value), 'data-v': value,
       onclick: () => { onPick(value); J.route(); } }, label);
-    main.append(pageHead(t('moreTitle')),
+    J.append(main, pageHead(t('moreTitle')),
       el('div', { class: 'narrow stack' },
         el('div', { class: 'card stack' },
           el('h2', { id: 'lang-label', text: t('language') }),
@@ -645,7 +645,7 @@
   };
 
   J.views.officials = (main) => {
-    main.append(pageHead(t('morePractice'), null, '#/more'), el('div', { class: 'narrow stack' },
+    J.append(main, pageHead(t('morePractice'), null, '#/more'), el('div', { class: 'narrow stack' },
       el('div', { class: 'card stack' },
         el('p', { text: t('officialBody') }),
         el('a', { class: 'btn', href: 'https://www.jlpt.jp/e/samples/sampleindex.html', target: '_blank', rel: 'noopener', id: 'official-link', text: t('officialLink') }),
@@ -657,7 +657,7 @@
     try { meta = await J.load('meta.json'); } catch {}
     const src = (title, body, links) => el('div', { class: 'card stack' }, el('h2', { text: title }), el('p', { text: body }),
       el('p', {}, links.map(([label, href], k) => [k ? ' · ' : '', el('a', { href, target: '_blank', rel: 'noopener', text: label })])));
-    main.append(pageHead(t('creditsTitle'), t('creditsLede'), '#/more'), el('div', { class: 'narrow stack' },
+    J.append(main, pageHead(t('creditsTitle'), t('creditsLede'), '#/more'), el('div', { class: 'narrow stack' },
       el('div', { class: 'card note stack' }, el('p', { text: t('unofficialLong') }), el('p', { class: 'fine', text: t('betaLong') })),
       src('JMdict / EDICT, KANJIDIC2', t('creditEdrdg'), [['EDRDG', 'https://www.edrdg.org/'], ['JMdict', 'https://www.edrdg.org/jmdict/j_jmdict.html'], ['KANJIDIC2', 'https://www.edrdg.org/wiki/KANJIDIC_Project.html'], [t('licence'), 'https://www.edrdg.org/edrdg/licence.html']]),
       src('KanjiVG', t('creditKanjivg'), [['KanjiVG', 'https://kanjivg.tagaini.net/'], ['CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/']]),
