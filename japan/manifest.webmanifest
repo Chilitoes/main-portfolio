@@ -1,0 +1,16 @@
+{
+  "id": "/japan/",
+  "name": "Japan 47 — Prefecture Travel Log",
+  "short_name": "Japan 47",
+  "start_url": "/japan/",
+  "scope": "/japan/",
+  "display": "standalone",
+  "lang": "en",
+  "background_color": "#F6F2E9",
+  "theme_color": "#F6F2E9",
+  "icons": [
+    { "src": "icons/icon-192.png?v=1", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png?v=1", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png?v=1", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
