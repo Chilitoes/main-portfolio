@@ -11,7 +11,7 @@
   // Four tabs: Learn, Review, Tests, Profile. Everything else opens from one of them.
   const TABS = [['home', 'learn', 'tab_learn'], ['review', 'review', 'tab_review'], ['tests', 'tests', 'tab_tests'], ['more', 'profile', 'tab_more']];
   const TAB_OF = { practice: 'home', drill: 'home', lesson: 'home', reading: 'home', listening: 'home', words: 'home', kanji: 'home', grammar: 'home',
-    placement: 'home', start: 'home', mock: 'tests', result: 'tests', progress: 'more', account: 'more', credits: 'more', officials: 'more' };
+    placement: 'home', start: 'home', mock: 'tests', result: 'tests', papers: 'tests', paper: 'tests', progress: 'more', account: 'more', credits: 'more', officials: 'more' };
   // During a mock test or a lesson the tab bar and the account link are hidden (J.setFocus(true)).
   J.setFocus = (on) => document.getElementById('app').classList.toggle('focus', !!on);
   // Furigana is drawn everywhere it is allowed and hidden with one class, so the switch works at once.
@@ -247,7 +247,8 @@
     block.qs.forEach((q, k) => {
       const label = qtype === 'textg' ? `（${q.qt}）` : `${k + 1}. `;
       const stem = qtype === 'textg' ? el('p', { class: 'stem jp', lang: 'ja', text: label })
-        : el('p', { class: en ? 'stem en' : 'stem jp', lang: en ? 'en' : 'ja' }, label, J.text(q.q, { tap: lv, ruby: true }));
+        // English course: the question's words give no Japanese before it is answered (the passage still does).
+        : el('p', { class: en ? 'stem en' : 'stem jp', lang: en ? 'en' : 'ja' }, label, J.text(q.q, { tap: en ? null : lv, ruby: true }));
       J.append(qs, J.practiceQuestion(q, { level: lv, qtype: block.type, stem, onAnswered: (ok) => {
         if (ok) right++;
         if (qtype === 'textg') body.fillBlank(q.qt, q.ch[q.a]);
@@ -332,12 +333,13 @@
     }
     return box;
   };
+  // Before answering (no voice on the device) the script has no word taps and no Japanese scene.
   function enScript(it, opts) {
-    const tap = opts.practice ? opts.level : null;
+    const tap = opts.practice && !opts.pre ? opts.level : null;
     const sp = { M: t('spM'), F: t('spF'), N: '' };
     const box = el('div', { class: 'script en', lang: 'en' });
     if (it.type === 'elpair') { J.append(box, el('p', {}, el('b', { text: it.say }), el('span', { class: 'ipa', text: ` /${it.ipa[it.a]}/` }))); return box; }
-    if (it.scene) J.append(box, el('p', { class: 'scene', lang: 'ja', text: it.scene }));
+    if (it.scene && tap) J.append(box, el('p', { class: 'scene', lang: 'ja', text: it.scene }));
     for (const ln of it.lines) J.append(box, el('p', {}, sp[ln.sp] ? el('b', { class: 'sp', text: sp[ln.sp] + ': ' }) : null, J.text(ln.tk, { tap })));
     if (it.qtTk) J.append(box, el('p', {}, el('b', { class: 'sp', text: 'Question: ' }), J.text(it.qtTk, { tap })));
     if (it.type === 'elresp' || it.type === 'elpic') J.append(box, el('ol', { class: 'spoken' }, it.chTk.map((c) => el('li', {}, J.text(c, { tap })))));
@@ -348,11 +350,11 @@
   // Choices: printed for 課題理解 and ポイント理解, only numbers for the spoken ones.
   J.listenChoices = (it) => (SPOKEN.has(it.type) ? { ...it, ch: it.ch.map((_, i) => t('choiceN', { n: i + 1 })) } : it);
   // What a listening question shows before answering: the printed question, or for an English picture
-  // question the scene (in Japanese, standing in for the picture).
+  // question its picture (emoji; the Japanese description comes with the script after answering).
   J.listenStem = (it) => {
     if (it.type === 'ltask' || it.type === 'lpoint') return el('p', { class: 'stem jp', lang: 'ja', text: it.qt });
     if (it.type === 'eldial' || it.type === 'elpass') return el('p', { class: 'stem en', lang: 'en', text: it.qt });
-    if (it.type === 'elpic') return el('div', { class: 'card scene-card', lang: 'ja' }, el('span', { class: 'fine', text: t('picture') }), el('p', { text: it.scene }));
+    if (it.type === 'elpic') return el('div', { class: 'card scene-card' }, el('span', { class: 'fine', text: t('picture') }), el('p', { class: 'pic', role: 'img', 'aria-label': t('picture'), text: it.pic || '' }));
     return null;
   };
 
@@ -392,12 +394,13 @@
     J.append(main, box);
     if (!hasVoice) J.append(box, el('div', { class: 'card note', id: 'no-voice' }, el('p', { text: t('noVoice') })));
     else J.append(box, el('div', { class: 'row2' }, playBtn), status);
-    if (!hasVoice) J.append(scriptBox, J.scriptNode(it, { practice: true, level: lv }));
+    if (!hasVoice) J.append(scriptBox, J.scriptNode(it, { practice: true, level: lv, pre: J.isEn(it) }));
     J.append(box, scriptBox);
     J.append(box, J.listenStem(it));
     J.append(box, J.practiceQuestion(J.listenChoices(it), { level: lv, qtype: it.type, stem: null, onAnswered: (ok, wrap) => {
       J.audio.stop();
-      if (hasVoice) { J.replace(scriptBox, el('h3', { text: t('script') }), J.scriptNode(it, { practice: true, level: lv })); scriptBox.hidden = false; }
+      J.replace(scriptBox, el('h3', { text: t('script') }), J.scriptNode(it, { practice: true, level: lv }));
+      scriptBox.hidden = false;
       J.append(wrap, el('a', { class: 'btn primary', href: '#/listening/' + nextOne.id, id: 'next-item', text: t('nextItem') }));
     } }));
   };

@@ -77,14 +77,14 @@
   // The English (Eiken) course: words, grammar, 和製英語 traps, a/an and plurals, reading, listening, the
   // L/R and th sound pairs, then mixed review. A unit with no questions at a grade (reading at 5級) is left out.
   const E_UNITS = [
-    { key: 'ewords', mark: '語', types: ['emean', 'eword', 'evocab'] },
+    { key: 'ewords', mark: '語', types: ['espell', 'evocab'] },
     { key: 'egrammar', mark: '文', types: ['egram', 'econv', 'eorder'] },
-    { key: 'wasei', mark: 'カ', types: ['wasei', 'emean', 'wasei', 'eword'] },
+    { key: 'wasei', mark: 'カ', types: ['wasei', 'evocab', 'wasei', 'espell'] },
     { key: 'artpl', mark: 'a', types: ['article', 'plural'] },
     { key: 'ereading', mark: '読', types: ['eread'], size: 5 },
     { key: 'elisten', mark: '聴', types: ['elresp', 'eldial', 'elpass', 'elpic'], size: 6 },
     { key: 'esounds', mark: '音', types: ['elpair'], size: 8 },
-    { key: 'emixed', mark: '総', types: ['emean', 'eword', 'evocab', 'egram', 'econv', 'eorder', 'wasei', 'article', 'plural'] },
+    { key: 'emixed', mark: '総', types: ['espell', 'evocab', 'egram', 'econv', 'eorder', 'wasei', 'article', 'plural'] },
   ];
   const PER_UNIT = 5;
   const SIZE = 10;
@@ -363,7 +363,7 @@
       if (q === 'wread' || q === 'kread') stem = el('p', { class: 'stem jp solo', lang: 'ja' }, el('span', { class: 'target' }, item.word));
       else if (q === 'usage') stem = el('p', { class: 'stem jp big', lang: 'ja' }, J.text(item.q, { tap: level, ruby: true }));
       else if (listen) stem = J.listenStem(item);
-      else if (item.block) stem = el('p', { class: 'stem en', lang: 'en' }, J.text(item.q, { tap: level }));
+      else if (item.block) stem = el('p', { class: 'stem en', lang: 'en' }, J.text(item.q, { tap: J.isEn(item) ? null : level }));
       else stem = J.stemNode(item, { practice: true, level, answered: false });
       // A reading question shows its passage above it.
       if (item.block) extra.unshift(el('div', { class: 'card lesson-passage' }, J.passageNode(item.block, { practice: true, level })));
@@ -430,7 +430,7 @@
     let gone = false;
     J.audio.ready().then((hasVoice) => {
       if (gone || !node.isConnected) return;
-      if (!hasVoice) { J.append(node, el('div', { class: 'card note', id: 'no-voice' }, el('p', { text: t('noVoice') })), J.scriptNode(item, { practice: true, level })); return; }
+      if (!hasVoice) { J.append(node, el('div', { class: 'card note', id: 'no-voice' }, el('p', { text: t('noVoice') })), J.scriptNode(item, { practice: true, level, pre: true })); return; }
       const play = el('button', { class: 'play-btn', type: 'button', id: 'play', 'aria-label': t('play'), onclick: async () => {
         if (J.audio.speaking()) { J.audio.stop(); return; }
         play.classList.add('on');
@@ -446,15 +446,15 @@
   }
 
   // ── Words left to the next grade (English course) ───────────────────────────
-  // A word counts as known when its review card has graduated (review state) or its meaning question
-  // (either direction) was last answered right.
+  // A word counts as known when its review card has graduated (review state) or its spelling question
+  // was last answered right.
   J.wordsLeft = async (lv) => {
     const words = await J.levelData(lv, 'words');
     const g = J.lvl(lv);
     let known = 0;
     for (const w of words) {
       const c = S.card(w.card);
-      if ((c && !c.s.gone && c.s.st >= 2) || S.itemState(`${g}-em-${w.id}`) === 1 || S.itemState(`${g}-ew-${w.id}`) === 1) known++;
+      if ((c && !c.s.gone && c.s.st >= 2) || S.itemState(`${g}-sp-${w.id}`) === 1) known++;
     }
     return { known, total: words.length, left: words.length - known };
   };

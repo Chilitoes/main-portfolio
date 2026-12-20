@@ -9,7 +9,7 @@
   J.IS_LOCAL = IS_LOCAL;
   J.API = IS_LOCAL ? '/jlpt-api' : 'https://alston-b550mh.tail8c7cb3.ts.net/jlpt-api';
   J.DATA = 'data/';
-  J.DATA_V = '2026.12.7';
+  J.DATA_V = '2026.12.8';
   J.LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   J.E_LEVELS = ['E5', 'E4', 'E3'];     // Eiken grades 5, 4 and 3, the English course for Japanese speakers
   J.READY_E = ['E5', 'E4', 'E3'];      // replaced at start like READY_LEVELS

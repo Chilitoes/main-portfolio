@@ -59,6 +59,7 @@
 
   // A saved result's title in the current UI language (the stored title is in the language it was taken in).
   const resultTitle = (b, mocks) => {
+    if (b.paper) return (J.lang === 'ja' ? b.title : b.titleEn) || b.title;
     const k = mocks.findIndex((m) => m.id === b.mock);
     return k < 0 ? b.title || b.mock : t('mockN', { lv: J.lvName(b.level), n: k + 1 });
   };
@@ -77,12 +78,15 @@
             el('span', { class: 'fine', text: t('mockInfo', { n: m.count, min: m.sections.reduce((a, s) => a + s.minutes, 0) }) })),
           best !== null ? el('span', { class: 'chip', text: t('bestScore', { n: best }) }) : null, J.icon('next'));
       })),
+      el('div', { id: 'papers-slot' }),
       el('p', { class: 'fine', text: t('estimateNote') }),
       past.length ? el('h2', { text: t('pastResults') }) : null,
       past.length ? el('div', { class: 'list' }, past.slice(0, 20).map((r) => el('a', { class: 'row-link', href: '#/result/' + r.id },
         el('span', { class: 'rl-main' }, el('b', { text: resultTitle(r.b, mocks) }),
-          el('span', { class: 'fine', text: new Date(r.t).toLocaleString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) })),
-        el('span', { class: 'chip ' + (r.b.passed ? 'ok' : 'no'), text: `${r.b.total} / ${maxOf(r.b.groups)}` }), J.icon('next')))) : null);
+          el('span', { class: 'fine', text: new Date(r.t).toLocaleString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + (r.b.paper ? ` · ${t('paperTag')}` : '') })),
+        el('span', { class: 'chip ' + (r.b.paper ? 'dim' : r.b.passed ? 'ok' : 'no'), text: `${r.b.total} / ${maxOf(r.b.groups)}` }), J.icon('next')))) : null);
+    // Official papers (private server only): the entry appears only if that server answers.
+    if (J.papersEntry) J.papersEntry(main.querySelector('#papers-slot'));
   };
 
   // ── Taking a mock ───────────────────────────────────────────────────────────
@@ -327,6 +331,7 @@
     const r = S.slot.results[rid];
     if (!r) { J.go('#/tests'); return; }
     const b = r.b;
+    if (b.paper) { J.paperResult(main, r); return; }
     const mocks = await J.levelData(b.level, 'mocks');
     const mock = mocks.find((m) => m.id === b.mock);
     const qs = mock ? flatten(mock) : [];

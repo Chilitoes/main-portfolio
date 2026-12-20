@@ -171,10 +171,13 @@
     for (const keys of chunks(Object.keys(g.stats), 300)) {
       await send({ stats: keys.map((k) => { const [d, l, q] = k.split('|'); return { d, l, q, r: g.stats[k][0], n: g.stats[k][1] }; }) });
     }
-    for (const ids of chunks(Object.keys(g.results), 10)) {
+    // Official-paper results never leave the device (papers.js): they are copied, not sent.
+    const onDevice = (id) => !!(g.results[id].b && g.results[id].b.paper);
+    for (const ids of chunks(Object.keys(g.results).filter((id) => !onDevice(id)), 10)) {
       await send({ results: ids.map((id) => ({ id, t: g.results[id].t, l: g.results[id].l, b: JSON.stringify(g.results[id].b) })) });
     }
     const slot = J.store.slot;
+    for (const id of Object.keys(g.results).filter(onDevice)) slot.results[id] = g.results[id];
     if (!slot.prefs.level && !slot.prefs.levelE && (g.prefs.level || g.prefs.levelE)) {
       slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (slot.prefs.t || 0) + 1) };
       slot.dirty.prefs = slot.prefs.t;

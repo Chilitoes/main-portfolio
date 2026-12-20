@@ -78,17 +78,17 @@ window.JLPT_I18N = (() => {
   // ── The English (Eiken) course, for Japanese speakers ───────────────────────
   // Keys ending in _E replace their twin while the English course is on (J.t in core.js).
   const E_TYPES_EN = {
-    emean: 'Word meanings', eword: 'English words', evocab: 'Words in sentences', wasei: 'Katakana-English traps', article: 'a or an',
+    espell: 'Spelling', evocab: 'Words in sentences', wasei: 'Katakana-English traps', article: 'a or an',
     plural: 'Plurals', egram: 'Grammar', econv: 'Conversations', eorder: 'Word order', eread: 'Reading', erq: 'Reading questions',
     elresp: 'Best response', eldial: 'Short conversations', elpass: 'Short talks', elpic: 'Picture sentences', elpair: 'Sound pairs (L/R, th)', ewrite: 'Writing',
   };
   const E_TYPES_JA = {
-    emean: '単語の意味', eword: '英単語', evocab: '語い（文の中の単語）', wasei: '和製英語のわな', article: 'a と an',
+    espell: 'つづり', evocab: '語い（文の中の単語）', wasei: '和製英語のわな', article: 'a と an',
     plural: '複数形', egram: '文法', econv: '会話文', eorder: '並べかえ', eread: '長文', erq: '長文の問題',
     elresp: '応答を選ぶ', eldial: '会話の内容', elpass: '英文の内容', elpic: 'イラストに合う文', elpair: '音の聞き分け（L/R・th）', ewrite: 'ライティング',
   };
   const E_HELP_EN = {
-    emean: 'See an English word and pick its Japanese meaning.', eword: 'See a Japanese meaning and pick the English word.',
+    espell: 'Hear a word and pick the right spelling. The meaning comes after.',
     evocab: 'Pick the word that fits the sentence.', wasei: 'Katakana words that mean something else in English (コンセント is not “consent”).',
     article: 'a before a consonant sound, an before a vowel sound.', plural: 'Regular and irregular plurals.',
     egram: 'Verb forms, tenses and small words.', econv: 'Pick the line that fits a short conversation.', eorder: 'Put English words in the right order.',
@@ -97,7 +97,7 @@ window.JLPT_I18N = (() => {
     elpic: 'Hear three sentences and pick the one that matches the picture.', elpair: 'Tell L from R, and th from s.', ewrite: 'Write a short email reply and an opinion (3級).',
   };
   const E_HELP_JA = {
-    emean: '英単語を見て、日本語の意味を選びます。', eword: '日本語の意味を見て、英単語を選びます。',
+    espell: '単語を聞いて、正しいつづりを選びます。意味は答えたあとに出ます。',
     evocab: '文に合う単語を選びます。', wasei: '英語では意味がちがうカタカナ語です（コンセントは consent ではありません）。',
     article: '子音の音の前は a、母音の音の前は an。', plural: '規則変化と不規則変化の複数形。',
     egram: '動詞の形、時制、小さなことば。', econv: '短い会話に合うものを選びます。', eorder: '英語を正しい語順に並べます。',
@@ -106,7 +106,7 @@ window.JLPT_I18N = (() => {
     elpic: '3つの英文を聞いて、イラストに合うものを選びます。', elpair: 'L と R、th と s を聞き分けます。', ewrite: '短いEメールの返信と意見を書きます（3級）。',
   };
   const E_ASK_EN = {
-    emean: 'Pick the meaning of this word.', eword: 'Pick the English word for this.', evocab: 'Pick the word that fits the gap.',
+    espell: 'Listen and pick the right spelling.', evocab: 'Pick the word that fits the gap.',
     wasei: 'Pick the English that fits. Watch out for katakana English.', article: 'Pick a or an.', plural: 'Pick the plural.',
     egram: 'Pick what fits the gap.', econv: 'Pick what fits the conversation.', eorder: 'Pick the sentence in the right order.',
     eread: 'Read and answer.', erq: 'Read and answer.', elresp: 'Listen and pick the best response.', eldial: 'Listen and answer the question.',
@@ -114,9 +114,9 @@ window.JLPT_I18N = (() => {
     ewrite: 'Write your answer in English.',
   };
   const E_ASK_JA = {
-    emean: 'この単語の意味を選んでください。', eword: 'この意味の英単語を選んでください。', evocab: '（　）に入る単語を選んでください。',
+    espell: '単語を聞いて、正しいつづりを選んでください。', evocab: '（　）に入る単語を選んでください。',
     wasei: '合う英語を選んでください。和製英語に注意！', article: 'a か an を選んでください。', plural: '複数形を選んでください。',
-    egram: '（　）に入るものを選んでください。', econv: '会話に合うものを選んでください。', eorder: '日本語の意味になるように、正しい語順の文を選んでください。',
+    egram: '（　）に入るものを選んでください。', econv: '会話に合うものを選んでください。', eorder: '正しい語順の文を選んでください。',
     eread: '英文を読んで、質問に答えてください。', erq: '英文を読んで、質問に答えてください。', elresp: '英文を聞いて、いちばんいい応答を選んでください。',
     eldial: '会話と質問を聞いて、答えを選んでください。', elpass: '英文と質問を聞いて、答えを選んでください。',
     elpic: 'イラストを見ながら英文を聞き、合うものを選んでください。', elpair: '聞こえた単語を選んでください。', ewrite: '英語で答えを書いてください。',
@@ -157,7 +157,7 @@ window.JLPT_I18N = (() => {
     inJapanese: 'In Japanese', fromEjdict: 'Meaning from EJDict (used where JMdict had none that fit).',
     waseiWarn: 'Katakana-English warning (和製英語)',
     dictCreditE: 'Meanings: JMdict (EDRDG), our own and EJDict. Sounds: CMUdict.',
-    tatoebaByE: 'Sentence by {en}, Japanese by {ja}, from Tatoeba', picture: 'Picture',
+    tatoebaByE: 'Sentence by {en}, Japanese by {ja}, from Tatoeba', picture: 'Picture', hearWord: 'Hear the word',
     wordsLeftNext: ({ n, lv }) => `${num(n)} ${s(n, 'word', 'words')} left before ${lv}`,
     wordsLeftLast: ({ n, lv }) => `${num(n)} ${s(n, 'word', 'words')} left in ${lv}`,
     wordsKnown: ({ k, n }) => `${num(k)} of ${num(n)} words known`,
@@ -170,7 +170,7 @@ window.JLPT_I18N = (() => {
     selfMarked: 'Self-marked from your ticks: a rough estimate.', rightOfN: ({ r, n }) => `${num(r)} of ${num(n)} right.`,
     unit_ewords: 'Words', unit_egrammar: 'Grammar', unit_wasei: 'Katakana traps', unit_artpl: 'a/an and plurals', unit_ereading: 'Reading',
     unit_elisten: 'Listening', unit_esounds: 'Sounds', unit_emixed: 'Mixed review',
-    unitDesc_ewords: 'Meanings both ways, and words in sentences.', unitDesc_egrammar: 'Verb forms, conversations and word order.',
+    unitDesc_ewords: 'Spelling, and words in sentences.', unitDesc_egrammar: 'Verb forms, conversations and word order.',
     unitDesc_wasei: 'Katakana words that mean something else in English.', unitDesc_artpl: 'a or an, and how to make plurals.',
     unitDesc_ereading: 'Notices, emails and short stories.', unitDesc_elisten: 'Conversations and short talks, read aloud.',
     unitDesc_esounds: 'Hear the difference: L and R, th and s.', unitDesc_emixed: 'A bit of everything from this grade.',
@@ -220,7 +220,7 @@ window.JLPT_I18N = (() => {
     inJapanese: '日本語訳', fromEjdict: '意味はEJDictより（JMdictに合う意味がなかったため）。',
     waseiWarn: '和製英語に注意',
     dictCreditE: '意味：JMdict（EDRDG）、当アプリ独自、EJDict。発音：CMUdict。',
-    tatoebaByE: '英文：{en}、和訳：{ja}（Tatoeba）', picture: 'イラスト',
+    tatoebaByE: '英文：{en}、和訳：{ja}（Tatoeba）', picture: 'イラスト', hearWord: '単語を聞く',
     wordsLeftNext: '{lv}まで、あと{n}語', wordsLeftLast: '{lv}の単語、あと{n}語',
     wordsKnown: '{n}語中{k}語を覚えました',
     writingTasks: 'ライティング{n}問',
@@ -232,7 +232,7 @@ window.JLPT_I18N = (() => {
     selfMarked: 'あなたのチェックによる自己採点：おおよその目安です。', rightOfN: '{n}問中{r}問正解。',
     unit_ewords: '単語', unit_egrammar: '文法', unit_wasei: '和製英語', unit_artpl: 'a/an と複数形', unit_ereading: '長文',
     unit_elisten: 'リスニング', unit_esounds: '音の聞き分け', unit_emixed: 'まとめ',
-    unitDesc_ewords: '英語と日本語の両方向の意味、文の中の単語。', unitDesc_egrammar: '動詞の形、会話文、並べかえ。',
+    unitDesc_ewords: 'つづりと、文の中の単語。', unitDesc_egrammar: '動詞の形、会話文、並べかえ。',
     unitDesc_wasei: '英語では意味がちがうカタカナ語。', unitDesc_artpl: 'a と an、複数形の作り方。',
     unitDesc_ereading: 'お知らせ・Eメール・短い物語。', unitDesc_elisten: '会話と短い英文の読み上げ。',
     unitDesc_esounds: 'L と R、th と s の聞き分け。', unitDesc_emixed: 'この級のいろいろな問題。',
@@ -247,6 +247,60 @@ window.JLPT_I18N = (() => {
     creditTatoebaE: '英語と日本語の例文、それをもとにした並べかえ問題は Tatoeba Project（CC BY 2.0 FR）によります。各文から Tatoeba にリンクし、作者はそこに表示されています。',
     creditOursE: '文法・会話・長文・リスニング・ライティングの問題、和製英語の説明、日本語の解説はすべてこのアプリのオリジナル（ベータ版）で、英検の形式にならって作り、問題のコピーはしていません。リスニングは端末の英語音声で読み上げます。',
     ...pre('type_', E_TYPES_JA), ...pre('typeHelp_', E_HELP_JA), ...pre('ask_', E_ASK_JA), ...pre('test_', E_ASK_JA), ...pre('epos_', E_POS_JA),
+  };
+
+  // ── Official past papers (private; see papers.js) ──────────────────────────
+  const P_EN = {
+    papersEntry: '過去問 / Official papers (private)', privateTag: 'Private',
+    papersCount: ({ n }) => `${num(n)} official ${s(n, 'paper', 'papers')} on your private server`,
+    papersLede: 'Real past papers from your private server, for your own study. Only devices on your network can see them.',
+    papersDown: 'The private papers server can’t be reached from here. It only answers on your own network.',
+    papersNone: 'There are no papers for this course on the private server.',
+    paperInfo: ({ lv, n, min }) => `${lv} · ${num(n)} questions · about ${num(min)} min`,
+    paperTag: 'Official paper', paperLocal: 'Results of official papers stay on this device (they aren’t synced).',
+    paperRulePages: 'Read the paper’s pages and mark each answer on the answer sheet.',
+    paperRuleTimer: 'Each written section has the official time; it ends by itself when time is up.',
+    paperRuleAudio: 'Listening plays the official audio, part after part. Play it once, as on the day.',
+    paperSecAudio: ({ n, min }) => `${num(n)} questions, with the official audio (about ${num(min)} min)`,
+    paperNextAudio: 'Next: {s}, with the official audio.',
+    paperSheet: 'Answer sheet', paperHideSheet: 'Hide the sheet', paperBubble: '{q}: answer {c}', paperPageN: 'Page {n}',
+    paperReady: 'Press play when you’re ready.', paperPlay: 'Play the audio', paperPause: 'Pause',
+    paperTrack: '{part} · {at} / {len}', paperAudioDone: 'The audio has finished. Check your answers, then finish the section.',
+    paperAudioFail: 'The audio couldn’t be loaded. Try again.', paperAudioNote: 'Official audio. It runs through every part in order.',
+    paperWriting: 'Writing isn’t marked here: write it on paper, then compare it with the official example answer in the review.',
+    paperMarking: 'Marking…', paperNoKey: 'The answer key couldn’t be loaded from the private server, so this attempt wasn’t marked.',
+    paperRawNote: 'Right answers out of the marked questions. There’s no score conversion for official papers.',
+    paperReview: 'Review wrong answers', paperYour: 'You: {a}', paperRight: 'Answer: {a}',
+    paperPages: 'Show the pages', paperScript: 'Show the listening script', paperAnswerPage: 'Show the official answer page',
+    psec_eiken_reading: 'Reading', psec_eiken_reading_w: 'Reading and writing', psec_eiken_listening: 'Listening',
+    psec_jlpt_vocab: 'Vocabulary', psec_jlpt_grammar: 'Grammar · Reading', psec_jlpt_listening: 'Listening',
+    ppart_eiken_r: 'Part {n}', ppart_eiken_l: 'Listening part {n}', ppart_jlpt: 'Mondai {n}',
+  };
+  const P_JA = {
+    papersEntry: '過去問 / Official papers (private)', privateTag: '非公開',
+    papersCount: '非公開サーバーの公式過去問 {n}回分',
+    papersLede: 'あなたの非公開サーバーにある本物の過去問です。自分の学習用で、あなたのネットワーク内の端末にだけ表示されます。',
+    papersDown: '非公開の過去問サーバーにつながりません。あなたのネットワーク内でだけ使えます。',
+    papersNone: 'このコースの過去問は非公開サーバーにありません。',
+    paperInfo: '{lv}・{n}問・約{min}分',
+    paperTag: '公式過去問', paperLocal: '過去問の結果はこの端末にだけ保存されます（同期しません）。',
+    paperRulePages: '問題のページを読んで、解答用紙に答えをマークしてください。',
+    paperRuleTimer: '筆記の各セクションは本番と同じ時間です。時間になると自動で終わります。',
+    paperRuleAudio: 'リスニングは公式の音声を順番に流します。本番と同じく1回通して聞きましょう。',
+    paperSecAudio: '{n}問・公式音声（約{min}分）',
+    paperNextAudio: '次は{s}です。公式の音声を使います。',
+    paperSheet: '解答用紙', paperHideSheet: '解答用紙を閉じる', paperBubble: '{q} の答え {c}', paperPageN: '{n}ページ',
+    paperReady: '準備ができたら再生してください。', paperPlay: '音声を再生', paperPause: '一時停止',
+    paperTrack: '{part}・{at} / {len}', paperAudioDone: '音声が終わりました。答えを確かめてから、このセクションを終えてください。',
+    paperAudioFail: '音声を読み込めませんでした。もう一度お試しください。', paperAudioNote: '公式の音声です。すべての部を順番に流します。',
+    paperWriting: 'ライティングはここでは採点しません。紙に書いて、見直しで公式の解答例と比べてください。',
+    paperMarking: '採点中…', paperNoKey: '非公開サーバーから解答を読み込めなかったため、今回は採点できませんでした。',
+    paperRawNote: '採点した問題のうちの正解数です。過去問ではスコアへの換算はしません。',
+    paperReview: '間違えた問題を見直す', paperYour: 'あなた：{a}', paperRight: '正解：{a}',
+    paperPages: '問題のページを見る', paperScript: 'リスニングのスクリプトを見る', paperAnswerPage: '公式の解答ページを見る',
+    psec_eiken_reading: '筆記', psec_eiken_reading_w: '筆記（リーディング・ライティング）', psec_eiken_listening: 'リスニング',
+    psec_jlpt_vocab: '言語知識（文字・語彙）', psec_jlpt_grammar: '言語知識（文法）・読解', psec_jlpt_listening: '聴解',
+    ppart_eiken_r: '大問{n}', ppart_eiken_l: '第{n}部', ppart_jlpt: '問題{n}',
   };
 
   const en = {
@@ -463,6 +517,7 @@ window.JLPT_I18N = (() => {
     },
     ...pre('type_', TYPES_EN), ...pre('typeHelp_', HELP_EN), ...pre('ask_', ASK_EN), ...pre('test_', ASK_EN), ...pre('pos_', POS_EN),
     ...E_EN,
+    ...P_EN,
   };
 
   const JA_TRY = 'もう一度お試しください。';
@@ -674,6 +729,7 @@ window.JLPT_I18N = (() => {
     },
     ...pre('type_', TYPES_JA), ...pre('typeHelp_', HELP_JA), ...pre('ask_', ASK_JA), ...pre('test_', ASK_JA), ...pre('pos_', POS_JA),
     ...E_JA,
+    ...P_JA,
   };
   return { en, ja };
 })();

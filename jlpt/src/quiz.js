@@ -10,17 +10,17 @@
     rshort: 'reading', rmid: 'reading', rinfo: 'reading',
     ltask: 'listening', lpoint: 'listening', lutter: 'listening', lquick: 'listening',
     // The English (Eiken) course
-    emean: 'vocab', eword: 'vocab', evocab: 'vocab', wasei: 'vocab', article: 'vocab', plural: 'vocab',
+    espell: 'vocab', evocab: 'vocab', wasei: 'vocab', article: 'vocab', plural: 'vocab',
     egram: 'grammar', econv: 'grammar', eorder: 'grammar',
     eread: 'reading', erq: 'reading',
     elresp: 'listening', eldial: 'listening', elpass: 'listening', elpic: 'listening', elpair: 'listening',
   };
-  J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage', 'wread', 'kread', 'emean', 'eword', 'evocab', 'wasei', 'article', 'plural'];
+  J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage', 'wread', 'kread', 'espell', 'evocab', 'wasei', 'article', 'plural'];
   J.GRAMMAR_TYPES = ['form', 'particle', 'order', 'textg', 'egram', 'econv', 'eorder'];
   J.READING_TYPES = ['rshort', 'rmid', 'rinfo', 'eread'];
   J.LISTEN_TYPES = ['ltask', 'lpoint', 'lutter', 'lquick', 'elresp', 'eldial', 'elpass', 'elpic'];
   // Question types of the English course: English text on screen (lang en), Japanese help after Check.
-  J.E_TYPES = new Set(['emean', 'eword', 'evocab', 'wasei', 'article', 'plural', 'egram', 'econv', 'eorder', 'eread', 'erq',
+  J.E_TYPES = new Set(['espell', 'evocab', 'wasei', 'article', 'plural', 'egram', 'econv', 'eorder', 'eread', 'erq',
     'elresp', 'eldial', 'elpass', 'elpic', 'elpair', 'ewrite']);
   J.isEn = (item) => !!item && J.E_TYPES.has(item.type);
   // The question types a level's course has, in the order of the lists above.
@@ -46,23 +46,21 @@
       lockU: !opts.answered, noRubyU: !!item.noruby,
     }));
   };
-  // English course stems: an English word (pick its meaning), a Japanese meaning (pick the word), a Japanese
-  // sentence (pick the English order), a short conversation, or an English sentence with a gap. The English
-  // stays English; the Japanese translation and explanation come after Check (explanation below).
+  // English course stems: a word to hear and spell, four English word orders, a short conversation, or an
+  // English sentence with a gap. Nothing Japanese before Check: no meaning, no translation, and the words
+  // become tappable (their Japanese meanings) only once answered.
   function enStem(item, opts) {
-    const tap = opts.practice ? opts.level : null;
+    const tap = opts.practice && opts.answered ? opts.level : null;
     const en = (cls, ...kids) => el('p', { class: 'stem en ' + cls, lang: 'en' }, ...kids);
-    if (item.type === 'emean') {
-      return el('div', { class: 'stem-box' }, en('solo', el('span', { class: 'target' }, item.word)),
+    if (item.type === 'espell') {
+      const say = () => J.audio.word(item.say).then((ok) => { if (ok === false) J.toast(t('noVoiceShort')); });
+      return el('div', { class: 'stem-box spell' },
+        el('button', { class: 'btn ghost say-btn', type: 'button', 'aria-label': t('speak'), onclick: say }, J.icon('speak'), ' ', t('hearWord')),
         item.ipa ? el('p', { class: 'ipa', text: `/${item.ipa}/` }) : null);
     }
-    if (item.type === 'eword') return el('p', { class: 'stem jp solo', lang: 'ja', text: item.word });
-    if (item.type === 'eorder') return el('p', { class: 'stem jp', lang: 'ja', text: item.jq });
+    if (item.type === 'eorder') return null;
     if (item.conv) return el('div', { class: 'stem en conv', lang: 'en' }, item.q.map((line) => el('p', {}, J.text(line, { tap }))));
-    const box = en('', J.text(item.q, { tap }));
-    // 和製英語: the katakana word the sentence is about, the trap to avoid.
-    if (item.type === 'wasei' && item.word) return el('div', { class: 'stem-box' }, el('p', { class: 'chip wasei-cue jp', lang: 'ja', text: `「${item.word}」` }), box);
-    return box;
+    return en('', J.text(item.q, { tap }));
   }
 
   // A word with its reading and short English meaning: 貸す（かす） to lend; to loan. w: [head, reading, meaning]
@@ -80,8 +78,7 @@
     const group = el('div', { class: 'choices', role: 'radiogroup', 'aria-label': t('choices') });
     const list = item.ch.map((c, i) => {
       const label = Array.isArray(c) ? J.text(c, { ruby: false }) : c;
-      // English course choices are English, except the meanings of an English word (emean).
-      const enCh = J.isEn(item) && item.type !== 'emean';
+      const enCh = J.isEn(item);
       const b = el('button', { class: 'choice', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-i': i,
         onclick: () => opts.onPick(i, b) }, el('span', { class: 'num', text: `${i + 1}.` }),
         el('span', { class: 'cbody' }, el('span', { class: enCh ? 'ct en' : 'ct jp', lang: enCh ? 'en' : 'ja' }, label)));
@@ -134,7 +131,7 @@
   // the sounds of a sound pair, and where a meaning or a sentence came from.
   function enExplanation(item, right, level, box) {
     const ans = item.ch[item.a];
-    if (!right) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: item.type === 'emean' ? 'jp' : 'en', lang: item.type === 'emean' ? 'ja' : 'en' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
+    if (!right) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: 'en', lang: 'en' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
     if (item.full) J.append(box, el('p', { class: 'en full', lang: 'en' }, J.text(item.full, { tap: level })));
     if (item.type === 'elpair') {
       J.append(box, el('p', { class: 'en full', lang: 'en' }, item.ch.map((w, i) => [i ? '  ·  ' : '', el('b', { text: w }), el('span', { class: 'ipa', text: ` /${item.ipa[i]}/` })])));

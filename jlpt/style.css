@@ -486,11 +486,13 @@ body.sheet-open { overflow: hidden; }
 .stem.conv p { margin: 0; }
 .ipa { font-family: "Charis SIL", "Doulos SIL", "Gentium Plus", "DejaVu Sans", "Noto Sans", var(--sans); color: var(--dim); font-weight: 500; }
 .stem-box > .ipa { margin: 0; text-align: center; font-size: 20px; }
-.chip.wasei-cue { justify-self: start; font-size: 18px; background: #FDE7C7; color: var(--ink); }
+.stem-box.spell { justify-items: center; }
+.say-btn { min-height: 52px; font-size: 18px; }
 .passage.en { line-height: 1.8; }
 .script.en { line-height: 1.7; }
 .scene-card { display: grid; gap: 4px; }
 .scene-card p { margin: 0; font-size: 19px; }
+.scene-card .pic { font-size: 44px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
 .lesson-passage { max-height: 46vh; overflow-y: auto; }
 .fg-space { flex: none; width: 44px; height: 44px; }
 .courses { display: grid; gap: 10px; }
@@ -509,3 +511,31 @@ body.sheet-open { overflow: hidden; }
 .write-box:focus { border-color: var(--pri); outline: none; }
 .write-out { white-space: pre-wrap; margin: 0; padding: 12px; border-radius: var(--r-sm); background: var(--bg); font-size: 18px; overflow-wrap: anywhere; }
 .write-out.model { background: var(--pri-soft); }
+
+/* Official papers (private server only; papers.js). Pages on the left, the answer sheet beside them on
+   wide screens; on a phone the sheet is a panel that slides up from the bottom. */
+.paper-layout { display: grid; gap: 16px; }
+.paper-main { display: grid; gap: 12px; min-width: 0; }
+.paper-pages { display: grid; gap: 12px; }
+.paper-pages img { display: block; width: 100%; height: auto; background: #fff; border: 2px solid var(--rule); border-radius: var(--r-sm); }
+.paper-audio { display: grid; gap: 8px; }
+.test-bar b { word-break: keep-all; }
+.paper-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-height: 48vh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 12px max(16px, env(safe-area-inset-left)) calc(16px + env(safe-area-inset-bottom)); background: var(--paper);
+  border-top: 2px solid var(--rule2); border-radius: var(--r) var(--r) 0 0; box-shadow: 0 -4px 18px rgba(42, 31, 23, .14); transform: translateY(105%); visibility: hidden; transition: transform .2s, visibility .2s; }
+.paper-sheet.open { transform: none; visibility: visible; }
+.paper-sheet h2.sheet-title { font-size: 19px; margin: 0 0 4px; }
+.paper-sheet h3 { font-size: 16px; color: var(--dim); margin: 12px 0 4px; }
+.sheet-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.sheet-row .qlabel { flex: none; width: 64px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bubble { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--rule2); background: var(--paper); color: var(--ink); font: 800 17px var(--sans); cursor: pointer; }
+.bubble[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.paper-wrong { flex-wrap: wrap; gap: 6px 12px; }
+.paper-tracks audio { width: 100%; max-width: 360px; }
+.paper-tracks .row-static { flex-wrap: wrap; }
+@media (min-width: 900px) {
+  .paper-layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+  .paper-sheet { position: sticky; top: calc(var(--top) + 64px); left: auto; right: auto; bottom: auto; z-index: 1; max-height: calc(100vh - var(--top) - 84px);
+    border: 2px solid var(--rule); border-radius: var(--r); box-shadow: none; transform: none; visibility: visible; transition: none; padding: 12px 16px; }
+  .sheet-toggle { display: none; }
+}

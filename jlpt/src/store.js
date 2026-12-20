@@ -204,10 +204,11 @@
   S.liveCards = () => Object.entries(S.slot.cards).filter(([id, c]) => !c.s.gone && mine(c.lv, id));
 
   // ── Test results ────────────────────────────────────────────────────────────
+  // Results of official papers (body.paper) stay on this device: they are never marked for sync.
   S.addResult = (body) => {
     const id = J.uid(16);
     S.slot.results[id] = { t: Date.now(), l: body.level, b: body };
-    S.slot.dirty.results[id] = 1;
+    if (!body.paper) S.slot.dirty.results[id] = 1;
     S.changed();
     return id;
   };
