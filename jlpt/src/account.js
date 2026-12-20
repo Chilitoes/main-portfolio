@@ -131,10 +131,12 @@
         const cardIds = Object.keys(slot.dirty.cards).filter((id) => slot.cards[id]).slice(0, 300);
         const statKeys = Object.keys(slot.dirty.stats).filter((k) => slot.stats[k]).slice(0, 300);
         const resultIds = Object.keys(slot.dirty.results).filter((id) => slot.results[id]).slice(0, 10);
-        // A deck's deletion waits until every unsent card change has gone: the server deletes a deck's
-        // cards along with the deck, so a card moved out of it in the same request would go with it.
+        // Deck changes wait until every unsent card change has gone: the server deletes a deck's cards
+        // along with the deck, so a card moved out of it in the same request would go with it. All deck
+        // rows wait, not only deletions, so a deletion and a new deck always go out together (at the
+        // 50-deck cap the server counts the freed place only within one request).
         const cardsWaiting = Object.keys(slot.dirty.dcards).some((id) => slot.dcards[id]);
-        const decks = Object.keys(slot.dirty.decks).filter((id) => slot.decks[id] && !(cardsWaiting && slot.decks[id].gone)).slice(0, 50)
+        const decks = Object.keys(slot.dirty.decks).filter((id) => slot.decks[id] && !cardsWaiting).slice(0, 50)
           .map((id) => J.store.recWire(id, slot.decks[id]));
         const dcards = cardPart(slot.dcards, Object.keys(slot.dirty.dcards).filter((id) => slot.dcards[id]));
         const sent = {
