@@ -19,15 +19,20 @@
       stats: {},      // "day|level|qtype" -> [right, total] on this device
       others: {},     // "device|day|level|qtype" -> [right, total] from the account's other devices
       results: {},    // id -> { t, l, b }
+      decks: {},      // custom decks: id -> { b: { name, lang, np, dir }, t, c: created } or { gone: 1, t }
+      dcards: {},     // their cards: id -> { b: { deck, front, back, reading, example, notes }, t, c } or { gone: 1, t }
       seq: 0,
-      dirty: { cards: {}, stats: {}, results: {}, prefs: false },
+      dirty: { cards: {}, stats: {}, results: {}, decks: {}, dcards: {}, prefs: false },
     };
   }
   const getRaw = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   function parse(raw) {
     try {
       const s = raw && JSON.parse(raw);
-      if (s && s.v === 1) return Object.assign(blank(), s);
+      if (s && s.v === 1) {
+        const b = blank();
+        return Object.assign(b, s, { dirty: { ...b.dirty, ...s.dirty } });   // slots from before decks lack their parts
+      }
     } catch {}
     return null;
   }
@@ -53,6 +58,8 @@
     return out;
   }
   const newer = (m, d) => (!d || (m && m.t >= d.t) ? m : d);
+  // Decks and their cards: a deletion always wins (it is never undone), otherwise the newer copy.
+  const tomb = (m, d) => (m && m.gone ? m : d && d.gone ? d : newer(m, d));
   // How far along a level's path is (prefs pathN5, pathN4...) only grows: of two copies, the larger wins,
   // whichever setting was saved later.
   const keepPath = (prefs, other) => {
@@ -68,6 +75,7 @@
     for (const k of new Set([...Object.keys(s), ...Object.keys(disk)])) {
       if (k === 'dirty') continue;
       if (k === 'cards') s.cards = mergeMap(s.cards, was.cards, disk.cards, newer);
+      else if (k === 'decks' || k === 'dcards') s[k] = mergeMap(s[k], was[k], disk[k], tomb);
       else if (k === 'stats') s.stats = mergeMap(s.stats, was.stats, disk.stats, addCounts);
       else if (k === 'prefs') {
         const mineFirst = (s.prefs.t || 0) >= (disk.prefs.t || 0);
@@ -81,7 +89,7 @@
       else s[k] = pick(s[k], was[k], disk[k]);
     }
     const d = s.dirty, wd = was.dirty, dd = disk.dirty;
-    for (const k of ['cards', 'stats', 'results']) d[k] = mergeMap(d[k], wd[k], dd[k]);
+    for (const k of ['cards', 'stats', 'results', 'decks', 'dcards']) d[k] = mergeMap(d[k], wd[k], dd[k]);
     d.prefs = pick(d.prefs, wd.prefs, dd.prefs, (m, x) => m || x);
   }
   function setBase(raw) {
@@ -129,7 +137,8 @@
   };
   S.guestHasProgress = () => {
     const g = read(GUEST);
-    return Object.keys(g.cards).length + Object.keys(g.stats).length + Object.keys(g.results).length > 0 ? g : null;
+    const decks = Object.values(g.decks).filter((d) => !d.gone).length;
+    return Object.keys(g.cards).length + Object.keys(g.stats).length + Object.keys(g.results).length + decks > 0 ? g : null;
   };
   S.resetGuest = () => { localStorage.setItem(GUEST, JSON.stringify(blank())); };
   S.forget = (userId) => { try { localStorage.removeItem(slotKey(userId)); } catch {} };
@@ -201,7 +210,8 @@
     // Removing is a change with a newer time, so other devices drop it too.
     S.putCard(id, { ...c.s, gone: 1 }, c.lv);
   };
-  S.liveCards = () => Object.entries(S.slot.cards).filter(([id, c]) => !c.s.gone && mine(c.lv, id));
+  // The course's review cards (custom decks' schedules, d:..., are counted by decks.js).
+  S.liveCards = () => Object.entries(S.slot.cards).filter(([id, c]) => !c.s.gone && id[0] !== 'd' && mine(c.lv, id));
 
   // ── Test results ────────────────────────────────────────────────────────────
   // Results of official papers (body.paper) stay on this device: they are never marked for sync.
@@ -214,10 +224,72 @@
   };
   S.results = () => Object.entries(S.slot.results).map(([id, r]) => ({ id, ...r })).filter((r) => mine(r.l)).sort((a, b) => b.t - a.t);
 
+  // ── Custom decks ────────────────────────────────────────────────────────────
+  // A deck or card is replaced with a newer copy; a deleted one stays deleted ({ gone, t }), here and on
+  // the server. A card's schedule lives with the review cards as d:<id> (and d:<id>~r back to front).
+  const stamp = (prev) => Math.max(Date.now(), prev ? prev.t + 1 : 0);
+  function putRec(kind, id, b) {
+    const prev = S.slot[kind][id];
+    if (prev && prev.gone) return false;
+    const rec = { b, t: stamp(prev), c: prev ? prev.c || prev.t : Date.now() };
+    S.slot[kind][id] = rec;
+    S.slot.dirty[kind][id] = rec.t;
+    S.changed();
+    return true;
+  }
+  S.putDeck = (id, b) => putRec('decks', id, b);
+  S.putDCard = (id, b) => putRec('dcards', id, b);
+  function dropSchedules(id) {
+    for (const k of ['d:' + id, `d:${id}~r`]) { delete S.slot.cards[k]; delete S.slot.dirty.cards[k]; }
+  }
+  // send: false for a deletion that came from the server.
+  function dropRec(kind, id, send, t) {
+    const prev = S.slot[kind][id];
+    if (prev && prev.gone) return;
+    S.slot[kind][id] = { gone: 1, t: t || stamp(prev) };
+    if (send) S.slot.dirty[kind][id] = S.slot[kind][id].t;
+    else delete S.slot.dirty[kind][id];
+  }
+  // The deck's cards as this device has them. send: true for a deck deleted on this device, so a card
+  // moved into it before the server heard about it is deleted there too; false for a deletion pulled
+  // from the server (the server already deleted the cards it has in that deck, and a card another
+  // device moved out of it first must not be deleted from here).
+  function dropCardsOf(deckId, send) {
+    for (const [id, c] of Object.entries(S.slot.dcards)) {
+      if (!c.gone && c.b.deck === deckId) { dropRec('dcards', id, send); dropSchedules(id); }
+    }
+  }
+  S.dropDCard = (id) => { dropRec('dcards', id, true); dropSchedules(id); S.changed(); };
+  S.dropDeck = (id) => { dropRec('decks', id, true); dropCardsOf(id, true); S.changed(); };
+  S.recWire = (id, rec) => (rec.gone ? { id, t: rec.t, gone: true } : { id, t: rec.t, b: JSON.stringify(rec.b) });
+  // One deck or card from the server: a deletion always wins; else the newer copy.
+  function mergeRec(kind, r) {
+    const s = S.slot;
+    const mine = s[kind][r.id];
+    if (mine && mine.gone) return;
+    if (r.gone) {
+      dropRec(kind, r.id, false, r.t);
+      if (kind === 'decks') dropCardsOf(r.id, false);
+      else dropSchedules(r.id);
+      return;
+    }
+    if (mine && r.t <= mine.t) return;
+    let b;
+    try { b = JSON.parse(r.b); } catch { return; }
+    if (!b || typeof b !== 'object') return;
+    s[kind][r.id] = { b, t: r.t, c: mine ? mine.c : r.t };
+    delete s.dirty[kind][r.id];
+  }
+
   // ── Merging what the server sends ───────────────────────────────────────────
   S.mergeFromServer = (out) => {
     const s = S.slot;
+    // Cards first: a card moved out of a deck lands in its new deck before that deck's deletion.
+    for (const r of out.dcards || []) mergeRec('dcards', r);
+    for (const r of out.decks || []) mergeRec('decks', r);
     for (const c of out.cards || []) {
+      const d = /^d:([^~]+)/.exec(c.id);
+      if (d && s.dcards[d[1]] && s.dcards[d[1]].gone) continue;      // a deleted custom card's schedule
       let st;
       try { st = JSON.parse(c.s); } catch { continue; }
       const mine = s.cards[c.id];

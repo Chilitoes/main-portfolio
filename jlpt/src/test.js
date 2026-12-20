@@ -85,7 +85,7 @@
         el('span', { class: 'rl-main' }, el('b', { text: resultTitle(r.b, mocks) }),
           el('span', { class: 'fine', text: new Date(r.t).toLocaleString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + (r.b.paper ? ` · ${t('paperTag')}` : '') })),
         el('span', { class: 'chip ' + (r.b.paper ? 'dim' : r.b.passed ? 'ok' : 'no'), text: `${r.b.total} / ${maxOf(r.b.groups)}` }), J.icon('next')))) : null);
-    // Official papers (private server only): the entry appears only if that server answers.
+    // Official papers (approved accounts only): the entry appears only if the account server lists some.
     if (J.papersEntry) J.papersEntry(main.querySelector('#papers-slot'));
   };
 
@@ -315,7 +315,8 @@
       J.leaveGuard = null;
       J.audio.stop();
       const sc = score(mock, qs, answers, selfW);
-      qs.forEach((q, i) => S.answer(lv, q.type, answers[i] === q.item.a));
+      // Only questions actually answered count (a blank one earns no XP).
+      qs.forEach((q, i) => { if (answers[i] !== null) S.answer(lv, q.type, answers[i] === q.item.a); });
       const rid = S.addResult({
         level: lv, mock: mock.id, title, total: sc.total, pass: sc.pass, passed: sc.passed,
         groups: sc.groups.map((g) => ({ key: g.key, est: g.est, max: g.max, min: g.min, r: g.r, n: g.n, absent: g.absent, self: g.self })),

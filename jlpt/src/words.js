@@ -110,7 +110,7 @@
         add.classList.remove('primary');
         J.toast(t('addedToReview'));
       } });
-      out.push(add);
+      out.push(add, J.deckAdd({ front: head, reading: reading && reading !== head ? reading : '', back: e.m.slice(0, 3).join('; ') }, 'ja'));
     }
     out.push(el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: J.closeSheet }));
     out.push(credit());
@@ -233,7 +233,7 @@
         add.classList.remove('primary');
         J.toast(t('addedToReview'));
       } });
-      out.push(add);
+      out.push(add, J.deckAdd({ front: head, reading: e.ipa ? `/${e.ipa}/` : '', back: e.m.slice(0, 3).join('、'), notes: e.wa || '' }, 'en'));
     }
     out.push(el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: J.closeSheet }));
     out.push(el('p', { class: 'credit' }, t('dictCreditE'), ' ', el('a', { href: '#/credits', text: t('sources') })));

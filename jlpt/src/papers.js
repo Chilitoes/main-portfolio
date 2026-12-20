@@ -1,28 +1,32 @@
-// Official past papers, for the owner's own private study. Everything about a paper (its pages, audio,
-// answer key, even its name) lives only on a private server on the owner's tailnet; this file holds
-// none of it. The entry under Tests appears only when that server's manifest answers within about
-// 2 seconds, so anywhere else (any visitor, any device off the tailnet) the feature stays hidden.
+// Official past papers, for accounts the owner approved. Everything about a paper (its pages, audio,
+// answer key, even its name) comes from the account server, and only to an approved, signed-in account;
+// this file holds none of it. Pages and audio load from short-lived signed links. For anyone else (a
+// guest, a signed-out or unapproved account) the server answers 404 and the entry under Tests never appears.
+// (The old tailnet-only paper server is no longer used; its code path is removed.)
 (() => {
   'use strict';
   const J = window.J;
   const { el, t } = J;
   const S = J.store;
 
-  const ORIGIN = 'https://alston-b550mh.tail8c7cb3.ts.net:8460';
-  const PROBE_MS = 2000;
+  const PROBE_MS = 4000;
   const LOAD_MS = 10000;
+  const FRESH_MS = 30 * 60000;      // links last about 2 hours; a section starting later than this gets new ones
   const mmss = (s) => `${Math.floor(s / 60)}:${J.pad(Math.floor(s % 60))}`;
 
   // Names from the server are used only after these checks: ids and plain file names, nothing else.
   const okId = (s) => typeof s === 'string' && /^[a-z0-9-]{3,40}$/.test(s);
   const okFile = (s, ext) => typeof s === 'string' && new RegExp(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,60}\\.${ext}$`).test(s) && !s.includes('..');
-  const fileUrl = (id, f) => `${ORIGIN}/${id}/${f}`;
+  const fileUrl = (p, f) => J.API + p.links[f];
 
+  // Signed in only; any answer but 200 (404 for everyone not approved) means no papers.
   async function getJSON(path, ms) {
+    const token = J.account.token;
+    if (!token) return null;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
     try {
-      const r = await fetch(`${ORIGIN}/${path}`, { signal: ctl.signal, mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+      const r = await fetch(J.API + path, { signal: ctl.signal, headers: { Authorization: 'Bearer ' + token }, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
       return r.ok ? await r.json() : null;
     } catch {
       return null;
@@ -31,13 +35,17 @@
     }
   }
 
-  // The manifest, asked at most once a minute.
+  // The list, asked at most once a minute per account.
   let probe = null;
   let probedAt = 0;
+  let probedFor = null;
   function manifest() {
-    if (!probe || Date.now() - probedAt > 60000) {
+    const who = J.account.user ? J.account.user.id : null;
+    if (!who) return Promise.resolve(null);
+    if (!probe || probedFor !== who || Date.now() - probedAt > 60000) {
       probedAt = Date.now();
-      probe = getJSON('manifest.json', PROBE_MS).then((m) => (m && Array.isArray(m.papers) ? m : null));
+      probedFor = who;
+      probe = getJSON('/papers', PROBE_MS).then((m) => (m && Array.isArray(m.papers) ? m : null));
     }
     return probe;
   }
@@ -50,23 +58,45 @@
     return m.papers.filter((p) => p && okId(p.id) && p.exam === exam && J.courseLevels().includes(p.level))
       .sort((a, b) => (a.level === lv ? -1 : 0) - (b.level === lv ? -1 : 0) || J.courseLevels().indexOf(a.level) - J.courseLevels().indexOf(b.level));
   }
+  // Every file the paper names must come with its own signed link on the account server.
   async function loadPaper(id) {
     if (!okId(id)) return null;
-    const p = await getJSON(`${id}/paper.json`, LOAD_MS);
-    if (!p || p.id !== id || !Array.isArray(p.sections)) return null;
+    const p = await getJSON(`/papers/${id}`, LOAD_MS);
+    if (!p || p.id !== id || !Array.isArray(p.sections) || !p.links || typeof p.links !== 'object') return null;
+    const linked = (f) => typeof p.links[f] === 'string' && p.links[f].startsWith(`/papers/f/${id}/${f}?`);
     for (const s of p.sections) {
-      if (!Array.isArray(s.pages) || !s.pages.every((f) => okFile(f, 'jpg')) || !Array.isArray(s.parts)) return null;
-      if (s.audio && !s.audio.every((f) => okFile(f, 'mp3'))) return null;
+      if (!Array.isArray(s.pages) || !s.pages.every((f) => okFile(f, 'jpg') && linked(f)) || !Array.isArray(s.parts)) return null;
+      if (s.audio && !s.audio.every((f) => okFile(f, 'mp3') && linked(f))) return null;
     }
-    for (const k of ['script', 'answerPages']) if (p[k] && !p[k].every((f) => okFile(f, 'jpg'))) return null;
+    for (const k of ['script', 'answerPages']) if (p[k] && !p[k].every((f) => okFile(f, 'jpg') && linked(f))) return null;
+    p.fetchedAt = Date.now();
     return p;
   }
   const loadKey = async (id) => {
     if (!okId(id)) return null;
-    const k = await getJSON(`${id}/key.json`, LOAD_MS);
+    const k = await getJSON(`/papers/${id}/key`, LOAD_MS);
     return k && k.id === id && k.key ? k.key : null;
   };
   const paperTitle = (p) => (J.lang === 'ja' ? p.title : p.titleEn || p.title);
+  // A page or track that fails to load (most likely an expired link) gets fresh links once; a second
+  // failure is left alone, so nothing loops. One request serves every element that failed together.
+  const freshLinks = (p) => {
+    if (Date.now() - p.fetchedAt < 60000) return Promise.resolve();
+    if (!p.refreshing) {
+      p.refreshing = loadPaper(p.id).then((q) => { if (q) Object.assign(p, { links: q.links, fetchedAt: q.fetchedAt }); })
+        .finally(() => { p.refreshing = null; });
+    }
+    return p.refreshing;
+  };
+  const retryOnce = (p, node, f) => {
+    node.addEventListener('error', async () => {
+      if (node.dataset.retried) return;
+      node.dataset.retried = '1';
+      await freshLinks(p);
+      if (node.isConnected) node.src = fileUrl(p, f);
+    });
+    return node;
+  };
 
   // How sections, parts and question numbers are named on the real paper.
   const secName = (p, s) => t(`psec_${p.exam}_${s.key}${s.writing ? '_w' : ''}`);
@@ -75,7 +105,7 @@
   const qids = (s) => s.parts.flatMap((part, pi) => part.qs.map((q) => ({ id: `${pi}.${q}`, q, part, pi })));
 
   // ── Entry under Tests ───────────────────────────────────────────────────────
-  // Fills the slot only if the private server answers; otherwise the slot stays empty (no hint at all).
+  // Fills the slot only for an approved account; otherwise the slot stays empty (no hint at all).
   J.papersEntry = async (slot) => {
     const list = await papersForCourse();
     if (!list || !list.length || !slot.isConnected) return;
@@ -190,10 +220,15 @@
       if (s.writing) J.append(box, el('p', { class: 'fine', text: t('paperWriting') }));
       return box;
     }
-    const pagesNode = (files, alt) => el('div', { class: 'paper-pages' }, files.map((f, i) => el('img', {
-      crossorigin: 'anonymous', src: fileUrl(p.id, f), alt: t(alt, { n: i + 1 }), loading: i < 2 ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })));
+    const pagesNode = (files, alt) => el('div', { class: 'paper-pages' }, files.map((f, i) => retryOnce(p, el('img', {
+      crossorigin: 'anonymous', src: fileUrl(p, f), alt: t(alt, { n: i + 1 }), loading: i < 2 ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }), f)));
 
-    function runSection(si) {
+    async function runSection(si) {
+      if (Date.now() - p.fetchedAt > FRESH_MS) {
+        const q = await loadPaper(p.id);
+        if (q) Object.assign(p, { links: q.links, fetchedAt: q.fetchedAt });
+        if (!stillHere()) return;
+      }
       const s = p.sections[si];
       const ids = qids(s);
       const bar = el('div', { class: 'sticky-bar test-bar' }, el('b', { text: secName(p, s) }));
@@ -241,18 +276,22 @@
       const status = el('span', { class: 'timer', role: 'status', id: 'listen-status', text: t('paperReady') });
       const btn = el('button', { class: 'btn primary', type: 'button', id: 'paper-play', text: t('paperPlay') });
       let k = 0;
+      const retried = new Set();
       const partOf = (i) => s.parts.find((part) => part.audio === i) || s.parts[i];
       const show = () => {
         if (!player) return;
         const len = Number.isFinite(player.duration) ? player.duration : 0;
         status.textContent = t('paperTrack', { part: partName(p, s, partOf(k)), at: mmss(player.currentTime || 0), len: mmss(len) });
       };
-      const playTrack = () => {
+      // from: where to go on after a failed load got fresh links (the same track, from the same second).
+      const playTrack = (from = 0) => {
         if (!stillHere()) return;
-        player = new Audio();
+        const a = new Audio();
+        player = a;
         player.crossOrigin = 'anonymous';
         player.preload = 'auto';
-        player.src = fileUrl(p.id, s.audio[k]);
+        player.src = fileUrl(p, s.audio[k]);
+        if (from) player.addEventListener('loadedmetadata', () => { a.currentTime = from; }, { once: true });
         player.addEventListener('loadedmetadata', show);
         player.addEventListener('timeupdate', show);
         player.addEventListener('ended', () => {
@@ -260,7 +299,17 @@
           if (k < s.audio.length) playTrack();
           else { status.textContent = t('paperAudioDone'); btn.hidden = true; J.toast(t('paperAudioDone')); }
         });
-        player.addEventListener('error', () => { player = null; status.textContent = t('paperAudioFail'); btn.textContent = t('paperPlay'); });
+        player.addEventListener('error', async () => {
+          if (player !== a) return;
+          if (!retried.has(k)) {
+            retried.add(k);
+            const at = a.currentTime || 0;
+            await freshLinks(p);
+            if (player === a && stillHere()) playTrack(at);
+            return;
+          }
+          player = null; status.textContent = t('paperAudioFail'); btn.textContent = t('paperPlay');
+        });
         player.play().then(() => { btn.textContent = t('paperPause'); }).catch(() => { btn.textContent = t('paperPlay'); });
       };
       btn.addEventListener('click', () => {
@@ -304,7 +353,7 @@
   };
 
   // ── Result and review ───────────────────────────────────────────────────────
-  // Raw counts per section (no score conversion). The review needs the private server for the key and pages.
+  // Raw counts per section (no score conversion). The review fetches the key and pages again (fresh links).
   J.paperResult = (main, r) => {
     const b = r.b;
     const title = (J.lang === 'ja' ? b.title : b.titleEn) || b.title;
@@ -351,7 +400,7 @@
         rows.length ? el('div', { class: 'list' }, rows) : el('p', { text: t('allRight') }),
         s.audio ? el('div', { class: 'stack paper-tracks' }, s.audio.map((f, i) => el('div', { class: 'row-static' },
           el('span', { text: partName(p, s, s.parts.find((part) => part.audio === i) || s.parts[i]) }),
-          el('audio', { controls: '', preload: 'none', crossorigin: 'anonymous', src: fileUrl(p.id, f) })))) : null,
+          retryOnce(p, el('audio', { controls: '', preload: 'none', crossorigin: 'anonymous', src: fileUrl(p, f) }), f)))) : null,
         el('details', { class: 'card' }, el('summary', { text: t('paperPages') }), pagesOf(p, s.pages)));
     }
     if (p.script && p.script.length) J.append(box, el('details', { class: 'card' }, el('summary', { text: t('paperScript') }), pagesOf(p, p.script)));
@@ -359,6 +408,6 @@
     box.dataset.wrong = String(wrong);
     return box;
   }
-  const pagesOf = (p, files) => el('div', { class: 'paper-pages' }, files.map((f, i) => el('img', {
-    crossorigin: 'anonymous', src: fileUrl(p.id, f), alt: t('paperPageN', { n: i + 1 }), loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })));
+  const pagesOf = (p, files) => el('div', { class: 'paper-pages' }, files.map((f, i) => retryOnce(p, el('img', {
+    crossorigin: 'anonymous', src: fileUrl(p, f), alt: t('paperPageN', { n: i + 1 }), loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }), f)));
 })();
