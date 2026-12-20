@@ -1,6 +1,7 @@
-// Listening audio. One small interface, so the browser's own voice (Web Speech, ja-JP) can later
-// be swapped for pre-rendered recordings (say, VOICEVOX files) without touching the screens:
-//   J.audio.ready()            -> Promise<boolean>  a Japanese voice is available
+// Listening audio. One small interface, so the browser's own voice (Web Speech) can later be swapped
+// for pre-rendered recordings (say, VOICEVOX files) without touching the screens. The language is the
+// course's: Japanese (ja-JP) for the JLPT course, English (en-US first) for the Eiken course.
+//   J.audio.ready()            -> Promise<boolean>  a voice for the course's language is available
 //   J.audio.play(parts, opts)  -> Promise           parts: [{ t: text, sp: 'M' | 'F' | 'N', pause: ms }]
 //   J.audio.stop()                                   stops at once; the play() promise resolves with false
 //   J.audio.speaking()         -> boolean
@@ -10,32 +11,44 @@
   const J = window.J;
   const synth = window.speechSynthesis;
   let voices = [];
+  let voicesOf = null;            // which language voices holds
   let readyP = null;
+  const tongue = () => (J.store && J.store.eiken() ? 'en' : 'ja');
   let token = 0;
   let busy = false;
 
   function pickVoices() {
     const all = synth ? synth.getVoices() : [];
-    voices = all.filter((v) => /^ja([-_]|$)/i.test(v.lang || ''));
+    voicesOf = tongue();
+    if (voicesOf === 'en') {
+      // American English first (Eiken uses it), then any other English voice.
+      const en = all.filter((v) => /^en([-_]|$)/i.test(v.lang || ''));
+      voices = [...en.filter((v) => /^en[-_]us/i.test(v.lang)), ...en.filter((v) => !/^en[-_]us/i.test(v.lang))];
+    } else voices = all.filter((v) => /^ja([-_]|$)/i.test(v.lang || ''));
     return voices.length > 0;
   }
   function ready() {
     if (!synth) return Promise.resolve(false);
     if (pickVoices()) return Promise.resolve(true);
+    if (readyP && readyP.lang !== tongue()) readyP = null;
     if (!readyP) {
       readyP = new Promise((resolve) => {
         const done = () => resolve(pickVoices());
         synth.addEventListener && synth.addEventListener('voiceschanged', done, { once: true });
         setTimeout(done, 1500);   // some browsers never fire voiceschanged
       }).then((ok) => { if (!ok) readyP = null; return ok; });
+      readyP.lang = tongue();
     }
     return readyP;
   }
   // Two speakers sound different: a second Japanese voice when there is one, else another pitch.
+  const FEMALE = { ja: /female|kyoko|haruka|nanami|ayumi|o-ren|sayaka|mizuki/i, en: /female|samantha|zira|aria|jenny|ava|allison|susan|karen|victoria|joanna|salli|google us english/i };
+  const MALE = { ja: /male|otoya|ichiro|keita|hattori|takumi/i, en: /male|david|mark|guy|alex|daniel|fred|tom|matthew|joey|christopher/i };
   function voiceFor(sp) {
+    if (voicesOf !== tongue()) pickVoices();
     if (!voices.length) return { voice: null, pitch: 1 };
-    const female = voices.find((v) => /female|kyoko|haruka|nanami|ayumi|o-ren|sayaka|mizuki/i.test(v.name));
-    const male = voices.find((v) => /male|otoya|ichiro|keita|hattori|takumi/i.test(v.name) && !/female/i.test(v.name));
+    const female = voices.find((v) => FEMALE[voicesOf].test(v.name));
+    const male = voices.find((v) => MALE[voicesOf].test(v.name) && !/female/i.test(v.name));
     if (sp === 'M') return { voice: male || voices[0], pitch: male ? 1 : 0.75 };
     if (sp === 'F') return { voice: female || voices[voices.length > 1 ? 1 : 0], pitch: female ? 1 : 1.2 };
     return { voice: voices[0], pitch: 1 };
@@ -47,7 +60,7 @@
       if (my !== token) { resolve(false); return; }
       const u = new SpeechSynthesisUtterance(text);
       const { voice, pitch } = voiceFor(sp);
-      u.lang = 'ja-JP';
+      u.lang = voicesOf === 'en' ? 'en-US' : 'ja-JP';
       if (voice) u.voice = voice;
       u.pitch = pitch;
       u.rate = rate;

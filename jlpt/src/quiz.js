@@ -9,11 +9,24 @@
     form: 'grammar', order: 'grammar', textg: 'grammar', particle: 'grammar',
     rshort: 'reading', rmid: 'reading', rinfo: 'reading',
     ltask: 'listening', lpoint: 'listening', lutter: 'listening', lquick: 'listening',
+    // The English (Eiken) course
+    emean: 'vocab', eword: 'vocab', evocab: 'vocab', wasei: 'vocab', article: 'vocab', plural: 'vocab',
+    egram: 'grammar', econv: 'grammar', eorder: 'grammar',
+    eread: 'reading', erq: 'reading',
+    elresp: 'listening', eldial: 'listening', elpass: 'listening', elpic: 'listening', elpair: 'listening',
   };
-  J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage', 'wread', 'kread'];
-  J.GRAMMAR_TYPES = ['form', 'particle', 'order', 'textg'];
-  J.READING_TYPES = ['rshort', 'rmid', 'rinfo'];
-  J.LISTEN_TYPES = ['ltask', 'lpoint', 'lutter', 'lquick'];
+  J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage', 'wread', 'kread', 'emean', 'eword', 'evocab', 'wasei', 'article', 'plural'];
+  J.GRAMMAR_TYPES = ['form', 'particle', 'order', 'textg', 'egram', 'econv', 'eorder'];
+  J.READING_TYPES = ['rshort', 'rmid', 'rinfo', 'eread'];
+  J.LISTEN_TYPES = ['ltask', 'lpoint', 'lutter', 'lquick', 'elresp', 'eldial', 'elpass', 'elpic'];
+  // Question types of the English course: English text on screen (lang en), Japanese help after Check.
+  J.E_TYPES = new Set(['emean', 'eword', 'evocab', 'wasei', 'article', 'plural', 'egram', 'econv', 'eorder', 'eread', 'erq',
+    'elresp', 'eldial', 'elpass', 'elpic', 'elpair', 'ewrite']);
+  J.isEn = (item) => !!item && J.E_TYPES.has(item.type);
+  // The question types a level's course has, in the order of the lists above.
+  J.typesOf = (lv, list) => list.filter((q) => J.E_TYPES.has(q) === J.isEiken(lv));
+  // Listening in a lesson: the test's listening types, and the L/R and th sound pairs (played, choices printed).
+  J.isListen = (q) => J.LISTEN_TYPES.includes(q) || q === 'elpair';
 
   // Items answered on this device (not synced): the drills pick new and missed ones first.
   J.store.markItem = (id, right) => {
@@ -25,16 +38,41 @@
   J.store.itemState = (id) => (J.store.slot.seen || {})[id];
 
   // The stem of a one-line question. opts: { practice, level, answered }
-  J.stemNode = (item, opts) => el('p', { class: 'stem jp', lang: 'ja' }, J.text(item.q, {
-    tap: opts.practice ? opts.level : null,
-    ruby: !!opts.practice,
-    lockU: !opts.answered, noRubyU: !!item.noruby,
-  }));
+  J.stemNode = (item, opts) => {
+    if (J.isEn(item)) return enStem(item, opts);
+    return el('p', { class: 'stem jp', lang: 'ja' }, J.text(item.q, {
+      tap: opts.practice ? opts.level : null,
+      ruby: !!opts.practice,
+      lockU: !opts.answered, noRubyU: !!item.noruby,
+    }));
+  };
+  // English course stems: an English word (pick its meaning), a Japanese meaning (pick the word), a Japanese
+  // sentence (pick the English order), a short conversation, or an English sentence with a gap. The English
+  // stays English; the Japanese translation and explanation come after Check (explanation below).
+  function enStem(item, opts) {
+    const tap = opts.practice ? opts.level : null;
+    const en = (cls, ...kids) => el('p', { class: 'stem en ' + cls, lang: 'en' }, ...kids);
+    if (item.type === 'emean') {
+      return el('div', { class: 'stem-box' }, en('solo', el('span', { class: 'target' }, item.word)),
+        item.ipa ? el('p', { class: 'ipa', text: `/${item.ipa}/` }) : null);
+    }
+    if (item.type === 'eword') return el('p', { class: 'stem jp solo', lang: 'ja', text: item.word });
+    if (item.type === 'eorder') return el('p', { class: 'stem jp', lang: 'ja', text: item.jq });
+    if (item.conv) return el('div', { class: 'stem en conv', lang: 'en' }, item.q.map((line) => el('p', {}, J.text(line, { tap }))));
+    const box = en('', J.text(item.q, { tap }));
+    // 和製英語: the katakana word the sentence is about, the trap to avoid.
+    if (item.type === 'wasei' && item.word) return el('div', { class: 'stem-box' }, el('p', { class: 'chip wasei-cue jp', lang: 'ja', text: `「${item.word}」` }), box);
+    return box;
+  }
 
   // A word with its reading and short English meaning: 貸す（かす） to lend; to loan. w: [head, reading, meaning]
   J.wordLine = (w) => el('span', { class: 'wm' },
     el('span', { class: 'jp', lang: 'ja', text: w[0] + (w[1] ? `（${w[1]}）` : '') }), ' ',
     el('span', { lang: 'en', text: t('meanTag') + w[2] }));
+  // The English course's version: music /ˈmjuzɪk/ 音楽、ミュージック. w: [word, ipa, meaning]
+  J.enWordLine = (w) => el('span', { class: 'wm' },
+    el('span', { lang: 'en', text: w[0] }), w[1] ? el('span', { class: 'ipa', text: ` /${w[1]}/` }) : null, ' ',
+    el('span', { lang: 'ja', text: w[2] }));
 
   // Choices 1-4 as one radio group, numbered like a paper test. choice: string, or tokens (用法 sentences).
   // Never word buttons. Once answered, each choice that is a real word shows its meaning (item.chm).
@@ -42,9 +80,11 @@
     const group = el('div', { class: 'choices', role: 'radiogroup', 'aria-label': t('choices') });
     const list = item.ch.map((c, i) => {
       const label = Array.isArray(c) ? J.text(c, { ruby: false }) : c;
+      // English course choices are English, except the meanings of an English word (emean).
+      const enCh = J.isEn(item) && item.type !== 'emean';
       const b = el('button', { class: 'choice', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-i': i,
         onclick: () => opts.onPick(i, b) }, el('span', { class: 'num', text: `${i + 1}.` }),
-        el('span', { class: 'cbody' }, el('span', { class: 'ct jp', lang: 'ja' }, label)));
+        el('span', { class: 'cbody' }, el('span', { class: enCh ? 'ct en' : 'ct jp', lang: enCh ? 'en' : 'ja' }, label)));
       return b;
     });
     J.append(group, ...list);
@@ -68,7 +108,8 @@
   // already showed its English before the choices).
   J.meaningsNode = (item) => {
     const rows = [];
-    if (item.tm) rows.push(el('dt', { text: t(item.tmKey || 'meanWord') }), el('dd', {}, J.wordLine(item.tm)));
+    if (item.tm && J.isEn(item)) rows.push(el('dt', { text: t('meanWord') }), el('dd', {}, J.enWordLine(item.tm)));
+    else if (item.tm) rows.push(el('dt', { text: t(item.tmKey || 'meanWord') }), el('dd', {}, J.wordLine(item.tm)));
     if (item.en && item.type !== 'particle') rows.push(el('dt', { text: t('meanSentence') }), el('dd', { lang: 'en', text: item.en }));
     return rows.length ? el('dl', { class: 'mean' }, rows) : null;
   };
@@ -89,10 +130,37 @@
       item.tat ? el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tat}`, target: '_blank', rel: 'noopener', text: t('srcSentence', { n: item.tat }) }) : null);
   };
 
+  // English course: the answer, the sentence in full (tap words), the Japanese translation and explanation,
+  // the sounds of a sound pair, and where a meaning or a sentence came from.
+  function enExplanation(item, right, level, box) {
+    const ans = item.ch[item.a];
+    if (!right) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: item.type === 'emean' ? 'jp' : 'en', lang: item.type === 'emean' ? 'ja' : 'en' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
+    if (item.full) J.append(box, el('p', { class: 'en full', lang: 'en' }, J.text(item.full, { tap: level })));
+    if (item.type === 'elpair') {
+      J.append(box, el('p', { class: 'en full', lang: 'en' }, item.ch.map((w, i) => [i ? '  ·  ' : '', el('b', { text: w }), el('span', { class: 'ipa', text: ` /${item.ipa[i]}/` })])));
+    }
+    const mean = J.meaningsNode(item);
+    if (mean) J.append(box, mean);
+    const rows = [];
+    if (item.ja) rows.push(el('dt', { text: t('inJapanese') }), el('dd', { lang: 'ja', text: item.ja }));
+    if (item.type === 'eorder' && item.jq && !item.ja) rows.push(el('dt', { text: t('inJapanese') }), el('dd', { lang: 'ja', text: item.jq }));
+    if (rows.length) J.append(box, el('dl', { class: 'mean' }, rows));
+    if (item.jx) J.append(box, el('p', { class: 'ex', lang: 'ja', text: item.jx }));
+    if (item.src === 'ej') J.append(box, el('p', { class: 'fine src', text: t('fromEjdict') }));
+    if (item.tat) {
+      J.append(box, el('p', { class: 'fine src' },
+        el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tat}`, target: '_blank', rel: 'noopener', text: t('srcSentence', { n: item.tat }) }),
+        ` (${item.by || t('unknownAuthor')})`,
+        item.tatJa ? [' · ', el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tatJa}`, target: '_blank', rel: 'noopener', text: t('srcSentence', { n: item.tatJa }) }), ` (${item.jaBy || t('unknownAuthor')})`] : null));
+    }
+    return box;
+  }
+
   function explanation(item, right, level) {
     const box = el('div', { class: 'explain ' + (right ? 'ok' : 'no'), role: 'status' },
       el('p', { class: 'verdict' }, el('span', { class: 'mark', 'aria-hidden': 'true', text: right ? '✓' : '✕' }),
         right ? t('right') : t('notQuite', { n: item.a + 1 })));
+    if (J.isEn(item)) return enExplanation(item, right, level, box);
     const ans = item.ch[item.a];
     if (!right) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: 'jp', lang: 'ja' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
     if (item.full) J.append(box, el('p', { class: 'jp full', lang: 'ja' }, J.text(item.full, { tap: level, ruby: true })));
@@ -138,7 +206,7 @@
   // A passage (文章の文法 or 読解): its text, then each question.
   J.passageNode = (block, opts) => {
     const blanks = {};
-    const body = el('div', { class: 'passage jp', lang: 'ja' });
+    const body = J.isEn(block) ? el('div', { class: 'passage en', lang: 'en' }) : el('div', { class: 'passage jp', lang: 'ja' });
     const draw = () => J.replace(body, ...[
       block.title ? el('h3', { class: 'ptitle' }, block.title) : null,
       ...block.text.map((line) => (line.length ? el('p', {}, J.text(line, { tap: opts.practice ? opts.level : null, ruby: !!opts.practice, blanks })) : el('p', { class: 'gap' })))].filter(Boolean));

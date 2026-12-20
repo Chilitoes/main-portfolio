@@ -9,8 +9,14 @@
   J.IS_LOCAL = IS_LOCAL;
   J.API = IS_LOCAL ? '/jlpt-api' : 'https://alston-b550mh.tail8c7cb3.ts.net/jlpt-api';
   J.DATA = 'data/';
-  J.DATA_V = '2026.12.6';
+  J.DATA_V = '2026.12.7';
   J.LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
+  J.E_LEVELS = ['E5', 'E4', 'E3'];     // Eiken grades 5, 4 and 3, the English course for Japanese speakers
+  J.READY_E = ['E5', 'E4', 'E3'];      // replaced at start like READY_LEVELS
+  J.isEiken = (lv) => /^E/.test(lv || '');
+  J.courseLevels = () => (J.store.eiken() ? J.E_LEVELS : J.LEVELS);
+  // "N5", or "英検5級" / "Eiken Grade 5" for the English course (short: "Eiken 5" for chips).
+  J.lvName = (lv, short) => (J.isEiken(lv) ? J.t(short ? 'eikenShort' : 'eikenGrade', { n: lv.slice(1) }) : lv);
   J.READY_LEVELS = ['N5'];             // replaced at start by the levels data/meta.json has (app.js)
   const LANG_KEY = 'jlpt_lang';
 
@@ -30,7 +36,14 @@
     return String(v).replace(/\{(\w+)\}/g, (m, k) => (params && k in params ? String(params[k]) : m));
   }
   J.fill = fill;
-  J.t = (key, params) => fill(key in L ? L[key] : I18N.en[key] !== undefined ? I18N.en[key] : key, params);
+  // A key with an "_E" twin (title_E, noVoice_E...) uses the twin in the English (Eiken) course.
+  const courseKey = (key) => (J.store && J.store.slot && J.store.eiken() && (key + '_E') in L ? key + '_E' : key);
+  J.t = (key, params) => {
+    const k = courseKey(key);
+    return fill(k in L ? L[k] : I18N.en[k] !== undefined ? I18N.en[k] : k, params);
+  };
+  // The same without the course twin (credits show both courses' notes).
+  J.tRaw = (key, params) => fill(key in L ? L[key] : I18N.en[key] !== undefined ? I18N.en[key] : key, params);
   J.fillStrict = (v, params) => {
     if (typeof v === 'function') return v(params || {});
     return String(v).replace(/\{(\w+)\}/g, (_, k) => {
@@ -192,7 +205,7 @@
   };
   J.lvl = (level) => String(level).toLowerCase();
   // Drills: ours and JLPTSuccess (drills.json) plus the Japanese AI Coach bank, kept in its own file.
-  J.levelData = (level, name) => (name !== 'drills' ? J.load(`${J.lvl(level)}/${name}.json`)
+  J.levelData = (level, name) => (name !== 'drills' || J.isEiken(level) ? J.load(`${J.lvl(level)}/${name}.json`)
     : Promise.all([J.load(`${J.lvl(level)}/drills.json`), J.load(`${J.lvl(level)}/aicoach.json`).catch(() => ({}))]).then(([d, a]) => {
       const out = { ...d };
       for (const [k, v] of Object.entries(a)) out[k] = [...(out[k] || []), ...v];

@@ -5,7 +5,10 @@
   const J = window.J;
   document.title = J.t('title');
   J.load('meta.json')
-    .then((meta) => { J.READY_LEVELS = J.LEVELS.filter((lv) => meta.counts && meta.counts[lv]); })
+    .then((meta) => {
+      J.READY_LEVELS = J.LEVELS.filter((lv) => meta.counts && meta.counts[lv]);
+      J.READY_E = J.E_LEVELS.filter((lv) => meta.counts && meta.counts[lv]);
+    })
     .catch(() => {})
     .finally(() => {
       J.route();

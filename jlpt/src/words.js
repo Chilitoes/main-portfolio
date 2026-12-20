@@ -38,9 +38,11 @@
     const showRuby = tk.r && opts.ruby && !(inU && opts.noRubyU);
     const face = showRuby ? rubyNode(tk) : document.createTextNode(tk.s);
     if (!tk.k && !(tk.s || '').trim()) return document.createTextNode(tk.s === ' ' ? ' ' : tk.s);
-    const canTap = opts.tap && !(inU && opts.lockU) && /[぀-ヿ㐀-鿿]/.test(tk.s);
+    // English course text: any English word can be looked up (names without an entry say so).
+    const en = J.isEiken(opts.tap);
+    const canTap = opts.tap && !(inU && opts.lockU) && (en ? /[A-Za-z]/.test(tk.s) : /[぀-ヿ㐀-鿿]/.test(tk.s));
     if (!canTap) return el('span', { class: 'w' }, face);
-    return el('button', { class: 'w tap', type: 'button', 'data-k': tk.k || '', onclick: (e) => J.showWord(tk, opts.tap, e.currentTarget) }, face);
+    return el('button', { class: 'w tap', type: 'button', 'data-k': tk.k || '', onclick: (e) => (en ? J.showEnWord : J.showWord)(tk, opts.tap, e.currentTarget) }, face);
   }
 
   // ── The word sheet ──────────────────────────────────────────────────────────
@@ -180,4 +182,61 @@
   }
 
   function noVoice() { J.toast(t('noVoiceShort')); }
+
+  // ── The English word sheet (English course) ─────────────────────────────────
+  // The headword, its sound (IPA from CMUdict; never katakana), part of speech, Japanese meanings (JMdict,
+  // the team's own, or EJDict marked as such), a 和製英語 warning where one applies, and "Add to review".
+
+  // running -> run, studied -> study, boxes -> box: a few English endings, for words the build had no key for.
+  function enKey(s, entries) {
+    const w = s.toLowerCase().replace(/’/g, "'");
+    if (entries[w]) return w;
+    const tries = [['ies', 'y'], ['ied', 'y'], ['es', ''], ['s', ''], ['ed', 'e'], ['ed', ''], ['ing', 'e'], ['ing', '']];
+    for (const [suf, rep] of tries) {
+      if (!w.endsWith(suf) || w.length <= suf.length + 2) continue;
+      const stem = w.slice(0, -suf.length) + rep;
+      if (entries[stem]) return stem;
+      if (stem.length > 2 && stem.at(-1) === stem.at(-2) && entries[stem.slice(0, -1)]) return stem.slice(0, -1);
+    }
+    return null;
+  }
+  J.enKey = enKey;
+  J.showEnWord = async (tk, level, from) => {
+    const lex = await J.levelData(level, 'lex');
+    J.openSheet('w-title', (sheet) => J.append(sheet, ...enWordPanel(tk, lex.entries, level)), { returnFocus: from });
+  };
+  J.enWordPanel = enWordPanel;
+  function enWordPanel(tk, entries, level, extra = []) {
+    const key = (tk.k && entries[tk.k] ? tk.k : null) || enKey(tk.s, entries);
+    const e = key ? entries[key] : null;
+    const head = e ? e.w : tk.s;
+    const out = [el('div', { class: 'w-head' },
+      el('h2', { id: 'w-title', class: 'en big', lang: 'en', text: head }),
+      e && e.ipa && el('span', { class: 'ipa reading', text: `/${e.ipa}/` }),
+      el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('speak'), onclick: () => J.audio.word(head).then((ok) => { if (ok === false) noVoice(); }) }, J.icon('speak')))];
+    if (tk.s.toLowerCase() !== head.toLowerCase()) out.push(el('p', { class: 'fine' }, t('formInText'), ' ', el('span', { lang: 'en', text: tk.s })));
+    if (!e || !e.m.length) {
+      out.push(el('p', { text: t('noEntry') }));
+    } else {
+      out.push(el('div', { class: 'chips' }, e.l ? el('span', { class: 'chip lv' }, J.lvName(e.l)) : el('span', { class: 'chip dim' }, t('notOnLists')),
+        e.p && el('span', { class: 'chip' }, t('epos_' + e.p))));
+      out.push(el('ol', { class: 'meanings', lang: 'ja' }, e.m.map((m) => el('li', { text: m }))));
+      if (e.src === 'ej') out.push(el('p', { class: 'fine src', text: t('fromEjdict') }));
+      if (e.wa) out.push(el('div', { class: 'card note wasei', role: 'note' }, el('b', { text: t('waseiWarn') }), el('p', { lang: 'ja', text: e.wa })));
+      out.push(...extra);
+      const id = 'e:' + key;
+      const has = J.store.card(id) && !J.store.card(id).s.gone;
+      const add = el('button', { class: 'btn' + (has ? '' : ' primary'), type: 'button', id: 'add-card', disabled: has, text: has ? t('inReview') : t('addToReview'), onclick: () => {
+        J.store.putCard(id, J.srs.fresh(), level);
+        add.textContent = t('inReview');
+        add.disabled = true;
+        add.classList.remove('primary');
+        J.toast(t('addedToReview'));
+      } });
+      out.push(add);
+    }
+    out.push(el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: J.closeSheet }));
+    out.push(el('p', { class: 'credit' }, t('dictCreditE'), ' ', el('a', { href: '#/credits', text: t('sources') })));
+    return out;
+  }
 })();

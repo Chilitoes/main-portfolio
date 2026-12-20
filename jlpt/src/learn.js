@@ -55,11 +55,11 @@
     J.append(s, J.svg('path', { d: PATHS[name] }));
     return s;
   };
-  // The app's emblem: a rounded square with あ in it.
+  // The app's emblem: a rounded square with あ in it (A in the English course).
   J.emblem = (size = 32) => {
     const s = J.svg('svg', { viewBox: '0 0 32 32', width: size, height: size, 'aria-hidden': 'true', class: 'emblem' });
     const txt = J.svg('text', { x: 16, y: 22.5, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: '#fff' });
-    txt.textContent = 'あ';
+    txt.textContent = S.eiken() ? 'A' : 'あ';
     J.append(s, J.svg('rect', { x: 1, y: 1, width: 30, height: 30, rx: 9, fill: '#C2410C' }), J.svg('circle', { cx: 25, cy: 7, r: 3, fill: '#FDBA74' }), txt);
     return s;
   };
@@ -73,6 +73,18 @@
     { key: 'grammar', mark: '文', types: ['form', 'particle', 'order'] },
     { key: 'listening', mark: '聴', types: ['lquick', 'lutter', 'lpoint', 'ltask'], size: 6 },
     { key: 'mixed', mark: '総', types: ['kanji', 'ortho', 'context', 'para', 'usage', 'form', 'particle', 'order', 'wread', 'kread'] },
+  ];
+  // The English (Eiken) course: words, grammar, 和製英語 traps, a/an and plurals, reading, listening, the
+  // L/R and th sound pairs, then mixed review. A unit with no questions at a grade (reading at 5級) is left out.
+  const E_UNITS = [
+    { key: 'ewords', mark: '語', types: ['emean', 'eword', 'evocab'] },
+    { key: 'egrammar', mark: '文', types: ['egram', 'econv', 'eorder'] },
+    { key: 'wasei', mark: 'カ', types: ['wasei', 'emean', 'wasei', 'eword'] },
+    { key: 'artpl', mark: 'a', types: ['article', 'plural'] },
+    { key: 'ereading', mark: '読', types: ['eread'], size: 5 },
+    { key: 'elisten', mark: '聴', types: ['elresp', 'eldial', 'elpass', 'elpic'], size: 6 },
+    { key: 'esounds', mark: '音', types: ['elpair'], size: 8 },
+    { key: 'emixed', mark: '総', types: ['emean', 'eword', 'evocab', 'egram', 'econv', 'eorder', 'wasei', 'article', 'plural'] },
   ];
   const PER_UNIT = 5;
   const SIZE = 10;
@@ -117,6 +129,15 @@
 
   const bankCache = {};
   J.lessonBanks = (lv) => {
+    if (!bankCache[lv] && J.isEiken(lv)) {
+      // Reading questions carry their passage, so a lesson can show it above the question.
+      bankCache[lv] = Promise.all([J.levelData(lv, 'drills'), J.levelData(lv, 'listening'), J.levelData(lv, 'reading')])
+        .then(([drills, listening, reading]) => {
+          const banks = { ...drills, eread: reading.flatMap((b) => b.qs.map((q) => ({ ...q, block: b }))) };
+          for (const q of J.LISTEN_TYPES) { const l = listening.filter((x) => x.type === q); if (l.length) banks[q] = l; }
+          return banks;
+        }).catch((e) => { delete bankCache[lv]; throw e; });
+    }
     if (!bankCache[lv]) {
       bankCache[lv] = Promise.all([J.levelData(lv, 'drills'), J.levelData(lv, 'words'), J.levelData(lv, 'kanji'), J.levelData(lv, 'listening')])
         .then(([drills, words, kanji, listening]) => {
@@ -130,9 +151,9 @@
   };
 
   // The units this level has data for, each with its lessons (index along the whole path).
-  J.pathUnits = (banks) => {
+  J.pathUnits = (banks, lv) => {
     let n = 0;
-    return UNITS.map((u) => ({ ...u, types: u.types.filter((q) => banks[q] && banks[q].length) }))
+    return (J.isEiken(lv) ? E_UNITS : UNITS).map((u) => ({ ...u, types: u.types.filter((q) => banks[q] && banks[q].length) }))
       .filter((u) => u.types.length)
       .map((u, k) => ({ ...u, no: k + 1, lessons: [...Array(PER_UNIT)].map((_, i) => ({ index: n++, no: i + 1 })) }));
   };
@@ -164,7 +185,8 @@
     if (!S.level()) { J.go('#/start'); return; }
     const lv = S.level();
     const banks = await J.lessonBanks(lv);
-    const units = J.pathUnits(banks);
+    const units = J.pathUnits(banks, lv);
+    const eiken = J.isEiken(lv);
     const total = units.length * PER_UNIT;
     const done = Math.min(J.pathDone(lv), total);
     const next = done < total ? done : total - 1;
@@ -173,8 +195,10 @@
     const due = J.srs.due().length;
     const x = J.xp.today(), g = J.xp.goal();
     const streak = S.streak();
-    const exam = J.nextExam(S.pref('exam'));
+    const exam = eiken ? null : J.nextExam(S.pref('exam'));
     const mocks = await J.levelData(lv, 'mocks').catch(() => []);
+    const reading = eiken ? await J.levelData(lv, 'reading').catch(() => []) : [1];
+    const left = eiken ? await J.wordsLeft(lv) : null;
 
     const goalCard = el('section', { class: 'goal-card', 'aria-labelledby': 'goal-title' },
       el('div', { class: 'goal-row' },
@@ -199,7 +223,15 @@
         el('span', { text: exam ? t('testsCardExam', { n: mocks.length, d: exam.days }) : t('testsCardSub', { n: mocks.length }) })),
       el('span', { class: 'fc-go', text: t('takeTest') }));
 
-    const path = el('div', { class: 'path', 'aria-label': t('learnTitle', { lv }) });
+    // English course: how many of this grade's words are still to learn before the next grade.
+    const nextLv = eiken ? J.E_LEVELS[J.E_LEVELS.indexOf(lv) + 1] : null;
+    const wordsCard = left && el('a', { class: 'feature-card words-left', href: '#/words', id: 'words-left' },
+      el('span', { class: 'fc-icon jp', lang: 'ja', 'aria-hidden': 'true', text: '語' }),
+      el('span', { class: 'fc-main' }, el('b', { text: nextLv ? t('wordsLeftNext', { n: left.left, lv: J.lvName(nextLv) }) : t('wordsLeftLast', { n: left.left, lv: J.lvName(lv) }) }),
+        el('span', { text: t('wordsKnown', { k: left.known, n: left.total }) }),
+        Object.assign(goalBar(left.known, Math.max(1, left.total)), { ariaLabel: t('wordsTitle') })));
+
+    const path = el('div', { class: 'path', 'aria-label': t('learnTitle', { lv: J.lvName(lv) }) });
     const offsets = [0, 1, 2, 1, 0, -1, -2, -1];
     for (const u of units) {
       const doneInUnit = u.lessons.filter((l) => l.index < done).length;
@@ -226,17 +258,17 @@
       el('h2', { id: 'pa-title', text: t('practiceAnything') }),
       el('div', { class: 'tile-grid' },
         tile('#/practice', '問', t('byTypeCard'), t('byTypeSub')),
-        tile('#/reading', '読', t('readingTitle'), t('readingSub')),
+        reading.length ? tile('#/reading', '読', t('readingTitle'), t('readingSub')) : null,
         tile('#/listening', '聴', t('listeningTitle'), t('listeningSub')),
         tile('#/words', '語', t('wordsTitle'), t('wordsSub')),
-        tile('#/kanji', '字', t('kanjiTitle'), t('kanjiSub')),
-        tile('#/grammar', '文', t('grammarTitle'), t('grammarSub')),
+        eiken ? null : tile('#/kanji', '字', t('kanjiTitle'), t('kanjiSub')),
+        eiken ? null : tile('#/grammar', '文', t('grammarTitle'), t('grammarSub')),
         tile('#/progress', '%', t('progressTitle'), t('progressSub'))));
 
     // One column on phones in this order; on wide screens the path on the left, the cards beside it.
     J.append(main, el('div', { class: 'learn' },
-      el('div', { class: 'hero' }, el('h1', { text: t('learnTitle', { lv }) }), el('p', { class: 'fine', text: done >= total ? t('pathDone', { lv }) : t('learnSub') })),
-      goalCard, reviewCard, testsCard, path, practice,
+      el('div', { class: 'hero' }, el('h1', { text: t('learnTitle', { lv: J.lvName(lv) }) }), el('p', { class: 'fine', text: done >= total ? t('pathDone', { lv: J.lvName(lv) }) : t('learnSub') })),
+      goalCard, reviewCard, wordsCard, testsCard, path, practice,
       !J.account.user && el('div', { class: 'card note guest' }, el('p', { text: t('guestBanner') }), el('a', { class: 'btn', href: '#/account', text: t('signInToSync') }))));
   };
 
@@ -246,7 +278,7 @@
     if (!S.level()) { J.go('#/start'); return; }
     const lv = S.level();
     const banks = await J.lessonBanks(lv);
-    const units = J.pathUnits(banks);
+    const units = J.pathUnits(banks, lv);
     const total = units.length * PER_UNIT;
     const index = Math.min(Math.max(0, parseInt(arg, 10) || 0), total - 1);
     if (index > J.pathDone(lv)) { J.toast(t('lockedHint')); J.go('#/home'); return; }
@@ -265,7 +297,7 @@
     const lv = S.level();
     const banks = await J.lessonBanks(lv);
     if (qtype === 'textg') return J.passageDrill(main, lv);
-    if (!banks[qtype] || !banks[qtype].length || J.LISTEN_TYPES.includes(qtype)) { J.go('#/practice'); return; }
+    if (!banks[qtype] || !banks[qtype].length || J.LISTEN_TYPES.includes(qtype) || qtype === 'eread') { J.go('#/practice'); return; }
     playLesson(main, { level: lv, items: pickLesson(banks, [qtype], SIZE), title: t('type_' + qtype), doneHref: '#/practice', again: true });
   };
 
@@ -283,7 +315,8 @@
     const bar = el('span', { class: 'lprog-fill' });
     const prog = el('div', { class: 'lprog', role: 'progressbar', 'aria-label': t('lessonProgress'), 'aria-valuemin': '0', 'aria-valuemax': String(items.length) }, bar);
     const quit = el('button', { class: 'icon-btn quit', type: 'button', id: 'quit', 'aria-label': t('quitLesson'), onclick: () => askQuit() }, J.glyph('cross', 26));
-    const fg = el('button', { class: 'fg-toggle jp', type: 'button', lang: 'ja', 'aria-pressed': String(!!S.pref('furigana')), 'aria-label': t('furigana'),
+    // Furigana is for Japanese text; the English course has none, so it keeps the space empty.
+    const fg = J.isEiken(level) ? el('span', { class: 'fg-space', 'aria-hidden': 'true' }) : el('button', { class: 'fg-toggle jp', type: 'button', lang: 'ja', 'aria-pressed': String(!!S.pref('furigana')), 'aria-label': t('furigana'),
       onclick: () => { S.setPref('furigana', !S.pref('furigana')); fg.setAttribute('aria-pressed', String(!!S.pref('furigana'))); J.applyFurigana(); } }, 'あ');
     const body = el('div', { class: 'lesson-body' });
     const foot = el('div', { class: 'lesson-foot' });
@@ -319,7 +352,7 @@
       const q = item.qtype || item.type;
       bar.style.width = `${Math.round((100 * i) / items.length)}%`;
       prog.setAttribute('aria-valuenow', String(i));
-      const listen = J.LISTEN_TYPES.includes(q);
+      const listen = J.isListen(q);
       let picked = null;
       const shown = listen ? J.listenChoices(item) : item;
       const choices = J.choicesNode(shown, { onPick: (k) => { picked = k; choices.mark(k); check.disabled = false; } });
@@ -329,14 +362,17 @@
       const extra = [];
       if (q === 'wread' || q === 'kread') stem = el('p', { class: 'stem jp solo', lang: 'ja' }, el('span', { class: 'target' }, item.word));
       else if (q === 'usage') stem = el('p', { class: 'stem jp big', lang: 'ja' }, J.text(item.q, { tap: level, ruby: true }));
-      else if (listen) stem = item.type === 'ltask' || item.type === 'lpoint' ? el('p', { class: 'stem jp', lang: 'ja', text: item.qt }) : null;
+      else if (listen) stem = J.listenStem(item);
+      else if (item.block) stem = el('p', { class: 'stem en', lang: 'en' }, J.text(item.q, { tap: level }));
       else stem = J.stemNode(item, { practice: true, level, answered: false });
+      // A reading question shows its passage above it.
+      if (item.block) extra.unshift(el('div', { class: 'card lesson-passage' }, J.passageNode(item.block, { practice: true, level })));
       if (item.type === 'particle' && item.en) extra.push(el('p', { class: 'fine en-hint', lang: 'en', text: item.en }));
       let audio = null;
       if (listen) audio = listenBox(item, level);
       const check = el('button', { class: 'btn primary big', type: 'button', id: 'check', disabled: true, text: t('check'), onclick: () => grade() });
       box.dataset.item = item.id;                   // which question is on screen (checks and support)
-      J.replace(body, el('p', { class: 'ask', id: 'ask', text: t('ask_' + q) }), audio && audio.node, stem, ...extra, choices);
+      J.replace(body, el('p', { class: 'ask', id: 'ask', text: t('ask_' + q) }), audio && audio.node, item.block ? extra.shift() : null, stem, ...extra, choices);
       J.replace(foot, check);
       foot.className = 'lesson-foot';
       body.style.paddingBottom = '';
@@ -353,7 +389,7 @@
         S.answer(level, q, ok);
         S.markItem(item.id, ok);
         if (audio) audio.done();
-        if (stem && !listen && q !== 'wread' && q !== 'kread' && q !== 'usage') {
+        if (stem && !listen && !item.block && q !== 'wread' && q !== 'kread' && q !== 'usage') {
           const fresh = J.stemNode(item, { practice: true, level, answered: true });
           stem.replaceWith(fresh);
           stem = fresh;
@@ -408,6 +444,20 @@
     });
     return { node, done: () => { gone = true; J.audio.stop(); } };
   }
+
+  // ── Words left to the next grade (English course) ───────────────────────────
+  // A word counts as known when its review card has graduated (review state) or its meaning question
+  // (either direction) was last answered right.
+  J.wordsLeft = async (lv) => {
+    const words = await J.levelData(lv, 'words');
+    const g = J.lvl(lv);
+    let known = 0;
+    for (const w of words) {
+      const c = S.card(w.card);
+      if ((c && !c.s.gone && c.s.st >= 2) || S.itemState(`${g}-em-${w.id}`) === 1 || S.itemState(`${g}-ew-${w.id}`) === 1) known++;
+    }
+    return { known, total: words.length, left: words.length - known };
+  };
 
   // ── Lesson complete ─────────────────────────────────────────────────────────
 

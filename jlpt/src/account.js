@@ -125,10 +125,11 @@
           stats: statKeys.map((k) => { const [d, l, q] = k.split('|'); return { d, l, q, r: slot.stats[k][0], n: slot.stats[k][1] }; }),
           results: resultIds.map((id) => ({ id, t: slot.results[id].t, l: slot.results[id].l, b: JSON.stringify(slot.results[id].b) })),
         };
-        // Settings: level, exam, furigana, daily goal and how far along each level's path is (pathN5...).
-        // Unsent settings go out only after one pull, so a level path the server has further along is
-        // taken into them first (mergeFromServer) instead of being overwritten by this newer copy.
-        if (slot.dirty.prefs && round > 0) body.prefs = { v: JSON.stringify({ level: slot.prefs.level, exam: slot.prefs.exam, furigana: slot.prefs.furigana, goal: slot.prefs.goal, ...pathOf(slot.prefs) }), t: slot.prefs.t };
+        // Settings: own language (which course), level per course, exam, furigana, daily goal and how far
+        // along each level's path is (pathN5, pathE5...). Unsent settings go out only after one pull, so a
+        // level path the server has further along is taken into them first (mergeFromServer) instead of
+        // being overwritten by this newer copy.
+        if (slot.dirty.prefs && round > 0) body.prefs = { v: JSON.stringify({ main: slot.prefs.main, level: slot.prefs.level, levelE: slot.prefs.levelE, exam: slot.prefs.exam, furigana: slot.prefs.furigana, goal: slot.prefs.goal, ...pathOf(slot.prefs) }), t: slot.prefs.t };
         const out = await api('POST', '/sync', body);
         if (J.store.slot !== slot) return false;    // signed out meanwhile
         for (const id of cardIds) if (slot.cards[id] && slot.cards[id].t === sent.cards[id]) delete slot.dirty.cards[id];
@@ -174,7 +175,7 @@
       await send({ results: ids.map((id) => ({ id, t: g.results[id].t, l: g.results[id].l, b: JSON.stringify(g.results[id].b) })) });
     }
     const slot = J.store.slot;
-    if (!slot.prefs.level && g.prefs.level) {
+    if (!slot.prefs.level && !slot.prefs.levelE && (g.prefs.level || g.prefs.levelE)) {
       slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (slot.prefs.t || 0) + 1) };
       slot.dirty.prefs = slot.prefs.t;
     }
