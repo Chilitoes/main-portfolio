@@ -8,40 +8,53 @@
 
   // ── Shell ───────────────────────────────────────────────────────────────────
 
-  const TABS = ['home', 'practice', 'review', 'tests', 'more'];
-  const TAB_OF = { drill: 'practice', reading: 'practice', listening: 'practice', words: 'practice', kanji: 'practice', grammar: 'practice',
-    mock: 'tests', result: 'tests', progress: 'home', placement: 'home', start: 'home', account: 'more', credits: 'more', officials: 'more' };
-  // During a mock test the tab bar and the account link are hidden (J.setFocus(true)).
+  // Four tabs: Learn, Review, Tests, Profile. Everything else opens from one of them.
+  const TABS = [['home', 'learn', 'tab_learn'], ['review', 'review', 'tab_review'], ['tests', 'tests', 'tab_tests'], ['more', 'profile', 'tab_more']];
+  const TAB_OF = { practice: 'home', drill: 'home', lesson: 'home', reading: 'home', listening: 'home', words: 'home', kanji: 'home', grammar: 'home',
+    placement: 'home', start: 'home', mock: 'tests', result: 'tests', progress: 'more', account: 'more', credits: 'more', officials: 'more' };
+  // During a mock test or a lesson the tab bar and the account link are hidden (J.setFocus(true)).
   J.setFocus = (on) => document.getElementById('app').classList.toggle('focus', !!on);
   // Furigana is drawn everywhere it is allowed and hidden with one class, so the switch works at once.
   J.applyFurigana = () => document.documentElement.classList.toggle('fg-off', !S.pref('furigana'));
   J.renderShell = () => {
     J.applyFurigana();
     const app = document.getElementById('app');
+    app.classList.remove('in-lesson');
     const tab = TAB_OF[J.current] || J.current;
     const due = J.srs.due().length;
     const lv = S.level();
+    const streak = S.streak().days;
     const header = el('header', { class: 'top' },
-      el('a', { class: 'brand', href: '#/home' }, el('span', { class: 'name', text: t('appName') })),
+      el('a', { class: 'brand', href: '#/home', 'aria-label': t('appName') }, J.emblem(34), el('span', { class: 'name', text: t('appName') })),
       el('span', { class: 'chip beta', title: t('betaTitle') }, t('beta')),
       el('span', { class: 'spacer' }),
+      lv && el('a', { class: 'chip streak link', href: '#/more', 'aria-label': t('streakChip', { n: streak }) }, J.glyph('flame', 22, true), el('span', { text: String(streak) })),
       lv && el('a', { class: 'chip lv link', href: '#/more', 'aria-label': t('levelIs', { lv }) }, lv),
       el('a', { class: 'me', href: '#/account', 'aria-label': J.account.user ? t('yourAccount') : t('signIn') },
         J.account.user ? el('span', { class: 'avatar', text: (J.account.user.name || '?').slice(0, 1).toUpperCase() }) : el('span', { class: 'signin-link', text: t('signIn') })));
-    const nav = el('nav', { class: 'tabs', 'aria-label': t('mainNav') }, TABS.map((name) =>
+    const nav = el('nav', { class: 'tabs', 'aria-label': t('mainNav') }, TABS.map(([name, icon, label]) =>
       el('a', { href: '#/' + name, class: 'tab' + (tab === name ? ' on' : ''), 'aria-current': tab === name ? 'page' : null },
-        el('span', { text: t('tab_' + name) }), name === 'review' && due > 0 ? el('span', { class: 'badge', text: due > 99 ? '99+' : due }) : null)));
+        el('span', { class: 'tab-icon' }, J.glyph(icon, 26), name === 'review' && due > 0 ? el('span', { class: 'badge', text: due > 99 ? '99+' : due }) : null),
+        el('span', { class: 'tab-label', text: t(label) }))));
     J.replace(app, header, el('main', { id: 'main', tabindex: '-1' }), nav);
     J.setFocus(false);
   };
   for (const ev of ['jlpt-synced', 'jlpt-stored']) document.addEventListener(ev, () => { if (J.current && !J.sheetOpen()) refreshBadge(); });
+  // Keeps the header streak and the Review badge current without redrawing the page.
+  J.refreshChrome = refreshBadge;
   function refreshBadge() {
+    const chip = document.querySelector('.chip.streak');
+    if (chip) {
+      const n = S.streak().days;
+      chip.setAttribute('aria-label', t('streakChip', { n }));
+      chip.querySelector('span').textContent = String(n);
+    }
     const tab = document.querySelector('.tab[href="#/review"]');
     if (!tab) return;
     const due = J.srs.due().length;
     let b = tab.querySelector('.badge');
     if (!due) { if (b) b.remove(); return; }
-    if (!b) { b = el('span', { class: 'badge' }); J.append(tab, b); }
+    if (!b) { b = el('span', { class: 'badge' }); J.append(tab.querySelector('.tab-icon'), b); }
     b.textContent = due > 99 ? '99+' : String(due);
   }
 
@@ -133,53 +146,23 @@
       } })));
   };
 
-  // ── Home ────────────────────────────────────────────────────────────────────
-
-  J.views.home = (main) => {
-    if (needLevel(main)) return;
-    const lv = S.level();
-    const due = J.srs.due().length;
-    const streak = S.streak();
-    const exam = J.nextExam(S.pref('exam'));
-    const today = S.allStats().filter((r) => r[0] === J.today()).reduce((a, r) => a + Number(r[4]), 0);
-    J.append(main,
-      el('div', { class: 'hero' },
-        el('h1', { text: t('homeTitle', { lv }) }),
-        el('p', { class: 'fine', text: t('homeSub') })),
-      el('div', { class: 'grid3' },
-        el('div', { class: 'stat' }, el('b', { id: 'streak', text: t('streakDays', { n: streak.days }) }), el('span', { text: streak.today ? t('streakToday') : t('streakKeep') })),
-        el('a', { class: 'stat link', href: '#/review' }, el('b', { text: t('dueCards', { n: due }) }), el('span', { text: t('reviewNow') })),
-        exam && el('a', { class: 'stat link', href: '#/more' }, el('b', { id: 'countdown', text: t('daysToExam', { n: exam.days }) }),
-          el('span', { text: t('examOn', { date: exam.date.toLocaleDateString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }) }) }))),
-      el('p', { class: 'fine', text: t('answeredToday', { n: today }) }),
-      el('h2', { text: t('keepGoing') }),
-      el('div', { class: 'grid2' },
-        bigLink('#/practice', t('tab_practice'), t('practiceSub')),
-        bigLink('#/tests', t('mockTests'), t('mockSub')),
-        bigLink('#/reading', t('readingTitle'), t('readingSub')),
-        bigLink('#/listening', t('listeningTitle'), t('listeningSub')),
-        bigLink('#/progress', t('progressTitle'), t('progressSub')),
-        bigLink('#/words', t('wordsTitle'), t('wordsSub'))),
-      !J.account.user && el('div', { class: 'card note' }, el('p', { text: t('guestBanner') }), el('a', { class: 'btn', href: '#/account', text: t('signInToSync') })));
-  };
-  const bigLink = (href, title, sub) => el('a', { class: 'big-link', href }, el('b', { text: title }), el('span', { text: sub }));
-
   // ── Practice hub ────────────────────────────────────────────────────────────
 
   J.views.practice = async (main) => {
     if (needLevel(main)) return;
     const lv = S.level();
-    const drills = await J.levelData(lv, 'drills');
+    const drills = await J.lessonBanks(lv);
+    const textg = (await J.levelData(lv, 'drills')).textg;
     const acc = accuracy(lv);
     const row = (q, href, count) => el('a', { class: 'row-link', href, 'data-type': q },
       el('span', { class: 'rl-main' }, el('b', { text: typeName(q) }), el('span', { class: 'fine', text: t('typeHelp_' + q) })),
       el('span', { class: 'rl-side' }, acc[q] ? el('span', { class: 'chip', text: `${Math.round(100 * acc[q][0] / acc[q][1])}%` }) : null,
         el('span', { class: 'fine', text: t('nQuestions', { n: count }) })), J.icon('next'));
-    const vocab = J.VOCAB_TYPES.filter((q) => drills[q]);
-    const grammar = J.GRAMMAR_TYPES.filter((q) => drills[q]);
-    J.append(main, pageHead(t('practiceTitle', { lv }), t('practiceLede')),
+    const vocab = J.VOCAB_TYPES.filter((q) => drills[q] && drills[q].length);
+    const grammar = J.GRAMMAR_TYPES.filter((q) => (q === 'textg' ? textg : drills[q]));
+    J.append(main, pageHead(t('practiceTitle', { lv }), t('practiceLede'), '#/home'),
       el('h2', { text: t('sec_vocab') }), el('div', { class: 'list' }, vocab.map((q) => row(q, `#/drill/${q}`, drills[q].length))),
-      el('h2', { text: t('sec_grammar') }), el('div', { class: 'list' }, grammar.map((q) => row(q, `#/drill/${q}`, q === 'textg' ? drills[q].reduce((a, b) => a + b.qs.length, 0) : drills[q].length))),
+      el('h2', { text: t('sec_grammar') }), el('div', { class: 'list' }, grammar.map((q) => row(q, `#/drill/${q}`, q === 'textg' ? textg.reduce((a, b) => a + b.qs.length, 0) : drills[q].length))),
       el('h2', { text: t('sec_reading_listening') }),
       el('div', { class: 'list' },
         el('a', { class: 'row-link', href: '#/reading' }, el('span', { class: 'rl-main' }, el('b', { text: t('readingTitle') }), el('span', { class: 'fine', text: t('readingSub') })), J.icon('next')),
@@ -226,36 +209,10 @@
     return [...J.shuffle(missed), ...J.shuffle(fresh), ...J.shuffle(rest)].slice(0, n);
   }
 
-  J.views.drill = async (main, qtype) => {
-    if (needLevel(main)) return;
-    const lv = S.level();
-    const drills = await J.levelData(lv, 'drills');
-    const bank = drills[qtype];
-    if (!bank) { J.go('#/practice'); return; }
-    if (qtype === 'textg') return passageSession(main, lv, qtype, pickItems(bank, 1)[0], '#/drill/textg');
-    const items = pickItems(bank, 10);
-    let i = 0;
-    let right = 0;
-    const box = el('div', { class: 'narrow stack' });
-    J.append(main, pageHead(typeName(qtype), t('typeHelp_' + qtype), '#/practice'), box);
-    const next = () => {
-      if (i >= items.length) {
-        J.replace(box, el('div', { class: 'card stack', id: 'drill-done' },
-          el('h2', { text: t('setDone') }), el('p', { class: 'big-note', text: t('rightOf', { r: right, n: items.length }) }),
-          el('button', { class: 'btn primary', type: 'button', text: t('anotherSet'), onclick: () => J.route() }),
-          el('a', { class: 'btn', href: '#/practice', text: t('backToPractice') })));
-        return;
-      }
-      const item = items[i];
-      const nextBtn = el('button', { class: 'btn primary', type: 'button', id: 'next-q', text: i + 1 < items.length ? t('nextQ') : t('seeScore'), onclick: () => { i++; next(); window.scrollTo(0, 0); } });
-      J.replace(box, ...[
-        el('p', { class: 'progress-line' }, el('span', { text: t('qOfN', { i: i + 1, n: items.length }) }), furiganaSwitch()),
-        qtype === 'usage' ? el('p', { class: 'stem jp big', lang: 'ja' }, J.text(item.q, { tap: lv, ruby: true })) : null,
-        el('p', { class: 'fine', text: t('ask_' + qtype) }),
-        J.practiceQuestion(item, { level: lv, qtype, stem: qtype === 'usage' ? null : undefined, onAnswered: (ok, wrap) => { if (ok) right++; J.append(wrap, nextBtn); nextBtn.focus({ preventScroll: true }); } }),
-      ].filter(Boolean));
-    };
-    next();
+  // 文章の文法: one passage with its numbered gaps (the other drills play as lessons, learn.js).
+  J.passageDrill = async (main, lv) => {
+    const bank = (await J.levelData(lv, 'drills')).textg;
+    return passageSession(main, lv, 'textg', pickItems(bank, 1)[0], '#/drill/textg');
   };
 
   // A passage with its questions (文章の文法, 読解).
@@ -506,8 +463,9 @@
     if (needLevel(main)) return;
     const queue = J.shuffle(J.srs.due()).slice(0, 50);
     const total = J.store.liveCards().length;
-    J.append(main, pageHead(t('reviewTitle'), t('reviewLede')));
-    const box = el('div', { class: 'narrow stack' });
+    const head = pageHead(t('reviewTitle'), t('reviewLede'));
+    J.append(main, head);
+    const box = el('div', { class: 'narrow stack review-box' });
     J.append(main, box);
     if (!total) {
       J.append(box, el('div', { class: 'card stack' }, el('p', { text: t('noCardsYet') }),
@@ -532,8 +490,18 @@
     }
     let i = 0;
     let shown = 0;
+    let right = 0;
+    let graded = 0;
+    const hadToday = S.streak().today;
+    const bar = el('span', { class: 'lprog-fill' });
+    const prog = el('div', { class: 'lprog narrow', role: 'progressbar', 'aria-label': t('reviewTitle'), 'aria-valuemin': '0', 'aria-valuemax': String(queue.length) }, bar);
+    main.insertBefore(prog, box);
     const show = async () => {
+      bar.style.width = `${Math.round((100 * i) / queue.length)}%`;
+      prog.setAttribute('aria-valuenow', String(i));
       if (i >= queue.length) {
+        // Grading a card counts as an answer (Good or Easy as right), so reviews earn XP and keep the streak.
+        if (graded) { J.complete(main, { title: t('reviewDoneTitle'), right, n: graded, hadToday, doneHref: '#/home' }); return; }
         if (shown) { J.route(); return; }
         // Every due card belongs to study data this version doesn't have: don't loop.
         J.replace(box, el('div', { class: 'card stack', id: 'review-clear' }, el('p', { class: 'big-note', text: t('allDone') }),
@@ -551,6 +519,9 @@
       const pv = J.srs.preview(c.s);
       const grades = el('div', { class: 'grades', hidden: true }, [1, 2, 3, 4].map((g) => el('button', { class: 'btn grade g' + g, type: 'button', 'data-g': g, onclick: () => {
         J.store.putCard(id, J.srs.rate(c.s, g), c.lv);
+        S.answer(c.lv || S.level(), 'srs', g >= 3);
+        if (g >= 3) right++;
+        graded++;
         i++;
         show();
       } }, el('b', { text: t('grade' + g) }), el('span', { text: J.spanText(pv[g - 1]) }))));
@@ -579,6 +550,7 @@
     const acc = accuracy(lv);
     const sec = {};
     for (const [q, [r, n]] of Object.entries(acc)) {
+      if (!J.SECTION_OF[q]) continue;            // review-card grades count for XP, not for a section
       const s = (sec[J.SECTION_OF[q]] = sec[J.SECTION_OF[q]] || [0, 0]);
       s[0] += r; s[1] += n;
     }
@@ -587,7 +559,7 @@
     const days = {};
     for (const [d, , , , n] of S.allStats()) days[d] = (days[d] || 0) + Number(n);
     const last14 = [...Array(14)].map((_, k) => J.addDays(J.today(), k - 13));
-    J.append(main, pageHead(t('progressTitle'), t('progressLede', { lv }), '#/home'),
+    J.append(main, pageHead(t('progressTitle'), t('progressLede', { lv }), '#/more'),
       el('div', { class: 'grid3' },
         el('div', { class: 'stat' }, el('b', { text: t('streakDays', { n: streak.days }) }), el('span', { text: t('streakLabel') })),
         el('div', { class: 'stat' }, el('b', { text: t('cardCount', { n: J.store.liveCards().length }) }), el('span', { text: t('dueCards', { n: J.srs.due().length }) })),
@@ -607,15 +579,33 @@
   const practiceHref = (q) => (J.READING_TYPES.includes(q) ? '#/reading' : J.LISTEN_TYPES.includes(q) ? '#/listening' : '#/drill/' + q);
   J.practiceHref = practiceHref;
 
-  // ── More: settings, account, other practice, credits ────────────────────────
+  // ── Profile: streak and XP, daily goal, settings, account, credits ──────────
 
   J.views.more = (main) => {
     const lv = S.level();
     const exam = S.pref('exam') || 'next';
+    const goal = J.xp.goal();
     const choice = (name, value, label, current, onPick) => el('button', { class: 'seg' + (current === value ? ' on' : ''), type: 'button', 'aria-pressed': String(current === value), 'data-v': value,
       onclick: () => { onPick(value); J.route(); } }, label);
+    const user = J.account.user;
+    const pstat = (icon, value, label, id) => el('div', { class: 'pstat' }, J.glyph(icon, 24, icon !== 'target'), el('b', { id, text: String(value) }), el('span', { text: label }));
     J.append(main, pageHead(t('moreTitle')),
       el('div', { class: 'narrow stack' },
+        el('section', { class: 'profile-card', 'aria-label': t('moreTitle') },
+          el('div', { class: 'who-row' }, el('span', { class: 'avatar big', 'aria-hidden': 'true', text: user ? (user.name || '?').slice(0, 1).toUpperCase() : 'あ' }),
+            el('div', {}, el('b', { class: 'pname', text: user ? user.name : t('profileGuest') }), el('span', { class: 'fine', text: lv ? t('levelIs', { lv }) : '' }))),
+          el('div', { class: 'pstats' },
+            pstat('flame', S.streak().days, t('dayStreak'), 'p-streak'),
+            pstat('star', J.bestStreak(), t('bestStreak'), 'p-best'),
+            pstat('bolt', J.xp.total(), t('totalXp'), 'p-xp'),
+            pstat('target', J.xp.today(), t('todayXp'), 'p-today'))),
+        el('div', { class: 'card stack' },
+          el('h2', { id: 'goal-label', text: t('dailyGoal') }),
+          el('div', { class: 'segs goal-segs', role: 'group', 'aria-labelledby': 'goal-label' }, J.GOALS.map((n) => el('button', {
+            class: 'seg goal' + (goal === n ? ' on' : ''), type: 'button', 'aria-pressed': String(goal === n), 'data-goal': n,
+            onclick: () => { S.setPref('goal', n); J.route(); const b = document.querySelector(`[data-goal="${n}"]`); if (b) b.focus(); } },
+            el('b', { text: `${n} XP` }), el('span', { text: t('goal_' + n) })))),
+          el('p', { class: 'fine', text: t('goalNote') })),
         el('div', { class: 'card stack' },
           el('h2', { id: 'lang-label', text: t('language') }),
           el('div', { class: 'segs', role: 'group', 'aria-labelledby': 'lang-label' },

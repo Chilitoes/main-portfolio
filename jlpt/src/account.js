@@ -105,6 +105,7 @@
     const d = J.store.slot.dirty;
     return Object.keys(d.cards).length + Object.keys(d.stats).length + Object.keys(d.results).length + (d.prefs ? 1 : 0);
   };
+  const pathOf = (prefs) => Object.fromEntries(Object.entries(prefs).filter(([k]) => /^path/.test(k)));
   async function syncOnce() {
     clearTimeout(syncTimer);
     A.syncing = true;
@@ -124,7 +125,8 @@
           stats: statKeys.map((k) => { const [d, l, q] = k.split('|'); return { d, l, q, r: slot.stats[k][0], n: slot.stats[k][1] }; }),
           results: resultIds.map((id) => ({ id, t: slot.results[id].t, l: slot.results[id].l, b: JSON.stringify(slot.results[id].b) })),
         };
-        if (slot.dirty.prefs) body.prefs = { v: JSON.stringify({ level: slot.prefs.level, exam: slot.prefs.exam, furigana: slot.prefs.furigana }), t: slot.prefs.t };
+        // Settings: level, exam, furigana, daily goal and how far along each level's path is (pathN5...).
+        if (slot.dirty.prefs) body.prefs = { v: JSON.stringify({ level: slot.prefs.level, exam: slot.prefs.exam, furigana: slot.prefs.furigana, goal: slot.prefs.goal, ...pathOf(slot.prefs) }), t: slot.prefs.t };
         const out = await api('POST', '/sync', body);
         if (J.store.slot !== slot) return false;    // signed out meanwhile
         for (const id of cardIds) if (slot.cards[id] && slot.cards[id].t === sent.cards[id]) delete slot.dirty.cards[id];
