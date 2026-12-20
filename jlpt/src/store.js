@@ -215,13 +215,18 @@
       if (s.results[r.id]) continue;
       try { s.results[r.id] = { t: r.t, l: r.l, b: JSON.parse(r.b) }; } catch {}
     }
-    if (out.prefs && out.prefs.t > (s.prefs.t || 0)) {
+    if (out.prefs) {
       try {
-        const mine = s.prefs;
-        s.prefs = { ...s.prefs, ...JSON.parse(out.prefs.v), t: out.prefs.t };
-        s.dirty.prefs = false;
-        // The server's copy had a level less far along: keep ours and send it back with a newer time.
-        if (keepPath(s.prefs, mine)) { s.prefs.t = out.prefs.t + 1; s.dirty.prefs = s.prefs.t; }
+        const theirs = JSON.parse(out.prefs.v);
+        if (out.prefs.t > (s.prefs.t || 0)) {
+          const mine = s.prefs;
+          s.prefs = { ...s.prefs, ...theirs, t: out.prefs.t };
+          s.dirty.prefs = false;
+          // The server's copy had a level less far along: keep ours and send it back with a newer time.
+          if (keepPath(s.prefs, mine)) { s.prefs.t = out.prefs.t + 1; s.dirty.prefs = s.prefs.t; }
+        // Ours is newer, but the server's copy may be further along a path: take that, and send it back
+        // with our newer settings so the next sync doesn't lower the server's path.
+        } else if (keepPath(s.prefs, theirs)) s.dirty.prefs = s.prefs.t;
       } catch {}
     }
     s.seq = out.seq;
