@@ -59,7 +59,7 @@
     const mocks = await J.levelData(lv, 'mocks');
     const past = S.results().filter((r) => r.l === lv);
     J.append(main, el('div', { class: 'page-head' }, el('div', {}, el('h1', { text: t('mockTests') }), el('p', { class: 'fine', text: t('mockLede', { lv }) }))),
-      el('div', { class: 'list' }, mocks.map((m, k) => {
+      el('div', { class: 'list mock-list' }, mocks.map((m, k) => {
         const mine = past.filter((r) => r.b.mock === m.id);
         const best = mine.length ? Math.max(...mine.map((r) => r.b.total)) : null;
         return el('a', { class: 'row-link', href: '#/mock/' + m.id, 'data-mock': m.id },

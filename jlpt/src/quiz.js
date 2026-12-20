@@ -5,12 +5,12 @@
   const { el, t } = J;
 
   J.SECTION_OF = {
-    kanji: 'vocab', ortho: 'vocab', context: 'vocab', para: 'vocab', usage: 'vocab',
+    kanji: 'vocab', ortho: 'vocab', context: 'vocab', para: 'vocab', usage: 'vocab', wread: 'vocab', kread: 'vocab',
     form: 'grammar', order: 'grammar', textg: 'grammar', particle: 'grammar',
     rshort: 'reading', rmid: 'reading', rinfo: 'reading',
     ltask: 'listening', lpoint: 'listening', lutter: 'listening', lquick: 'listening',
   };
-  J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage'];
+  J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage', 'wread', 'kread'];
   J.GRAMMAR_TYPES = ['form', 'particle', 'order', 'textg'];
   J.READING_TYPES = ['rshort', 'rmid', 'rinfo'];
   J.LISTEN_TYPES = ['ltask', 'lpoint', 'lutter', 'lquick'];
@@ -68,7 +68,7 @@
   // already showed its English before the choices).
   J.meaningsNode = (item) => {
     const rows = [];
-    if (item.tm) rows.push(el('dt', { text: t('meanWord') }), el('dd', {}, J.wordLine(item.tm)));
+    if (item.tm) rows.push(el('dt', { text: t(item.tmKey || 'meanWord') }), el('dd', {}, J.wordLine(item.tm)));
     if (item.en && item.type !== 'particle') rows.push(el('dt', { text: t('meanSentence') }), el('dd', { lang: 'en', text: item.en }));
     return rows.length ? el('dl', { class: 'mean' }, rows) : null;
   };
@@ -91,7 +91,7 @@
 
   function explanation(item, right, level) {
     const box = el('div', { class: 'explain ' + (right ? 'ok' : 'no'), role: 'status' },
-      el('p', { class: 'verdict' }, el('span', { class: 'mark', 'aria-hidden': 'true', text: right ? '○' : '×' }),
+      el('p', { class: 'verdict' }, el('span', { class: 'mark', 'aria-hidden': 'true', text: right ? '✓' : '✕' }),
         right ? t('right') : t('notQuite', { n: item.a + 1 })));
     const ans = item.ch[item.a];
     if (!right) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: 'jp', lang: 'ja' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
@@ -104,6 +104,7 @@
     if (src) J.append(box, src);
     return box;
   }
+  J.explainNode = explanation;
 
   // One practice question (one-line types or one question of a passage): answer, then explanation.
   // opts: { level, qtype, onAnswered(right), stem: node|null }

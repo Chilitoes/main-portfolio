@@ -53,6 +53,13 @@
     return out;
   }
   const newer = (m, d) => (!d || (m && m.t >= d.t) ? m : d);
+  // How far along a level's path is (prefs pathN5, pathN4...) only grows: of two copies, the larger wins,
+  // whichever setting was saved later.
+  const keepPath = (prefs, other) => {
+    let raised = false;
+    for (const k of Object.keys(other || {})) if (/^path/.test(k) && Number(other[k]) > (Number(prefs[k]) || 0)) { prefs[k] = other[k]; raised = true; }
+    return raised;
+  };
   const addCounts = (m = [0, 0], d = [0, 0], w = [0, 0]) => [0, 1].map((i) => d[i] + m[i] - w[i]);
   // Folds the stored slot into this tab's slot in place (J.sync holds the slot object across awaits).
   function absorb(disk) {
@@ -64,7 +71,10 @@
       else if (k === 'stats') s.stats = mergeMap(s.stats, was.stats, disk.stats, addCounts);
       else if (k === 'prefs') {
         const mineFirst = (s.prefs.t || 0) >= (disk.prefs.t || 0);
+        const mine = s.prefs;
         s.prefs = mergeMap(s.prefs, was.prefs, disk.prefs, (m, d) => (mineFirst ? m : d));
+        keepPath(s.prefs, mine);
+        keepPath(s.prefs, disk.prefs);
         s.prefs.t = Math.max(s.prefs.t || 0, disk.prefs.t || 0);
       } else if (k === 'seq') s.seq = pick(s.seq, was.seq, disk.seq, Math.max);
       else if (s[k] && typeof s[k] === 'object') s[k] = mergeMap(s[k], was[k], disk[k]);
@@ -205,8 +215,19 @@
       if (s.results[r.id]) continue;
       try { s.results[r.id] = { t: r.t, l: r.l, b: JSON.parse(r.b) }; } catch {}
     }
-    if (out.prefs && out.prefs.t > (s.prefs.t || 0)) {
-      try { s.prefs = { ...s.prefs, ...JSON.parse(out.prefs.v), t: out.prefs.t }; s.dirty.prefs = false; } catch {}
+    if (out.prefs) {
+      try {
+        const theirs = JSON.parse(out.prefs.v);
+        if (out.prefs.t > (s.prefs.t || 0)) {
+          const mine = s.prefs;
+          s.prefs = { ...s.prefs, ...theirs, t: out.prefs.t };
+          s.dirty.prefs = false;
+          // The server's copy had a level less far along: keep ours and send it back with a newer time.
+          if (keepPath(s.prefs, mine)) { s.prefs.t = out.prefs.t + 1; s.dirty.prefs = s.prefs.t; }
+        // Ours is newer, but the server's copy may be further along a path: take that, and send it back
+        // with our newer settings so the next sync doesn't lower the server's path.
+        } else if (keepPath(s.prefs, theirs)) s.dirty.prefs = s.prefs.t;
+      } catch {}
     }
     s.seq = out.seq;
   };
