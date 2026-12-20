@@ -62,6 +62,7 @@
     return p;
   }
   const loadKey = async (id) => {
+    if (!okId(id)) return null;
     const k = await getJSON(`${id}/key.json`, LOAD_MS);
     return k && k.id === id && k.key ? k.key : null;
   };
@@ -190,7 +191,7 @@
       return box;
     }
     const pagesNode = (files, alt) => el('div', { class: 'paper-pages' }, files.map((f, i) => el('img', {
-      src: fileUrl(p.id, f), alt: t(alt, { n: i + 1 }), loading: i < 2 ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })));
+      crossorigin: 'anonymous', src: fileUrl(p.id, f), alt: t(alt, { n: i + 1 }), loading: i < 2 ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })));
 
     function runSection(si) {
       const s = p.sections[si];
@@ -248,8 +249,10 @@
       };
       const playTrack = () => {
         if (!stillHere()) return;
-        player = new Audio(fileUrl(p.id, s.audio[k]));
+        player = new Audio();
+        player.crossOrigin = 'anonymous';
         player.preload = 'auto';
+        player.src = fileUrl(p.id, s.audio[k]);
         player.addEventListener('loadedmetadata', show);
         player.addEventListener('timeupdate', show);
         player.addEventListener('ended', () => {
@@ -348,7 +351,7 @@
         rows.length ? el('div', { class: 'list' }, rows) : el('p', { text: t('allRight') }),
         s.audio ? el('div', { class: 'stack paper-tracks' }, s.audio.map((f, i) => el('div', { class: 'row-static' },
           el('span', { text: partName(p, s, s.parts.find((part) => part.audio === i) || s.parts[i]) }),
-          el('audio', { controls: '', preload: 'none', src: fileUrl(p.id, f) })))) : null,
+          el('audio', { controls: '', preload: 'none', crossorigin: 'anonymous', src: fileUrl(p.id, f) })))) : null,
         el('details', { class: 'card' }, el('summary', { text: t('paperPages') }), pagesOf(p, s.pages)));
     }
     if (p.script && p.script.length) J.append(box, el('details', { class: 'card' }, el('summary', { text: t('paperScript') }), pagesOf(p, p.script)));
@@ -357,5 +360,5 @@
     return box;
   }
   const pagesOf = (p, files) => el('div', { class: 'paper-pages' }, files.map((f, i) => el('img', {
-    src: fileUrl(p.id, f), alt: t('paperPageN', { n: i + 1 }), loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })));
+    crossorigin: 'anonymous', src: fileUrl(p.id, f), alt: t('paperPageN', { n: i + 1 }), loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })));
 })();

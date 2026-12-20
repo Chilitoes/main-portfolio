@@ -120,7 +120,7 @@ h3 { font-size: 17px; font-weight: 800; }
 .sticky-bar { position: sticky; top: var(--top); z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; background: var(--bg); }
 .sticky-bar h1 { font-size: 22px; flex: 1; }
 .test-bar { border-bottom: 2px solid var(--rule); }
-.test-bar b { flex: 1; min-width: 0; }
+.test-bar b { flex: 1 1 140px; min-width: 0; word-break: normal; overflow-wrap: anywhere; }
 .timer { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--ink); }
 .timer.low { color: var(--no); }
 
@@ -519,7 +519,6 @@ body.sheet-open { overflow: hidden; }
 .paper-pages { display: grid; gap: 12px; }
 .paper-pages img { display: block; width: 100%; height: auto; background: #fff; border: 2px solid var(--rule); border-radius: var(--r-sm); }
 .paper-audio { display: grid; gap: 8px; }
-.test-bar b { word-break: keep-all; }
 .paper-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-height: 48vh; overflow-y: auto; overscroll-behavior: contain;
   padding: 12px max(16px, env(safe-area-inset-left)) calc(16px + env(safe-area-inset-bottom)); background: var(--paper);
   border-top: 2px solid var(--rule2); border-radius: var(--r) var(--r) 0 0; box-shadow: 0 -4px 18px rgba(42, 31, 23, .14); transform: translateY(105%); visibility: hidden; transition: transform .2s, visibility .2s; }

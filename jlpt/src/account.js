@@ -181,6 +181,20 @@
     if (!slot.prefs.level && !slot.prefs.levelE && (g.prefs.level || g.prefs.levelE)) {
       slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (slot.prefs.t || 0) + 1) };
       slot.dirty.prefs = slot.prefs.t;
+    } else if (g.prefs) {
+      let prefsChanged = false;
+      if (!slot.prefs.level && g.prefs.level) { slot.prefs.level = g.prefs.level; prefsChanged = true; }
+      if (!slot.prefs.levelE && g.prefs.levelE) { slot.prefs.levelE = g.prefs.levelE; prefsChanged = true; }
+      for (const k of Object.keys(g.prefs)) {
+        if (/^path/.test(k) && Number(g.prefs[k]) > (Number(slot.prefs[k]) || 0)) {
+          slot.prefs[k] = g.prefs[k];
+          prefsChanged = true;
+        }
+      }
+      if (prefsChanged) {
+        slot.prefs.t = Math.max(Date.now(), (slot.prefs.t || 0) + 1);
+        slot.dirty.prefs = slot.prefs.t;
+      }
     }
     J.store.resetGuest();
     J.store.saveNow();
