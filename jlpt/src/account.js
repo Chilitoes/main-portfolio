@@ -101,10 +101,24 @@
     if (!inFlight) inFlight = syncOnce().finally(() => { inFlight = null; });
     return inFlight;
   };
+  const dirtyRows = (d) => Object.keys(d.cards).length + Object.keys(d.stats).length + Object.keys(d.results).length
+    + Object.keys(d.decks).length + Object.keys(d.dcards).length;
   J.unsynced = () => {
     const d = J.store.slot.dirty;
-    return Object.keys(d.cards).length + Object.keys(d.stats).length + Object.keys(d.results).length + (d.prefs ? 1 : 0);
+    return dirtyRows(d) + (d.prefs ? 1 : 0);
   };
+  // Custom cards go in parts of at most 200 and about 120 KB (the server takes 256 KB a request).
+  function cardPart(map, ids) {
+    const out = [];
+    let size = 0;
+    for (const id of ids) {
+      const w = J.store.recWire(id, map[id]);
+      size += JSON.stringify(w).length;
+      if (out.length >= 200 || (out.length && size > 120000)) break;
+      out.push(w);
+    }
+    return out;
+  }
   const pathOf = (prefs) => Object.fromEntries(Object.entries(prefs).filter(([k]) => /^path/.test(k)));
   async function syncOnce() {
     clearTimeout(syncTimer);
@@ -115,6 +129,8 @@
         const cardIds = Object.keys(slot.dirty.cards).filter((id) => slot.cards[id]).slice(0, 300);
         const statKeys = Object.keys(slot.dirty.stats).filter((k) => slot.stats[k]).slice(0, 300);
         const resultIds = Object.keys(slot.dirty.results).filter((id) => slot.results[id]).slice(0, 10);
+        const decks = Object.keys(slot.dirty.decks).filter((id) => slot.decks[id]).slice(0, 50).map((id) => J.store.recWire(id, slot.decks[id]));
+        const dcards = cardPart(slot.dcards, Object.keys(slot.dirty.dcards).filter((id) => slot.dcards[id]));
         const sent = {
           cards: Object.fromEntries(cardIds.map((id) => [id, slot.cards[id].t])),
           stats: Object.fromEntries(statKeys.map((k) => [k, slot.stats[k][1]])),
@@ -124,6 +140,7 @@
           cards: cardIds.map((id) => J.store.cardWire(id)),
           stats: statKeys.map((k) => { const [d, l, q] = k.split('|'); return { d, l, q, r: slot.stats[k][0], n: slot.stats[k][1] }; }),
           results: resultIds.map((id) => ({ id, t: slot.results[id].t, l: slot.results[id].l, b: JSON.stringify(slot.results[id].b) })),
+          decks, dcards,
         };
         // Settings: own language (which course), level per course, exam, furigana, daily goal and how far
         // along each level's path is (pathN5, pathE5...). Unsent settings go out only after one pull, so a
@@ -135,11 +152,13 @@
         for (const id of cardIds) if (slot.cards[id] && slot.cards[id].t === sent.cards[id]) delete slot.dirty.cards[id];
         for (const k of statKeys) if (slot.stats[k] && slot.stats[k][1] === sent.stats[k]) delete slot.dirty.stats[k];
         for (const id of resultIds) delete slot.dirty.results[id];
+        for (const [kind, list] of [['decks', decks], ['dcards', dcards]]) {
+          for (const w of list) if (slot[kind][w.id] && slot[kind][w.id].t === w.t) delete slot.dirty[kind][w.id];
+        }
         if (body.prefs && slot.prefs.t === body.prefs.t) slot.dirty.prefs = false;
         J.store.mergeFromServer(out);
         J.store.saveNow();
-        const left = Object.keys(slot.dirty.cards).length + Object.keys(slot.dirty.stats).length + Object.keys(slot.dirty.results).length;
-        if (!out.more && !left && !slot.dirty.prefs) break;
+        if (!out.more && !dirtyRows(slot.dirty) && !slot.dirty.prefs) break;
       }
       A.syncErr = '';
       A.lastSync = Date.now();
@@ -165,6 +184,14 @@
     if (!(await J.sync())) throw new Error(A.syncErr || t('netSave'));
     const send = (part) => api('POST', '/sync', { device: g.device, since: 0, ...part });
     const chunks = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
+    // Custom decks first, then their cards (deleted ones stay behind with the guest).
+    const liveIds = (map) => Object.keys(map || {}).filter((id) => !map[id].gone);
+    for (const ids of chunks(liveIds(g.decks), 50)) await send({ decks: ids.map((id) => J.store.recWire(id, g.decks[id])) });
+    for (let ids = liveIds(g.dcards); ids.length;) {
+      const part = cardPart(g.dcards, ids);
+      await send({ dcards: part });
+      ids = ids.slice(part.length);
+    }
     for (const ids of chunks(Object.keys(g.cards), 300)) {
       await send({ cards: ids.map((id) => ({ id, s: JSON.stringify({ state: g.cards[id].s, lv: g.cards[id].lv }), t: g.cards[id].t })) });
     }
@@ -200,18 +227,27 @@
     J.store.saveNow();
   }
 
+  // The account's course decides the menus' language on sign-in (a Japanese speaker's account gets
+  // Japanese menus on a new device without switching course).
+  function menusFollowCourse() {
+    const main = J.store.slot.prefs.main;
+    if (main && main !== J.lang) J.setLang(main);
+  }
   // After any sign-in: offer to move the guest's progress, then sync.
   async function afterSignIn() {
     const g = J.store.guestHasProgress();
-    if (!g) { await J.sync(); J.go('#/home'); return; }
-    const n = Object.keys(g.cards).length;
+    if (!g) { await J.sync(); menusFollowCourse(); J.go('#/home'); return; }
+    const n = Object.keys(g.cards).filter((id) => id[0] !== 'd').length;
     const answers = Object.values(g.stats).reduce((a, [, x]) => a + x, 0);
     const tests = Object.keys(g.results).length;
+    const decks = Object.values(g.decks || {}).filter((d) => !d.gone).length;
+    const dcards = Object.values(g.dcards || {}).filter((c) => !c.gone).length;
     J.openSheet('mv-title', (sheet) => {
       const err = el('p', { class: 'err', role: 'alert', hidden: true });
       J.append(sheet,
         el('h2', { id: 'mv-title', text: t('moveTitle') }),
         el('p', { text: t('moveBody', { cards: n, answers, tests }) }),
+        decks ? el('p', { id: 'mv-decks', text: t('moveDecks', { n: decks, c: dcards }) }) : null,
         err,
         el('div', { class: 'stack' },
           el('button', { class: 'btn primary', type: 'button', id: 'mv-yes', text: t('moveYes'), onclick: async (e) => {
@@ -221,6 +257,7 @@
               J.closeSheet();
               J.toast(t('moved'));
               await J.sync();
+              menusFollowCourse();
               J.go('#/home');
             } catch (ex) {
               err.textContent = J.errText(ex);
@@ -231,6 +268,7 @@
           el('button', { class: 'btn', type: 'button', id: 'mv-no', text: t('moveNo'), onclick: async () => {
             J.closeSheet();
             await J.sync();
+            menusFollowCourse();
             J.go('#/home');
           } })),
         el('p', { class: 'fine', text: t('moveNoNote') }));
@@ -268,16 +306,24 @@
   }
   // Local tests sign in with a fake credential the test server accepts (never on the live site).
   if (J.IS_LOCAL) J.testSignIn = (name) => signInWith('test-cred:' + name);
+  // Google's initialize() runs once per page load: running it again on each visit to the sign-in page
+  // made Google's script warn and throw. Each visit only draws the button into its new slot.
+  let gsiFor = null;
+  let gsiErr = null;
   async function mountGoogle(slot, errNode) {
+    gsiErr = errNode;
     try {
       const cfg = await ensureConfig();
       if (!cfg.googleClientId) throw new Error('gNotSetUp');
       await loadGsi();
-      if (!slot.isConnected) return;
-      window.google.accounts.id.initialize({
-        client_id: cfg.googleClientId,
-        callback: (r) => { if (r && r.credential) signInWith(r.credential, errNode); },
-      });
+      if (!slot.isConnected || gsiErr !== errNode) return;
+      if (gsiFor !== cfg.googleClientId) {
+        gsiFor = cfg.googleClientId;
+        window.google.accounts.id.initialize({
+          client_id: cfg.googleClientId,
+          callback: (r) => { if (r && r.credential) signInWith(r.credential, gsiErr); },
+        });
+      }
       J.replace(slot);
       window.google.accounts.id.renderButton(slot, {
         theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: J.lang,

@@ -8,9 +8,10 @@
 
   // ── Shell ───────────────────────────────────────────────────────────────────
 
-  // Four tabs: Learn, Review, Tests, Profile. Everything else opens from one of them.
-  const TABS = [['home', 'learn', 'tab_learn'], ['review', 'review', 'tab_review'], ['tests', 'tests', 'tab_tests'], ['more', 'profile', 'tab_more']];
-  const TAB_OF = { practice: 'home', drill: 'home', lesson: 'home', reading: 'home', listening: 'home', words: 'home', kanji: 'home', grammar: 'home',
+  // Four tabs: Learn, Review (the course's review deck and your own decks), Tests, Profile.
+  const TABS = [['home', 'learn', 'tab_learn'], ['decks', 'review', 'tab_review'], ['tests', 'tests', 'tab_tests'], ['more', 'profile', 'tab_more']];
+  const TAB_OF = { review: 'decks', deck: 'decks', card: 'decks',
+    practice: 'home', drill: 'home', lesson: 'home', reading: 'home', listening: 'home', words: 'home', kanji: 'home', grammar: 'home',
     placement: 'home', start: 'home', mock: 'tests', result: 'tests', papers: 'tests', paper: 'tests', progress: 'more', account: 'more', credits: 'more', officials: 'more' };
   // During a mock test or a lesson the tab bar and the account link are hidden (J.setFocus(true)).
   J.setFocus = (on) => document.getElementById('app').classList.toggle('focus', !!on);
@@ -21,7 +22,7 @@
     const app = document.getElementById('app');
     app.classList.remove('in-lesson');
     const tab = TAB_OF[J.current] || J.current;
-    const due = J.srs.due().length;
+    const due = dueNow();
     const lv = S.level();
     const streak = S.streak().days;
     const header = el('header', { class: 'top' },
@@ -34,12 +35,14 @@
         J.account.user ? el('span', { class: 'avatar', text: (J.account.user.name || '?').slice(0, 1).toUpperCase() }) : el('span', { class: 'signin-link', text: t('signIn') })));
     const nav = el('nav', { class: 'tabs', 'aria-label': t('mainNav') }, TABS.map(([name, icon, label]) =>
       el('a', { href: '#/' + name, class: 'tab' + (tab === name ? ' on' : ''), 'aria-current': tab === name ? 'page' : null },
-        el('span', { class: 'tab-icon' }, J.glyph(icon, 26), name === 'review' && due > 0 ? el('span', { class: 'badge', text: due > 99 ? '99+' : due }) : null),
+        el('span', { class: 'tab-icon' }, J.glyph(icon, 26), name === 'decks' && due > 0 ? el('span', { class: 'badge', text: due > 99 ? '99+' : due }) : null),
         el('span', { class: 'tab-label', text: t(label) }))));
     J.replace(app, header, el('main', { id: 'main', tabindex: '-1' }), nav);
     J.setFocus(false);
   };
   for (const ev of ['jlpt-synced', 'jlpt-stored']) document.addEventListener(ev, () => { if (J.current && !J.sheetOpen()) refreshBadge(); });
+  // The Review tab's badge: course cards due now plus what custom decks have to study.
+  const dueNow = () => J.srs.due().length + (J.decks ? J.decks.dueAll() : 0);
   // Keeps the header streak and the Review badge current without redrawing the page.
   J.refreshChrome = refreshBadge;
   function refreshBadge() {
@@ -49,9 +52,9 @@
       chip.setAttribute('aria-label', t('streakChip', { n }));
       chip.querySelector('span').textContent = String(n);
     }
-    const tab = document.querySelector('.tab[href="#/review"]');
+    const tab = document.querySelector('.tab[href="#/decks"]');
     if (!tab) return;
-    const due = J.srs.due().length;
+    const due = dueNow();
     let b = tab.querySelector('.badge');
     if (!due) { if (b) b.remove(); return; }
     if (!b) { b = el('span', { class: 'badge' }); J.append(tab.querySelector('.tab-icon'), b); }
@@ -445,6 +448,7 @@
     const entry = lex.entries[w.id];
     J.openSheet('wl-title', (sheet) => {
       const add = el('button', { class: 'btn primary', type: 'button', id: 'add-card' }, t('addToReview'));
+      const toDeck = J.deckAdd({ front: w.w, reading: w.r && w.r !== w.w ? w.r : '', back: w.m.join('; ') }, 'ja');
       const has = () => J.store.card(w.card) && !J.store.card(w.card).s.gone;
       const sync = () => { add.disabled = has(); add.textContent = has() ? t('inReview') : t('addToReview'); add.classList.toggle('primary', !has()); };
       add.onclick = () => { J.store.putCard(w.card, J.srs.fresh(), lv); sync(); J.toast(t('addedToReview')); };
@@ -461,7 +465,7 @@
           el('p', { class: 'fine', lang: 'en', text: x.en }),
           el('p', { class: 'credit' }, t('tatoebaBy', { ja: x.by || t('unknownAuthor'), en: x.enBy || t('unknownAuthor') }), ' ',
             el('a', { href: `https://tatoeba.org/en/sentences/show/${x.id}`, target: '_blank', rel: 'noopener', text: '#' + x.id })))),
-        add,
+        add, toDeck,
         el('button', { class: 'btn quiet', type: 'button', text: t('close'), onclick: J.closeSheet }),
         el('p', { class: 'credit' }, t('dictCredit'), ' ', el('a', { href: '#/credits', text: t('sources') })));
     }, { returnFocus: from });
@@ -543,7 +547,7 @@
     if (needLevel(main)) return;
     const queue = J.shuffle(J.srs.due()).slice(0, 50);
     const total = J.store.liveCards().length;
-    const head = pageHead(t('reviewTitle'), t('reviewLede'));
+    const head = pageHead(t('reviewTitle'), t('reviewLede'), '#/decks');
     J.append(main, head);
     const box = el('div', { class: 'narrow stack review-box' });
     J.append(main, box);

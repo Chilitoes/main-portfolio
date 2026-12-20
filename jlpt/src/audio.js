@@ -3,6 +3,7 @@
 // course's: Japanese (ja-JP) for the JLPT course, English (en-US first) for the Eiken course.
 //   J.audio.ready()            -> Promise<boolean>  a voice for the course's language is available
 //   J.audio.play(parts, opts)  -> Promise           parts: [{ t: text, sp: 'M' | 'F' | 'N', pause: ms }]
+//                                                    opts.lang 'ja' | 'en' overrides the course's language (custom decks)
 //   J.audio.stop()                                   stops at once; the play() promise resolves with false
 //   J.audio.speaking()         -> boolean
 // A file-based provider would map an item id to an audio file and keep the same four calls.
@@ -13,7 +14,8 @@
   let voices = [];
   let voicesOf = null;            // which language voices holds
   let readyP = null;
-  const tongue = () => (J.store && J.store.eiken() ? 'en' : 'ja');
+  let forced = null;               // a custom card's language, for one play()
+  const tongue = () => forced || (J.store && J.store.eiken() ? 'en' : 'ja');
   let token = 0;
   let busy = false;
 
@@ -77,8 +79,9 @@
   J.audio = {
     ready,
     async play(parts, opts = {}) {
+      forced = opts.lang === 'ja' || opts.lang === 'en' ? opts.lang : null;
       const ok = await ready();
-      if (!ok) return false;
+      if (!ok) { forced = null; return false; }
       J.audio.stop();
       const my = ++token;
       busy = true;
@@ -91,7 +94,7 @@
         }
         return my === token;
       } finally {
-        if (my === token) busy = false;
+        if (my === token) { busy = false; forced = null; }
       }
     },
     stop() {
@@ -101,6 +104,6 @@
     },
     speaking: () => busy,
     // One word or sentence, for the speak buttons.
-    async word(text) { return J.audio.play([{ t: text, sp: 'N' }], { rate: 0.85 }); },
+    async word(text, lang) { return J.audio.play([{ t: text, sp: 'N' }], { rate: 0.85, lang }); },
   };
 })();
