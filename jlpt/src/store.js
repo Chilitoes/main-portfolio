@@ -250,15 +250,17 @@
     if (send) S.slot.dirty[kind][id] = S.slot[kind][id].t;
     else delete S.slot.dirty[kind][id];
   }
-  // The deck's cards as this device has them: their deletions are sent too, so a card moved into the
-  // deck before the server heard about it is deleted there as well.
-  function dropCardsOf(deckId) {
+  // The deck's cards as this device has them. send: true for a deck deleted on this device, so a card
+  // moved into it before the server heard about it is deleted there too; false for a deletion pulled
+  // from the server (the server already deleted the cards it has in that deck, and a card another
+  // device moved out of it first must not be deleted from here).
+  function dropCardsOf(deckId, send) {
     for (const [id, c] of Object.entries(S.slot.dcards)) {
-      if (!c.gone && c.b.deck === deckId) { dropRec('dcards', id, true); dropSchedules(id); }
+      if (!c.gone && c.b.deck === deckId) { dropRec('dcards', id, send); dropSchedules(id); }
     }
   }
   S.dropDCard = (id) => { dropRec('dcards', id, true); dropSchedules(id); S.changed(); };
-  S.dropDeck = (id) => { dropRec('decks', id, true); dropCardsOf(id); S.changed(); };
+  S.dropDeck = (id) => { dropRec('decks', id, true); dropCardsOf(id, true); S.changed(); };
   S.recWire = (id, rec) => (rec.gone ? { id, t: rec.t, gone: true } : { id, t: rec.t, b: JSON.stringify(rec.b) });
   // One deck or card from the server: a deletion always wins; else the newer copy.
   function mergeRec(kind, r) {
@@ -267,7 +269,7 @@
     if (mine && mine.gone) return;
     if (r.gone) {
       dropRec(kind, r.id, false, r.t);
-      if (kind === 'decks') dropCardsOf(r.id);
+      if (kind === 'decks') dropCardsOf(r.id, false);
       else dropSchedules(r.id);
       return;
     }
@@ -282,8 +284,9 @@
   // ── Merging what the server sends ───────────────────────────────────────────
   S.mergeFromServer = (out) => {
     const s = S.slot;
-    for (const r of out.decks || []) mergeRec('decks', r);
+    // Cards first: a card moved out of a deck lands in its new deck before that deck's deletion.
     for (const r of out.dcards || []) mergeRec('dcards', r);
+    for (const r of out.decks || []) mergeRec('decks', r);
     for (const c of out.cards || []) {
       const d = /^d:([^~]+)/.exec(c.id);
       if (d && s.dcards[d[1]] && s.dcards[d[1]].gone) continue;      // a deleted custom card's schedule
