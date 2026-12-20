@@ -24,3 +24,31 @@ the licence of the lists and dictionary they build on, and are kept apart from t
   sentences come from Tatoeba (CC BY 2.0 FR); `tat` is the sentence number, whose page names the authors.
 - Grammar examples with `"src": "hnb"`: Hanabira (https://hanabira.org) by tristcoil, CC BY 4.0;
   adapted: cleaned, at most two kept per grammar point.
+
+## English course (Eiken): `e5/`, `e4/`, `e3/`
+
+Built by `data_build/eiken_build.py` (jlpt-api repo) from pinned downloads (`sources_eiken.json`, with
+SHA-256 checksums) and the team's own questions (`content/eiken/`). Shared under CC BY-SA 4.0 like the
+rest of this folder.
+
+- Word grades: an estimate, not an official Eiken list (there is none). Built from the **CEFR-J
+  Wordlist Version 1.6**, Tono Laboratory, Tokyo University of Foreign Studies
+  (https://www.cefr-j.org/download.html), downloaded 2026-12-20; the grade lists are a modified list
+  derived from it, used under its terms with this citation. Also from NGSL frequency, Tatoeba
+  frequency and the team's school-word list.
+- Word frequency and forms: **New General Service List 1.2** by Charles Browne, Brent Culligan and
+  Joseph Phillips (https://www.newgeneralservicelist.com/), CC BY-SA 4.0.
+- Japanese meanings: **JMdict** (EDRDG licence, see above), looked up from English to Japanese; the
+  team's own short glosses (`"src": "own"`); and, where neither fits, **EJDict-hand** by kujirahand
+  (https://github.com/kujirahand/EJDict), declared CC0 / public domain, origin undocumented, marked
+  `"src": "ej"`.
+- Pronunciation (`ipa`): converted from the **CMU Pronouncing Dictionary**
+  (https://github.com/cmusphinx/cmudict). Copyright (C) 1993-2015 Carnegie Mellon University. All
+  rights reserved. Redistributed under its BSD-style licence; its full notice, conditions and
+  disclaimer are in `LICENSE-cmudict.txt` in this folder.
+- Example sentences and the generated word-order items (`tat`, `tatJa`): the Tatoeba Project, CC BY
+  2.0 FR; each names its English and Japanese authors.
+- Grammar, conversation, reading, listening and writing questions, 和製英語 notes and Japanese
+  explanations (`jx`, `ja`): original to this app (beta, AI-assisted drafts under review), written in
+  the style of Eiken questions without copying any. Unofficial: not made or endorsed by the Eiken
+  Foundation of Japan.

@@ -143,7 +143,22 @@
     S.slot.dirty.prefs = S.slot.prefs.t;
     S.changed();
   };
-  S.level = () => S.slot.prefs.level;
+  // Two courses share a slot: English speakers learn Japanese (JLPT levels N5…, pref level) and Japanese
+  // speakers learn English (Eiken grades E5…, pref levelE). main is the learner's own language. A slot
+  // from before courses has none and a JLPT level, so it stays the Japanese course; a new learner's
+  // course follows the browser's language until they pick one.
+  const navJa = () => /^ja\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '');
+  S.main = () => {
+    const p = S.slot.prefs;
+    return p.main || (p.level ? 'en' : p.levelE ? 'ja' : navJa() ? 'ja' : 'en');
+  };
+  S.eiken = () => S.main() === 'ja';
+  S.level = () => (S.eiken() ? S.slot.prefs.levelE : S.slot.prefs.level) || null;
+  S.setLevel = (lv) => {
+    if (!S.slot.prefs.main) S.slot.prefs.main = J.isEiken(lv) ? 'ja' : 'en';    // saved with the level
+    S.setPref(J.isEiken(lv) ? 'levelE' : 'level', lv);
+  };
+  const mine = (lv, id) => J.isEiken(lv) || /^e:/.test(id || '') ? S.eiken() : !S.eiken();
 
   // ── Answers ─────────────────────────────────────────────────────────────────
   S.answer = (level, qtype, right) => {
@@ -155,12 +170,12 @@
     S.slot.dirty.stats[k] = c[1];
     S.changed();
   };
-  // [day, level, qtype, right, total] over this device and the account's others.
+  // [day, level, qtype, right, total] over this device and the account's others, for the current course.
   S.allStats = () => {
     const rows = [];
     for (const [k, [r, n]] of Object.entries(S.slot.stats)) rows.push([...k.split('|'), r, n]);
     for (const [k, [r, n]] of Object.entries(S.slot.others)) rows.push([...k.split('|').slice(1), r, n]);
-    return rows;
+    return rows.filter((r) => mine(r[1]));
   };
   S.streak = () => {
     const days = new Set(S.allStats().filter((r) => r[4] > 0).map((r) => r[0]));
@@ -186,17 +201,18 @@
     // Removing is a change with a newer time, so other devices drop it too.
     S.putCard(id, { ...c.s, gone: 1 }, c.lv);
   };
-  S.liveCards = () => Object.entries(S.slot.cards).filter(([, c]) => !c.s.gone);
+  S.liveCards = () => Object.entries(S.slot.cards).filter(([id, c]) => !c.s.gone && mine(c.lv, id));
 
   // ── Test results ────────────────────────────────────────────────────────────
+  // Results of official papers (body.paper) stay on this device: they are never marked for sync.
   S.addResult = (body) => {
     const id = J.uid(16);
     S.slot.results[id] = { t: Date.now(), l: body.level, b: body };
-    S.slot.dirty.results[id] = 1;
+    if (!body.paper) S.slot.dirty.results[id] = 1;
     S.changed();
     return id;
   };
-  S.results = () => Object.entries(S.slot.results).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.t - a.t);
+  S.results = () => Object.entries(S.slot.results).map(([id, r]) => ({ id, ...r })).filter((r) => mine(r.l)).sort((a, b) => b.t - a.t);
 
   // ── Merging what the server sends ───────────────────────────────────────────
   S.mergeFromServer = (out) => {

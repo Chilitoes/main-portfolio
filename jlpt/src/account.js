@@ -125,10 +125,11 @@
           stats: statKeys.map((k) => { const [d, l, q] = k.split('|'); return { d, l, q, r: slot.stats[k][0], n: slot.stats[k][1] }; }),
           results: resultIds.map((id) => ({ id, t: slot.results[id].t, l: slot.results[id].l, b: JSON.stringify(slot.results[id].b) })),
         };
-        // Settings: level, exam, furigana, daily goal and how far along each level's path is (pathN5...).
-        // Unsent settings go out only after one pull, so a level path the server has further along is
-        // taken into them first (mergeFromServer) instead of being overwritten by this newer copy.
-        if (slot.dirty.prefs && round > 0) body.prefs = { v: JSON.stringify({ level: slot.prefs.level, exam: slot.prefs.exam, furigana: slot.prefs.furigana, goal: slot.prefs.goal, ...pathOf(slot.prefs) }), t: slot.prefs.t };
+        // Settings: own language (which course), level per course, exam, furigana, daily goal and how far
+        // along each level's path is (pathN5, pathE5...). Unsent settings go out only after one pull, so a
+        // level path the server has further along is taken into them first (mergeFromServer) instead of
+        // being overwritten by this newer copy.
+        if (slot.dirty.prefs && round > 0) body.prefs = { v: JSON.stringify({ main: slot.prefs.main, level: slot.prefs.level, levelE: slot.prefs.levelE, exam: slot.prefs.exam, furigana: slot.prefs.furigana, goal: slot.prefs.goal, ...pathOf(slot.prefs) }), t: slot.prefs.t };
         const out = await api('POST', '/sync', body);
         if (J.store.slot !== slot) return false;    // signed out meanwhile
         for (const id of cardIds) if (slot.cards[id] && slot.cards[id].t === sent.cards[id]) delete slot.dirty.cards[id];
@@ -170,13 +171,30 @@
     for (const keys of chunks(Object.keys(g.stats), 300)) {
       await send({ stats: keys.map((k) => { const [d, l, q] = k.split('|'); return { d, l, q, r: g.stats[k][0], n: g.stats[k][1] }; }) });
     }
-    for (const ids of chunks(Object.keys(g.results), 10)) {
+    // Official-paper results never leave the device (papers.js): they are copied, not sent.
+    const onDevice = (id) => !!(g.results[id].b && g.results[id].b.paper);
+    for (const ids of chunks(Object.keys(g.results).filter((id) => !onDevice(id)), 10)) {
       await send({ results: ids.map((id) => ({ id, t: g.results[id].t, l: g.results[id].l, b: JSON.stringify(g.results[id].b) })) });
     }
     const slot = J.store.slot;
-    if (!slot.prefs.level && g.prefs.level) {
+    for (const id of Object.keys(g.results).filter(onDevice)) slot.results[id] = g.results[id];
+    if (!slot.prefs.level && !slot.prefs.levelE && (g.prefs.level || g.prefs.levelE)) {
       slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (slot.prefs.t || 0) + 1) };
       slot.dirty.prefs = slot.prefs.t;
+    } else if (g.prefs) {
+      let prefsChanged = false;
+      if (!slot.prefs.level && g.prefs.level) { slot.prefs.level = g.prefs.level; prefsChanged = true; }
+      if (!slot.prefs.levelE && g.prefs.levelE) { slot.prefs.levelE = g.prefs.levelE; prefsChanged = true; }
+      for (const k of Object.keys(g.prefs)) {
+        if (/^path/.test(k) && Number(g.prefs[k]) > (Number(slot.prefs[k]) || 0)) {
+          slot.prefs[k] = g.prefs[k];
+          prefsChanged = true;
+        }
+      }
+      if (prefsChanged) {
+        slot.prefs.t = Math.max(Date.now(), (slot.prefs.t || 0) + 1);
+        slot.dirty.prefs = slot.prefs.t;
+      }
     }
     J.store.resetGuest();
     J.store.saveNow();
