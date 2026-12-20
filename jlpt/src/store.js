@@ -242,7 +242,7 @@
   function dropSchedules(id) {
     for (const k of ['d:' + id, `d:${id}~r`]) { delete S.slot.cards[k]; delete S.slot.dirty.cards[k]; }
   }
-  // send: false when the server deletes it anyway (the cards of a deleted deck).
+  // send: false for a deletion that came from the server.
   function dropRec(kind, id, send, t) {
     const prev = S.slot[kind][id];
     if (prev && prev.gone) return;
@@ -250,9 +250,11 @@
     if (send) S.slot.dirty[kind][id] = S.slot[kind][id].t;
     else delete S.slot.dirty[kind][id];
   }
+  // The deck's cards as this device has them: their deletions are sent too, so a card moved into the
+  // deck before the server heard about it is deleted there as well.
   function dropCardsOf(deckId) {
     for (const [id, c] of Object.entries(S.slot.dcards)) {
-      if (!c.gone && c.b.deck === deckId) { dropRec('dcards', id, false); dropSchedules(id); }
+      if (!c.gone && c.b.deck === deckId) { dropRec('dcards', id, true); dropSchedules(id); }
     }
   }
   S.dropDCard = (id) => { dropRec('dcards', id, true); dropSchedules(id); S.changed(); };

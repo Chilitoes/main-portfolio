@@ -11,7 +11,7 @@
 
   const PROBE_MS = 4000;
   const LOAD_MS = 10000;
-  const FRESH_MS = 80 * 60000;      // links last about 2 hours; a section starting later than this gets new ones
+  const FRESH_MS = 30 * 60000;      // links last about 2 hours; a section starting later than this gets new ones
   const mmss = (s) => `${Math.floor(s / 60)}:${J.pad(Math.floor(s % 60))}`;
 
   // Names from the server are used only after these checks: ids and plain file names, nothing else.
@@ -78,6 +78,25 @@
     return k && k.id === id && k.key ? k.key : null;
   };
   const paperTitle = (p) => (J.lang === 'ja' ? p.title : p.titleEn || p.title);
+  // A page or track that fails to load (most likely an expired link) gets fresh links once; a second
+  // failure is left alone, so nothing loops. One request serves every element that failed together.
+  const freshLinks = (p) => {
+    if (Date.now() - p.fetchedAt < 60000) return Promise.resolve();
+    if (!p.refreshing) {
+      p.refreshing = loadPaper(p.id).then((q) => { if (q) Object.assign(p, { links: q.links, fetchedAt: q.fetchedAt }); })
+        .finally(() => { p.refreshing = null; });
+    }
+    return p.refreshing;
+  };
+  const retryOnce = (p, node, f) => {
+    node.addEventListener('error', async () => {
+      if (node.dataset.retried) return;
+      node.dataset.retried = '1';
+      await freshLinks(p);
+      if (node.isConnected) node.src = fileUrl(p, f);
+    });
+    return node;
+  };
 
   // How sections, parts and question numbers are named on the real paper.
   const secName = (p, s) => t(`psec_${p.exam}_${s.key}${s.writing ? '_w' : ''}`);
@@ -201,8 +220,8 @@
       if (s.writing) J.append(box, el('p', { class: 'fine', text: t('paperWriting') }));
       return box;
     }
-    const pagesNode = (files, alt) => el('div', { class: 'paper-pages' }, files.map((f, i) => el('img', {
-      crossorigin: 'anonymous', src: fileUrl(p, f), alt: t(alt, { n: i + 1 }), loading: i < 2 ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })));
+    const pagesNode = (files, alt) => el('div', { class: 'paper-pages' }, files.map((f, i) => retryOnce(p, el('img', {
+      crossorigin: 'anonymous', src: fileUrl(p, f), alt: t(alt, { n: i + 1 }), loading: i < 2 ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }), f)));
 
     async function runSection(si) {
       if (Date.now() - p.fetchedAt > FRESH_MS) {
@@ -257,18 +276,22 @@
       const status = el('span', { class: 'timer', role: 'status', id: 'listen-status', text: t('paperReady') });
       const btn = el('button', { class: 'btn primary', type: 'button', id: 'paper-play', text: t('paperPlay') });
       let k = 0;
+      const retried = new Set();
       const partOf = (i) => s.parts.find((part) => part.audio === i) || s.parts[i];
       const show = () => {
         if (!player) return;
         const len = Number.isFinite(player.duration) ? player.duration : 0;
         status.textContent = t('paperTrack', { part: partName(p, s, partOf(k)), at: mmss(player.currentTime || 0), len: mmss(len) });
       };
-      const playTrack = () => {
+      // from: where to go on after a failed load got fresh links (the same track, from the same second).
+      const playTrack = (from = 0) => {
         if (!stillHere()) return;
-        player = new Audio();
+        const a = new Audio();
+        player = a;
         player.crossOrigin = 'anonymous';
         player.preload = 'auto';
         player.src = fileUrl(p, s.audio[k]);
+        if (from) player.addEventListener('loadedmetadata', () => { a.currentTime = from; }, { once: true });
         player.addEventListener('loadedmetadata', show);
         player.addEventListener('timeupdate', show);
         player.addEventListener('ended', () => {
@@ -276,7 +299,17 @@
           if (k < s.audio.length) playTrack();
           else { status.textContent = t('paperAudioDone'); btn.hidden = true; J.toast(t('paperAudioDone')); }
         });
-        player.addEventListener('error', () => { player = null; status.textContent = t('paperAudioFail'); btn.textContent = t('paperPlay'); });
+        player.addEventListener('error', async () => {
+          if (player !== a) return;
+          if (!retried.has(k)) {
+            retried.add(k);
+            const at = a.currentTime || 0;
+            await freshLinks(p);
+            if (player === a && stillHere()) playTrack(at);
+            return;
+          }
+          player = null; status.textContent = t('paperAudioFail'); btn.textContent = t('paperPlay');
+        });
         player.play().then(() => { btn.textContent = t('paperPause'); }).catch(() => { btn.textContent = t('paperPlay'); });
       };
       btn.addEventListener('click', () => {
@@ -367,7 +400,7 @@
         rows.length ? el('div', { class: 'list' }, rows) : el('p', { text: t('allRight') }),
         s.audio ? el('div', { class: 'stack paper-tracks' }, s.audio.map((f, i) => el('div', { class: 'row-static' },
           el('span', { text: partName(p, s, s.parts.find((part) => part.audio === i) || s.parts[i]) }),
-          el('audio', { controls: '', preload: 'none', crossorigin: 'anonymous', src: fileUrl(p, f) })))) : null,
+          retryOnce(p, el('audio', { controls: '', preload: 'none', crossorigin: 'anonymous', src: fileUrl(p, f) }), f)))) : null,
         el('details', { class: 'card' }, el('summary', { text: t('paperPages') }), pagesOf(p, s.pages)));
     }
     if (p.script && p.script.length) J.append(box, el('details', { class: 'card' }, el('summary', { text: t('paperScript') }), pagesOf(p, p.script)));
@@ -375,6 +408,6 @@
     box.dataset.wrong = String(wrong);
     return box;
   }
-  const pagesOf = (p, files) => el('div', { class: 'paper-pages' }, files.map((f, i) => el('img', {
-    crossorigin: 'anonymous', src: fileUrl(p, f), alt: t('paperPageN', { n: i + 1 }), loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })));
+  const pagesOf = (p, files) => el('div', { class: 'paper-pages' }, files.map((f, i) => retryOnce(p, el('img', {
+    crossorigin: 'anonymous', src: fileUrl(p, f), alt: t('paperPageN', { n: i + 1 }), loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }), f)));
 })();

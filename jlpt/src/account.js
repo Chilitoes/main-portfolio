@@ -107,13 +107,15 @@
     const d = J.store.slot.dirty;
     return dirtyRows(d) + (d.prefs ? 1 : 0);
   };
-  // Custom cards go in parts of at most 200 and about 120 KB (the server takes 256 KB a request).
+  // Custom cards go in parts of at most 200 and about 120 KB of UTF-8 (the server takes 256 KB a
+  // request; a kana is 3 bytes, so characters would undercount).
+  const utf8 = new TextEncoder();
   function cardPart(map, ids) {
     const out = [];
     let size = 0;
     for (const id of ids) {
       const w = J.store.recWire(id, map[id]);
-      size += JSON.stringify(w).length;
+      size += utf8.encode(JSON.stringify(w)).length;
       if (out.length >= 200 || (out.length && size > 120000)) break;
       out.push(w);
     }
