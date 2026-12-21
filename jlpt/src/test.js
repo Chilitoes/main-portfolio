@@ -317,6 +317,8 @@
       const sc = score(mock, qs, answers, selfW);
       // Only questions actually answered count (a blank one earns no XP).
       qs.forEach((q, i) => { if (answers[i] !== null) S.answer(lv, q.type, answers[i] === q.item.a); });
+      // English course: answered questions that were wrong go to the review cards and the mistake list.
+      if (J.isEiken(lv) && J.noteMistake) qs.forEach((q, i) => { if (answers[i] !== null && answers[i] !== q.item.a) J.noteMistake({ ...q.item, block: q.block }, lv, q.type); });
       const rid = S.addResult({
         level: lv, mock: mock.id, title, total: sc.total, pass: sc.pass, passed: sc.passed,
         groups: sc.groups.map((g) => ({ key: g.key, est: g.est, max: g.max, min: g.min, r: g.r, n: g.n, absent: g.absent, self: g.self })),

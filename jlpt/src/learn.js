@@ -185,13 +185,19 @@
     if (!S.level()) { J.go('#/start'); return; }
     const lv = S.level();
     const banks = await J.lessonBanks(lv);
-    const units = J.pathUnits(banks, lv);
     const eiken = J.isEiken(lv);
-    const total = units.length * PER_UNIT;
-    const done = Math.min(J.pathDone(lv), total);
+    // The English course: a map of levels and units, and "Continue" goes to the next session (course.js).
+    const map = eiken ? await J.courseMap() : null;
+    const units = eiken ? [] : J.pathUnits(banks, lv);
+    const total = eiken ? 1 : units.length * PER_UNIT;
+    const done = eiken ? (map.cur ? 0 : 1) : Math.min(J.pathDone(lv), total);
     const next = done < total ? done : total - 1;
     const unitOf = (i) => units.find((u) => u.lessons.some((l) => l.index === i));
     const nu = unitOf(next);
+    const contHref = eiken ? (map.cur ? map.cur.href : '#/practice') : '#/lesson/' + next;
+    const contName = eiken ? (map.cur ? `${J.lvName(map.cur.st.lv, true)} ${t('unitN', { n: map.cur.st.i + 1 })} · ${map.cur.part === 'check' ? t('unitCheck') : t('part_' + map.cur.part)}` : t('allUnitsDone'))
+      : t('lessonOf', { unit: t('unit_' + nu.key), n: next - nu.lessons[0].index + 1 });
+    const started = eiken ? !!map.cur && (map.cur.st.bits > 0 || map.cur.st.g > 0) : done > 0;
     const due = J.srs.due().length;
     const x = J.xp.today(), g = J.xp.goal();
     const streak = S.streak();
@@ -208,9 +214,9 @@
           J.glyph('flame', 28, true), el('b', { text: String(streak.days) }))),
       goalBar(x, g),
       el('p', { class: 'fine', text: x >= g ? t('goalMet') : t('goalLeft', { n: g - x }) }),
-      el('a', { class: 'btn primary big', id: 'continue-path', href: '#/lesson/' + next },
-        el('span', { text: done >= total ? t('practiseAgain') : done ? t('continueLesson') : t('startLesson') })),
-      el('p', { class: 'next-name', text: t('lessonOf', { unit: t('unit_' + nu.key), n: next - nu.lessons[0].index + 1 }) }));
+      el('a', { class: 'btn primary big', id: 'continue-path', href: contHref },
+        el('span', { text: done >= total ? t('practiseAgain') : started ? t('continueLesson') : t('startLesson') })),
+      el('p', { class: 'next-name', lang: eiken ? 'ja' : null, text: contName }));
 
     const reviewCard = el('a', { class: 'feature-card review', href: '#/review', id: 'review-card' },
       el('span', { class: 'fc-icon' }, J.glyph('review', 26)),
@@ -231,7 +237,7 @@
         el('span', { text: t('wordsKnown', { k: left.known, n: left.total }) }),
         Object.assign(goalBar(left.known, Math.max(1, left.total)), { ariaLabel: t('wordsTitle') })));
 
-    const path = el('div', { class: 'path', 'aria-label': t('learnTitle', { lv: J.lvName(lv) }) });
+    const path = eiken ? map.node : el('div', { class: 'path', 'aria-label': t('learnTitle', { lv: J.lvName(lv) }) });
     const offsets = [0, 1, 2, 1, 0, -1, -2, -1];
     for (const u of units) {
       const doneInUnit = u.lessons.filter((l) => l.index < done).length;
@@ -261,13 +267,14 @@
         reading.length ? tile('#/reading', '読', t('readingTitle'), t('readingSub')) : null,
         tile('#/listening', '聴', t('listeningTitle'), t('listeningSub')),
         tile('#/words', '語', t('wordsTitle'), t('wordsSub')),
+        eiken ? tile('#/mistakes', '誤', t('mistakesTitle'), t('mistakesSub')) : null,
         eiken ? null : tile('#/kanji', '字', t('kanjiTitle'), t('kanjiSub')),
         eiken ? null : tile('#/grammar', '文', t('grammarTitle'), t('grammarSub')),
         tile('#/progress', '%', t('progressTitle'), t('progressSub'))));
 
     // One column on phones in this order; on wide screens the path on the left, the cards beside it.
     J.append(main, el('div', { class: 'learn' },
-      el('div', { class: 'hero' }, el('h1', { text: t('learnTitle', { lv: J.lvName(lv) }) }), el('p', { class: 'fine', text: done >= total ? t('pathDone', { lv: J.lvName(lv) }) : t('learnSub') })),
+      el('div', { class: 'hero' }, el('h1', { text: eiken ? t('mapTitle') : t('learnTitle', { lv: J.lvName(lv) }) }), el('p', { class: 'fine', text: eiken ? t('mapSub') : done >= total ? t('pathDone', { lv: J.lvName(lv) }) : t('learnSub') })),
       goalCard, reviewCard, wordsCard, testsCard, path, practice,
       !J.account.user && el('div', { class: 'card note guest' }, el('p', { text: t('guestBanner') }), el('a', { class: 'btn', href: '#/account', text: t('signInToSync') }))));
   };
@@ -277,6 +284,7 @@
   J.views.lesson = async (main, arg) => {
     if (!S.level()) { J.go('#/start'); return; }
     const lv = S.level();
+    if (J.isEiken(lv)) { J.go('#/home'); return; }
     const banks = await J.lessonBanks(lv);
     const units = J.pathUnits(banks, lv);
     const total = units.length * PER_UNIT;
@@ -297,7 +305,7 @@
     const lv = S.level();
     const banks = await J.lessonBanks(lv);
     if (qtype === 'textg') return J.passageDrill(main, lv);
-    if (!banks[qtype] || !banks[qtype].length || J.LISTEN_TYPES.includes(qtype) || qtype === 'eread') { J.go('#/practice'); return; }
+    if (!banks[qtype] || !banks[qtype].length || J.LISTEN_TYPES.includes(qtype) || qtype === 'eread' || qtype === 'emean') { J.go('#/practice'); return; }
     playLesson(main, { level: lv, items: pickLesson(banks, [qtype], SIZE), title: t('type_' + qtype), doneHref: '#/practice', again: true });
   };
 
@@ -354,42 +362,48 @@
       prog.setAttribute('aria-valuenow', String(i));
       const listen = J.isListen(q);
       let picked = null;
+      const check = el('button', { class: 'btn primary big', type: 'button', id: 'check', disabled: true, text: t('check'), onclick: () => grade() });
+      // Tap-to-order and listen-and-type questions draw themselves (course.js); the rest are choices.
+      const custom = J.customQ ? J.customQ(item, { level, onReady: (ok) => { check.disabled = !ok; } }) : null;
       const shown = listen ? J.listenChoices(item) : item;
-      const choices = J.choicesNode(shown, { onPick: (k) => { picked = k; choices.mark(k); check.disabled = false; } });
-      choices.classList.add('tiles');
-      if (shown.ch.every((c) => typeof c === 'string' && c.length <= 8)) choices.classList.add('grid2');
+      const choices = custom ? custom.node : J.choicesNode(shown, { onPick: (k) => { picked = k; choices.mark(k); check.disabled = false; } });
+      if (!custom) choices.classList.add('tiles');
+      if (!custom && shown.ch.every((c) => typeof c === 'string' && c.length <= 8)) choices.classList.add('grid2');
       let stem;
       const extra = [];
       if (q === 'wread' || q === 'kread') stem = el('p', { class: 'stem jp solo', lang: 'ja' }, el('span', { class: 'target' }, item.word));
       else if (q === 'usage') stem = el('p', { class: 'stem jp big', lang: 'ja' }, J.text(item.q, { tap: level, ruby: true }));
       else if (listen) stem = J.listenStem(item);
       else if (item.block) stem = el('p', { class: 'stem en', lang: 'en' }, J.text(item.q, { tap: J.isEn(item) ? null : level }));
+      else if (custom) stem = null;
       else stem = J.stemNode(item, { practice: true, level, answered: false });
-      // A reading question shows its passage above it.
-      if (item.block) extra.unshift(el('div', { class: 'card lesson-passage' }, J.passageNode(item.block, { practice: true, level })));
+      // A reading question shows its passage above it (an English one can be read aloud).
+      if (item.block) extra.unshift(el('div', { class: 'card lesson-passage' }, J.isEn(item.block) && J.passagePlay ? J.passagePlay(item.block) : null, J.passageNode(item.block, { practice: true, level })));
       if (item.type === 'particle' && item.en) extra.push(el('p', { class: 'fine en-hint', lang: 'en', text: item.en }));
       let audio = null;
       if (listen) audio = listenBox(item, level);
-      const check = el('button', { class: 'btn primary big', type: 'button', id: 'check', disabled: true, text: t('check'), onclick: () => grade() });
       box.dataset.item = item.id;                   // which question is on screen (checks and support)
       J.replace(body, el('p', { class: 'ask', id: 'ask', text: t('ask_' + q) }), audio && audio.node, item.block ? extra.shift() : null, stem, ...extra, choices);
       J.replace(foot, check);
       foot.className = 'lesson-foot';
       body.style.paddingBottom = '';
-      const first = body.querySelector('#play') || choices.querySelector('.choice');
+      const first = body.querySelector('#play') || choices.querySelector('.choice, .tap-chip');
       if (first) first.focus({ preventScroll: true });
       window.scrollTo(0, 0);
 
       function grade() {
-        if (picked === null) return;
-        const ok = picked === item.a;
+        if (custom ? check.disabled : picked === null) return;
+        const ok = custom ? custom.grade() : picked === item.a;
         answered++;
         if (ok) right++;
-        choices.mark(picked, item.a);
+        if (!custom) choices.mark(picked, item.a);
         S.answer(level, q, ok);
         S.markItem(item.id, ok);
+        // English course: a wrong answer goes to the review cards and the mistake list; a right one
+        // takes it off the list.
+        if (J.isEiken(level) && J.noteMistake) { if (!ok) J.noteMistake(item, level, q); else J.clearMistake(item.id); }
         if (audio) audio.done();
-        if (stem && !listen && !item.block && q !== 'wread' && q !== 'kread' && q !== 'usage') {
+        if (stem && !custom && !listen && !item.block && q !== 'wread' && q !== 'kread' && q !== 'usage') {
           const fresh = J.stemNode(item, { practice: true, level, answered: true });
           stem.replaceWith(fresh);
           stem = fresh;
@@ -415,8 +429,8 @@
       app.classList.remove('in-lesson');
       J.setFocus(false);
       if (J.audio) J.audio.stop();
-      if (opts.onFinish) opts.onFinish();
-      J.complete(main, { title: t('lessonDone'), right, n: answered, hadToday, doneHref: opts.doneHref, again: opts.again });
+      const note = opts.onFinish ? opts.onFinish(right, answered) : null;
+      J.complete(main, { title: opts.doneTitle ? opts.doneTitle(right, answered) : t('lessonDone'), right, n: answered, hadToday, doneHref: opts.doneHref, again: opts.again, note });
     }
     show();
   }
@@ -476,6 +490,7 @@
         stat('xp', 'bolt', count, t('xpEarned')),
         stat('acc', 'target', el('b', { class: 'cnum', id: 'accuracy', text: acc + '%' }), t('accuracy')),
         stat('streak', 'flame', el('b', { class: 'cnum', id: 'streak-now', text: String(streak.days) }), t('dayStreak'))),
+      o.note ? el('p', { class: 'card note done-note', id: 'done-note', text: o.note }) : null,
       !o.hadToday && streak.today ? el('p', { class: 'big-note', text: t('streakUp', { n: streak.days }) }) : null,
       el('div', { class: 'done-goal' }, el('p', {}, el('b', { text: t('dailyGoal') }), ' ', el('span', { text: t('xpOfGoal', { x, g }) })), goalBar(x, g),
         x >= g ? el('p', { class: 'fine', text: t('goalMet') }) : null),

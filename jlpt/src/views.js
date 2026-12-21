@@ -12,7 +12,7 @@
   const TABS = [['home', 'learn', 'tab_learn'], ['decks', 'review', 'tab_review'], ['tests', 'tests', 'tab_tests'], ['more', 'profile', 'tab_more']];
   const TAB_OF = { review: 'decks', deck: 'decks', card: 'decks',
     practice: 'home', drill: 'home', lesson: 'home', reading: 'home', listening: 'home', words: 'home', kanji: 'home', grammar: 'home',
-    placement: 'home', start: 'home', mock: 'tests', result: 'tests', papers: 'tests', paper: 'tests', progress: 'more', account: 'more', credits: 'more', officials: 'more' };
+    placement: 'home', start: 'home', unit: 'home', session: 'home', ucheck: 'home', echeck: 'home', mistakes: 'decks', mock: 'tests', result: 'tests', papers: 'tests', paper: 'tests', progress: 'more', account: 'more', credits: 'more', officials: 'more' };
   // During a mock test or a lesson the tab bar and the account link are hidden (J.setFocus(true)).
   J.setFocus = (on) => document.getElementById('app').classList.toggle('focus', !!on);
   // Furigana is drawn everywhere it is allowed and hidden with one class, so the switch works at once.
@@ -95,7 +95,11 @@
       J.courseButtons(S.main(), (code) => { J.setMain(code); J.route(); const b = document.querySelector(`[data-main="${code}"]`); if (b) b.focus(); }),
       el('p', { text: t('welcomeBody') }),
       el('p', { class: 'fine', text: t('unofficialShort') }),
-      el('h2', { text: t('pickLevel') }),
+      eiken ? el('div', { class: 'card stack', id: 'echeck-card' },
+        el('h2', { text: t('levelCheck') }),
+        el('p', { text: t('levelCheckPitch') }),
+        el('a', { class: 'btn primary big', href: '#/echeck', id: 'start-echeck', text: t('takeLevelCheck') })) : null,
+      el('h2', { text: eiken ? t('pickLevelOwn') : t('pickLevel') }),
       el('div', { class: 'levels' }, J.courseLevels().map((lv) => el('button', { class: 'level-btn', type: 'button', disabled: !ready(lv), 'data-level': lv,
         onclick: () => { S.setLevel(lv); J.go('#/home'); } },
         J.isEiken(lv) ? [el('b', { class: 'jp', lang: 'ja', text: lv.slice(1) + '級' }), el('span', {}, el('strong', { text: J.lvName(lv) }), el('br'), ready(lv) ? t('levelDesc_' + lv) : t('comingSoon'))]
@@ -190,7 +194,8 @@
       el('div', { class: 'list' },
         reading.length ? link('#/reading', t('readingTitle'), t('readingSub')) : null,
         link('#/listening', t('listeningTitle'), t('listeningSub')),
-        drills.elpair && drills.elpair.length ? row('elpair', '#/drill/elpair', drills.elpair.length) : null),
+        drills.elpair && drills.elpair.length ? row('elpair', '#/drill/elpair', drills.elpair.length) : null,
+        drills.edict && drills.edict.length ? row('edict', '#/drill/edict', drills.edict.length) : null),
       el('h2', { text: t('studyLists') }),
       el('div', { class: 'list' },
         link('#/words', t('wordsTitle'), t('wordsSub')),
@@ -537,6 +542,7 @@
       const k = kl.find((x) => x.c === key) || lex.kanji[key] || {};
       return { front: key, reading: [...(k.on || []), ...(k.kun || [])].slice(0, 4).join('、'), back: (k.m || []).join(', '), kind: t('cardKanji') };
     }
+    if (kind === 'g' && J.isEiken(level)) return J.questionFace(level, key);
     const gl = await J.levelData(level, 'grammar');
     const g = gl.find((x) => x.id === key);
     if (!g) return null;
@@ -596,9 +602,13 @@
       const face = await cardFace(id, c.lv);
       if (!face) { i++; show(); return; }
       shown++;
+      // A question card (English course) shows the question and its choices, then the answer in English
+      // with the Japanese and the explanation.
+      const qcard = face.sub !== undefined;
       const answer = el('div', { class: 'card-back', hidden: true },
         face.reading ? el('p', { class: face.en ? 'ipa reading' : 'jp reading', lang: face.en ? null : 'ja', text: face.reading }) : null,
-        el('p', { class: 'big-note', lang: face.en ? 'ja' : null, text: face.back }),
+        el('p', { class: 'big-note', lang: qcard ? 'en' : face.en ? 'ja' : null, text: face.back }),
+        qcard && face.note ? el('p', { class: 'fine qnote', lang: 'ja', text: face.note }) : null,
         face.example ? el('p', { class: 'jp', lang: 'ja' }, J.text(face.example.tk, { ruby: true })) : null);
       const pv = J.srs.preview(c.s);
       const grades = el('div', { class: 'grades', hidden: true }, [1, 2, 3, 4].map((g) => el('button', { class: 'btn grade g' + g, type: 'button', 'data-g': g, onclick: () => {
@@ -616,8 +626,9 @@
       J.replace(box, el('p', { class: 'fine', text: t('reviewCount', { i: i + 1, n: queue.length }) }),
         el('div', { class: 'flash card' },
           el('span', { class: 'chip', text: face.kind }),
-          el('p', { class: face.en ? 'en front' : 'jp front', lang: face.en ? 'en' : 'ja', text: face.front }),
-          el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('speak'), onclick: () => J.audio.word(face.reading && id[0] === 'w' ? face.reading : face.front) }, J.icon('speak')),
+          el('p', { class: (face.en && !face.frontJa ? 'en front' : 'jp front') + (qcard ? ' qfront' : ''), lang: face.en && !face.frontJa ? 'en' : 'ja', text: face.front }),
+          qcard && face.sub ? el('p', { class: 'fine qsub', lang: 'en', text: face.sub }) : null,
+          qcard && !face.play ? null : el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('speak'), onclick: () => (Array.isArray(face.play) ? J.audio.play(face.play) : J.audio.word(face.play || (face.reading && id[0] === 'w' ? face.reading : face.front))) }, J.icon('speak')),
           answer),
         showBtn, grades,
         el('button', { class: 'btn quiet', type: 'button', text: t('removeCard'), onclick: () => { J.store.removeCard(id); i++; show(); } }));
@@ -713,7 +724,7 @@
             ? choice('level', l, J.lvName(l, true), lv, (v) => S.setLevel(v))
             : el('button', { class: 'seg', type: 'button', disabled: true, title: t('comingSoon') }, J.lvName(l, true)))),
           el('p', { class: 'fine', text: t('levelsLater') }),
-          eiken ? el('p', { class: 'fine', text: t('gradeEstimate') }) : el('a', { class: 'btn', href: '#/placement', text: t('retakePlacement') })),
+          eiken ? [el('a', { class: 'btn', href: '#/echeck', id: 'more-echeck', text: t('takeLevelCheck') }), el('p', { class: 'fine', text: t('gradeEstimate') })] : el('a', { class: 'btn', href: '#/placement', text: t('retakePlacement') })),
         eiken ? null : el('div', { class: 'card stack' },
           el('h2', { id: 'exam-label', text: t('examCountdown') }),
           el('div', { class: 'segs', role: 'group', 'aria-labelledby': 'exam-label' },
@@ -725,6 +736,7 @@
         el('div', { class: 'list' },
           el('a', { class: 'row-link', href: '#/account' }, el('span', { class: 'rl-main' }, el('b', { text: J.account.user ? t('yourAccount') : t('signIn') }), el('span', { class: 'fine', text: J.account.user ? J.account.user.name : t('signInWhyShort') })), J.icon('next')),
           el('a', { class: 'row-link', href: '#/progress' }, el('span', { class: 'rl-main' }, el('b', { text: t('progressTitle') })), J.icon('next')),
+          eiken ? el('a', { class: 'row-link', href: '#/mistakes', id: 'more-mistakes' }, el('span', { class: 'rl-main' }, el('b', { text: t('mistakesTitle') }), el('span', { class: 'fine', text: t('mistakesSub') })), J.icon('next')) : null,
           el('a', { class: 'row-link', href: '#/officials' }, el('span', { class: 'rl-main' }, el('b', { text: t('morePractice') }), el('span', { class: 'fine', text: t('morePracticeSub') })), J.icon('next')),
           el('a', { class: 'row-link', href: '#/credits' }, el('span', { class: 'rl-main' }, el('b', { text: t('creditsTitle') }), el('span', { class: 'fine', text: t('creditsSub') })), J.icon('next'))),
         el('p', { class: 'fine', text: t('unofficialLong') })));

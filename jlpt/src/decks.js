@@ -198,6 +198,7 @@
         el('div', { class: 'row2' },
           el('a', { class: 'btn' + (decks.length ? '' : ' primary'), href: '#/deck/new', id: 'new-deck', text: t('newDeck') }),
           decks.length ? el('a', { class: 'btn', href: '#/card/new', id: 'new-card', text: t('newCard') }) : null),
+        S.eiken() ? el('a', { class: 'row-link', href: '#/mistakes', id: 'decks-mistakes' }, el('span', { class: 'rl-main' }, el('b', { text: t('mistakesTitle') }), el('span', { class: 'fine', text: t('mistakesSub') })), J.icon('next')) : null,
         el('p', { class: 'fine', text: t('decksNote') })));
   };
 

@@ -61,10 +61,26 @@
   // Decks and their cards: a deletion always wins (it is never undone), otherwise the newer copy.
   const tomb = (m, d) => (m && m.gone ? m : d && d.gone ? d : newer(m, d));
   // How far along a level's path is (prefs pathN5, pathN4...) only grows: of two copies, the larger wins,
-  // whichever setting was saved later.
+  // whichever setting was saved later. The English course's units (pathUE3...) are a string with one
+  // character per unit, each a set of done parts (0-63, see UNIT_CH): two copies join part by part.
+  const UNIT_CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+  const joinUnits = (a, b) => {
+    const out = [];
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const x = Math.max(0, UNIT_CH.indexOf(a[i] || '0')), y = Math.max(0, UNIT_CH.indexOf(b[i] || '0'));
+      out.push(UNIT_CH[x | y]);
+    }
+    return out.join('').replace(/0+$/, '');
+  };
   const keepPath = (prefs, other) => {
     let raised = false;
-    for (const k of Object.keys(other || {})) if (/^path/.test(k) && Number(other[k]) > (Number(prefs[k]) || 0)) { prefs[k] = other[k]; raised = true; }
+    for (const k of Object.keys(other || {})) {
+      if (/^pathU/.test(k)) {
+        if (typeof other[k] !== 'string') continue;
+        const v = joinUnits(typeof prefs[k] === 'string' ? prefs[k] : '', other[k]);
+        if (v !== (typeof prefs[k] === 'string' ? prefs[k] : '')) { prefs[k] = v; raised = true; }
+      } else if (/^path/.test(k) && Number(other[k]) > (Number(prefs[k]) || 0)) { prefs[k] = other[k]; raised = true; }
+    }
     return raised;
   };
   const addCounts = (m = [0, 0], d = [0, 0], w = [0, 0]) => [0, 1].map((i) => d[i] + m[i] - w[i]);
@@ -104,6 +120,8 @@
 
   const S = { key: GUEST, slot: null };
   J.store = S;
+  S.keepPath = keepPath;
+  S.UNIT_CH = UNIT_CH;
   load(GUEST);
   let saveTimer = null;
   S.save = () => {
@@ -313,8 +331,9 @@
           // The server's copy had a level less far along: keep ours and send it back with a newer time.
           if (keepPath(s.prefs, mine)) { s.prefs.t = out.prefs.t + 1; s.dirty.prefs = s.prefs.t; }
         // Ours is newer, but the server's copy may be further along a path: take that, and send it back
-        // with our newer settings so the next sync doesn't lower the server's path.
-        } else if (keepPath(s.prefs, theirs)) s.dirty.prefs = s.prefs.t;
+        // with our newer settings so the next sync doesn't lower the server's path. The time must be later
+        // than the server's (it drops a copy with the same time).
+        } else if (keepPath(s.prefs, theirs)) { s.prefs.t = Math.max(s.prefs.t, out.prefs.t + 1); s.dirty.prefs = s.prefs.t; }
       } catch {}
     }
     s.seq = out.seq;

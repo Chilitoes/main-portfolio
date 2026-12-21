@@ -11,9 +11,9 @@
     ltask: 'listening', lpoint: 'listening', lutter: 'listening', lquick: 'listening',
     // The English (Eiken) course
     espell: 'vocab', evocab: 'vocab', wasei: 'vocab', article: 'vocab', plural: 'vocab',
-    egram: 'grammar', econv: 'grammar', eorder: 'grammar',
+    egram: 'grammar', econv: 'grammar', eorder: 'grammar', emean: 'vocab',
     eread: 'reading', erq: 'reading',
-    elresp: 'listening', eldial: 'listening', elpass: 'listening', elpic: 'listening', elpair: 'listening',
+    elresp: 'listening', eldial: 'listening', elpass: 'listening', elpic: 'listening', elpair: 'listening', edict: 'listening',
   };
   J.VOCAB_TYPES = ['kanji', 'ortho', 'context', 'para', 'usage', 'wread', 'kread', 'espell', 'evocab', 'wasei', 'article', 'plural'];
   J.GRAMMAR_TYPES = ['form', 'particle', 'order', 'textg', 'egram', 'econv', 'eorder'];
@@ -21,7 +21,7 @@
   J.LISTEN_TYPES = ['ltask', 'lpoint', 'lutter', 'lquick', 'elresp', 'eldial', 'elpass', 'elpic'];
   // Question types of the English course: English text on screen (lang en), Japanese help after Check.
   J.E_TYPES = new Set(['espell', 'evocab', 'wasei', 'article', 'plural', 'egram', 'econv', 'eorder', 'eread', 'erq',
-    'elresp', 'eldial', 'elpass', 'elpic', 'elpair', 'ewrite']);
+    'elresp', 'eldial', 'elpass', 'elpic', 'elpair', 'ewrite', 'edict', 'emean']);
   J.isEn = (item) => !!item && J.E_TYPES.has(item.type);
   // The question types a level's course has, in the order of the lists above.
   J.typesOf = (lv, list) => list.filter((q) => J.E_TYPES.has(q) === J.isEiken(lv));
@@ -52,11 +52,18 @@
   function enStem(item, opts) {
     const tap = opts.practice && opts.answered ? opts.level : null;
     const en = (cls, ...kids) => el('p', { class: 'stem en ' + cls, lang: 'en' }, ...kids);
+    // Spelling: the pronunciation symbols spell out the answer, so they show only once it's checked.
     if (item.type === 'espell') {
       const say = () => J.audio.word(item.say).then((ok) => { if (ok === false) J.toast(t('noVoiceShort')); });
       return el('div', { class: 'stem-box spell' },
         el('button', { class: 'btn ghost say-btn', type: 'button', 'aria-label': t('speak'), onclick: say }, J.icon('speak'), ' ', t('hearWord')),
-        item.ipa ? el('p', { class: 'ipa', text: `/${item.ipa}/` }) : null);
+        item.ipa && opts.answered ? el('p', { class: 'ipa', text: `/${item.ipa}/` }) : null);
+    }
+    // A word's meaning: the word (and its sound), four Japanese meanings.
+    if (item.type === 'emean') {
+      const say = () => J.audio.word(item.w).then((ok) => { if (ok === false) J.toast(t('noVoiceShort')); });
+      return el('div', { class: 'stem-box spell' }, el('p', { class: 'stem en solo', lang: 'en' }, el('span', { class: 'target' }, item.w)),
+        el('button', { class: 'btn ghost say-btn', type: 'button', 'aria-label': t('speak'), onclick: say }, J.icon('speak'), ' ', t('hearWord')));
     }
     if (item.type === 'eorder') return null;
     if (item.conv) return el('div', { class: 'stem en conv', lang: 'en' }, item.q.map((line) => el('p', {}, J.text(line, { tap }))));
@@ -78,7 +85,7 @@
     const group = el('div', { class: 'choices', role: 'radiogroup', 'aria-label': t('choices') });
     const list = item.ch.map((c, i) => {
       const label = Array.isArray(c) ? J.text(c, { ruby: false }) : c;
-      const enCh = J.isEn(item);
+      const enCh = J.isEn(item) && !item.chJa;
       const b = el('button', { class: 'choice', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-i': i,
         onclick: () => opts.onPick(i, b) }, el('span', { class: 'num', text: `${i + 1}.` }),
         el('span', { class: 'cbody' }, el('span', { class: enCh ? 'ct en' : 'ct jp', lang: enCh ? 'en' : 'ja' }, label)));
@@ -130,9 +137,10 @@
   // English course: the answer, the sentence in full (tap words), the Japanese translation and explanation,
   // the sounds of a sound pair, and where a meaning or a sentence came from.
   function enExplanation(item, right, level, box) {
-    const ans = item.ch[item.a];
-    if (!right) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: 'en', lang: 'en' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
-    if (item.full) J.append(box, el('p', { class: 'en full', lang: 'en' }, J.text(item.full, { tap: level })));
+    const ans = item.ch && item.a !== undefined ? item.ch[item.a] : null;
+    if (!right && ans !== null) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: item.chJa ? '' : 'en', lang: item.chJa ? 'ja' : 'en' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
+    const full = item.full || (item.type === 'edict' ? item.tk : null);
+    if (full) J.append(box, el('p', { class: 'en full', lang: 'en' }, J.text(full, { tap: level })));
     if (item.type === 'elpair') {
       J.append(box, el('p', { class: 'en full', lang: 'en' }, item.ch.map((w, i) => [i ? '  ·  ' : '', el('b', { text: w }), el('span', { class: 'ipa', text: ` /${item.ipa[i]}/` })])));
     }
@@ -144,11 +152,10 @@
     if (rows.length) J.append(box, el('dl', { class: 'mean' }, rows));
     if (item.jx) J.append(box, el('p', { class: 'ex', lang: 'ja', text: item.jx }));
     if (item.src === 'ej') J.append(box, el('p', { class: 'fine src', text: t('fromEjdict') }));
+    // A sentence from Tatoeba: one small credit link (the authors are shown on Tatoeba's page).
     if (item.tat) {
-      J.append(box, el('p', { class: 'fine src' },
-        el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tat}`, target: '_blank', rel: 'noopener', text: t('srcSentence', { n: item.tat }) }),
-        ` (${item.by || t('unknownAuthor')})`,
-        item.tatJa ? [' · ', el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tatJa}`, target: '_blank', rel: 'noopener', text: t('srcSentence', { n: item.tatJa }) }), ` (${item.jaBy || t('unknownAuthor')})`] : null));
+      J.append(box, el('p', { class: 'fine src credit-link' },
+        el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tat}`, target: '_blank', rel: 'noopener', title: t('srcSentence', { n: item.tat }), text: t('fromTatoeba') })));
     }
     return box;
   }
@@ -156,7 +163,7 @@
   function explanation(item, right, level) {
     const box = el('div', { class: 'explain ' + (right ? 'ok' : 'no'), role: 'status' },
       el('p', { class: 'verdict' }, el('span', { class: 'mark', 'aria-hidden': 'true', text: right ? '✓' : '✕' }),
-        right ? t('right') : t('notQuite', { n: item.a + 1 })));
+        right ? t('right') : item.a === undefined ? t('notQuiteYet') : t('notQuite', { n: item.a + 1 })));
     if (J.isEn(item)) return enExplanation(item, right, level, box);
     const ans = item.ch[item.a];
     if (!right) J.append(box, el('p', {}, t('answerIs'), ' ', el('span', { class: 'jp', lang: 'ja' }, Array.isArray(ans) ? J.text(ans, {}) : ans)));
@@ -187,6 +194,7 @@
       choices.mark(i, item.a);
       J.store.answer(opts.level, opts.qtype, right);
       J.store.markItem(item.id, right);
+      if (J.isEiken(opts.level) && J.noteMistake) { if (!right) J.noteMistake(item, opts.level, opts.qtype); else J.clearMistake(item.id); }
       if (stem && opts.stem === undefined) {          // the target can be looked up now
         const fresh = J.stemNode(item, { practice: true, level: opts.level, answered: true });
         stem.replaceWith(fresh);
