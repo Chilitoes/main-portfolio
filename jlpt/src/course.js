@@ -450,6 +450,14 @@
     return null;
   };
 
+  // Right when the tiles read as the model answer or as another correct order (item.alt, from the builder).
+  // Compared by their words: capitals and the comma on a tile don't count.
+  const tileKey = (c) => c.toLowerCase().replace(/,$/, '');
+  J.orderRight = (item, placed) => {
+    const read = (order) => order.map((i) => tileKey(item.chips[i])).join(' ');
+    return [item.ans, ...(item.alt || [])].some((o) => read(o) === read(placed));
+  };
+
   function tapOrder(item, ctx) {
     const placed = [];
     const line = el('div', { class: 'tap-line', id: 'tap-line', 'aria-label': t('yourOrder'), 'aria-live': 'polite' });
@@ -457,8 +465,10 @@
     const btns = item.chips.map((c, i) => el('button', { class: 'tap-chip', type: 'button', lang: 'en', 'data-i': i, onclick: () => add(i) }, c));
     J.append(pool, btns);
     let locked = false;
+    // "got home," ends the sentence in the other order: no comma before the full stop.
+    const tileText = (i, at) => (at === item.chips.length - 1 ? item.chips[i].replace(/,$/, '') : item.chips[i]);
     const draw = () => {
-      J.replace(line, placed.map((i) => el('button', { class: 'tap-chip in', type: 'button', lang: 'en', 'data-i': i, disabled: locked, onclick: () => remove(i) }, item.chips[i])),
+      J.replace(line, placed.map((i, at) => el('button', { class: 'tap-chip in', type: 'button', lang: 'en', 'data-i': i, disabled: locked, onclick: () => remove(i) }, tileText(i, at))),
         placed.length === item.chips.length && item.end ? el('span', { class: 'tap-end', text: item.end }) : null);
       if (!placed.length) J.append(line, el('span', { class: 'fine tap-hint', text: t('tapHint') }));
       btns.forEach((b, i) => { b.disabled = locked || placed.includes(i); b.classList.toggle('used', placed.includes(i)); });
@@ -472,7 +482,7 @@
       node,
       grade() {
         locked = true;
-        const right = placed.map((i) => item.chips[i]).join(' ') === item.ans.map((i) => item.chips[i]).join(' ');
+        const right = J.orderRight(item, placed);
         draw();
         line.classList.add(right ? 'ok' : 'no');
         return right;
