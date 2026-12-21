@@ -259,7 +259,8 @@
         err,
         el('div', { class: 'stack' },
           el('button', { class: 'btn primary', type: 'button', id: 'mv-yes', text: t('moveYes'), onclick: async (e) => {
-            e.currentTarget.disabled = true;
+            const b = e.currentTarget;
+            b.disabled = true;
             try {
               await moveGuest(g);
               J.closeSheet();
@@ -270,7 +271,7 @@
             } catch (ex) {
               err.textContent = J.errText(ex);
               err.hidden = false;
-              e.currentTarget.disabled = false;
+              b.disabled = false;
             }
           } }),
           el('button', { class: 'btn', type: 'button', id: 'mv-no', text: t('moveNo'), onclick: async () => {
@@ -499,7 +500,7 @@
         el('p', { class: 'fine', text: t('accountPrivate') }),
         status,
         el('button', { class: 'btn', type: 'button', id: 'sync-now', text: t('syncNow'), onclick: async (e) => {
-          e.currentTarget.disabled = true; showStatus(); await J.sync(); showStatus(); e.currentTarget.disabled = false;
+          const b = e.currentTarget; b.disabled = true; showStatus(); await J.sync(); showStatus(); b.disabled = false;
         } })),
       el('div', { class: 'card stack' },
         pw && el('button', { class: 'btn', type: 'button', text: t('changePassword'), onclick: changePassword }),
