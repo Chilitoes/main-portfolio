@@ -9,7 +9,7 @@
   J.IS_LOCAL = IS_LOCAL;
   J.API = IS_LOCAL ? '/jlpt-api' : 'https://alston-b550mh.tail8c7cb3.ts.net/jlpt-api';
   J.DATA = 'data/';
-  J.DATA_V = '2026.12.22b';
+  J.DATA_V = '2026.12.22c';
   J.LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
   J.E_LEVELS = ['E5', 'E4', 'E3'];     // Eiken grades 5, 4 and 3, the English course for Japanese speakers
   J.READY_E = ['E5', 'E4', 'E3'];      // replaced at start like READY_LEVELS
@@ -199,7 +199,7 @@
       cache.set(path, fetch(J.DATA + path + '?v=' + J.DATA_V).then((r) => {
         if (!r.ok) throw new Error('data ' + r.status);
         return r.json();
-      }).catch((e) => { cache.delete(path); throw e; }));
+      }).catch((e) => { cache.delete(path); e.offline = e.message !== 'data 404'; throw e; }));    // offline: may work later
     }
     return cache.get(path);
   };

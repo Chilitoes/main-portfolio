@@ -49,8 +49,8 @@
     if (same(disk, was) || !both) return mine;
     return both(mine, disk, was);
   };
-  function mergeMap(mine = {}, was = {}, disk = {}, both) {
-    const out = {};
+  function mergeMap(m, w, d, both) {
+    const out = {}, mine = m || {}, was = w || {}, disk = d || {};
     for (const k of new Set([...Object.keys(mine), ...Object.keys(was), ...Object.keys(disk)])) {
       const v = pick(mine[k], was[k], disk[k], both);
       if (v !== undefined) out[k] = v;
@@ -61,28 +61,43 @@
   // Decks and their cards: a deletion always wins (it is never undone), otherwise the newer copy.
   const tomb = (m, d) => (m && m.gone ? m : d && d.gone ? d : newer(m, d));
   // How far along a level's path is (prefs pathN5, pathN4...) only grows: of two copies, the larger wins,
-  // whichever setting was saved later. The English course's units (pathUE3...) are a string with one
-  // character per unit, each a set of done parts (0-63, see UNIT_CH): two copies join part by part.
-  const UNIT_CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+  // whichever setting was saved later. The English course's units (pathUE3...) are "0x" and two hex
+  // digits per unit, the last unit first, each a set of done parts (0-63): two copies join part by part.
+  // It is written as a number because the version before units compares every path with Number(): there,
+  // more progress is always the larger number, so an old tab takes it over instead of undoing it.
+  const MAX_UNITS = 60;
+  const unitsOf = (v) => (typeof v === 'string' && /^0x(?:[0-9a-f]{2})+$/.test(v)
+    ? v.slice(2).match(/../g).reverse().slice(0, MAX_UNITS).map((h) => parseInt(h, 16) & 63) : []);
+  const packUnits = (units) => {
+    let n = units.length;
+    while (n && !units[n - 1]) n--;
+    return n ? '0x' + units.slice(0, n).reverse().map((x) => x.toString(16).padStart(2, '0')).join('') : '';
+  };
   const joinUnits = (a, b) => {
-    const out = [];
-    for (let i = 0; i < Math.max(a.length, b.length); i++) {
-      const x = Math.max(0, UNIT_CH.indexOf(a[i] || '0')), y = Math.max(0, UNIT_CH.indexOf(b[i] || '0'));
-      out.push(UNIT_CH[x | y]);
-    }
-    return out.join('').replace(/0+$/, '');
+    const x = unitsOf(a), y = unitsOf(b);
+    return packUnits((x.length > y.length ? x : y).map((_, i) => (x[i] || 0) | (y[i] || 0)));
   };
   const keepPath = (prefs, other) => {
     let raised = false;
     for (const k of Object.keys(other || {})) {
       if (/^pathU/.test(k)) {
-        if (typeof other[k] !== 'string') continue;
-        const v = joinUnits(typeof prefs[k] === 'string' ? prefs[k] : '', other[k]);
-        if (v !== (typeof prefs[k] === 'string' ? prefs[k] : '')) { prefs[k] = v; raised = true; }
+        const v = joinUnits(prefs[k], other[k]);
+        if (v !== packUnits(unitsOf(prefs[k]))) { prefs[k] = v; raised = true; }
       } else if (/^path/.test(k) && Number(other[k]) > (Number(prefs[k]) || 0)) { prefs[k] = other[k]; raised = true; }
     }
     return raised;
   };
+  // Settings as the server sent them, with unit progress that can't be read left out.
+  function readPrefs(raw) {
+    const v = JSON.parse(raw);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    for (const k of Object.keys(v)) {
+      if (!/^pathU/.test(k)) continue;
+      v[k] = packUnits(unitsOf(v[k]));
+      if (!v[k]) delete v[k];
+    }
+    return v;
+  }
   const addCounts = (m = [0, 0], d = [0, 0], w = [0, 0]) => [0, 1].map((i) => d[i] + m[i] - w[i]);
   // Folds the stored slot into this tab's slot in place (J.sync holds the slot object across awaits).
   function absorb(disk) {
@@ -121,7 +136,8 @@
   const S = { key: GUEST, slot: null };
   J.store = S;
   S.keepPath = keepPath;
-  S.UNIT_CH = UNIT_CH;
+  S.unitsOf = unitsOf;
+  S.packUnits = packUnits;
   load(GUEST);
   let saveTimer = null;
   S.save = () => {
@@ -156,8 +172,15 @@
   S.guestHasProgress = () => {
     const g = read(GUEST);
     const decks = Object.values(g.decks).filter((d) => !d.gone).length;
-    return Object.keys(g.cards).length + Object.keys(g.stats).length + Object.keys(g.results).length + decks > 0 ? g : null;
+    // The level check and a unit's writing part leave no answers, only a place in the course.
+    const path = Object.keys(g.prefs).some((k) => (/^pathU/.test(k) ? unitsOf(g.prefs[k]).length > 0 : /^path/.test(k) && Number(g.prefs[k]) > 0));
+    return path || Object.keys(g.cards).length + Object.keys(g.stats).length + Object.keys(g.results).length + decks > 0 ? g : null;
   };
+  // Units with at least one part done, over every level.
+  S.unitsStarted = (prefs) => Object.keys(prefs).filter((k) => /^pathU/.test(k)).reduce((n, k) => n + unitsOf(prefs[k]).filter(Boolean).length, 0);
+  // The mistake list (English course), question id -> { t, lv, q }: the newest 300 readable entries.
+  S.keepMistakes = (map) => Object.fromEntries(Object.entries(map || {}).filter(([, m]) => m && typeof m === 'object' && Number.isFinite(m.t))
+    .sort((a, b) => b[1].t - a[1].t).slice(0, 300));
   S.resetGuest = () => { localStorage.setItem(GUEST, JSON.stringify(blank())); };
   S.forget = (userId) => { try { localStorage.removeItem(slotKey(userId)); } catch {} };
   S.changed = () => { S.save(); if (J.syncSoon) J.syncSoon(); };
@@ -310,6 +333,7 @@
       if (d && s.dcards[d[1]] && s.dcards[d[1]].gone) continue;      // a deleted custom card's schedule
       let st;
       try { st = JSON.parse(c.s); } catch { continue; }
+      if (!st || typeof st !== 'object' || (st.state && typeof st.state !== 'object')) continue;
       const mine = s.cards[c.id];
       if (!mine || c.t > mine.t) {
         s.cards[c.id] = { s: st.state || st, t: c.t, lv: st.lv };
@@ -323,17 +347,18 @@
     }
     if (out.prefs) {
       try {
-        const theirs = JSON.parse(out.prefs.v);
+        const theirs = readPrefs(out.prefs.v);
         if (out.prefs.t > (s.prefs.t || 0)) {
-          const mine = s.prefs;
+          // The server's copy has a level less far along, or not at all: keep ours and send it back with
+          // a newer time.
+          const kept = keepPath(theirs, s.prefs);
           s.prefs = { ...s.prefs, ...theirs, t: out.prefs.t };
           s.dirty.prefs = false;
-          // The server's copy had a level less far along: keep ours and send it back with a newer time.
-          if (keepPath(s.prefs, mine)) { s.prefs.t = out.prefs.t + 1; s.dirty.prefs = s.prefs.t; }
+          if (kept) { s.prefs.t = out.prefs.t + 1; s.dirty.prefs = s.prefs.t; }
         // Ours is newer, but the server's copy may be further along a path: take that, and send it back
         // with our newer settings so the next sync doesn't lower the server's path. The time must be later
-        // than the server's (it drops a copy with the same time).
-        } else if (keepPath(s.prefs, theirs)) { s.prefs.t = Math.max(s.prefs.t, out.prefs.t + 1); s.dirty.prefs = s.prefs.t; }
+        // than the server's: it drops a copy with the same time, so unsent settings with that time move on too.
+        } else if (keepPath(s.prefs, theirs) || (s.dirty.prefs && out.prefs.t === s.prefs.t)) { s.prefs.t = Math.max(s.prefs.t, out.prefs.t + 1); s.dirty.prefs = s.prefs.t; }
       } catch {}
     }
     s.seq = out.seq;

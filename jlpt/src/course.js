@@ -1,8 +1,8 @@
 // The English course (英検 side): levels of units, each unit five short sessions (words, grammar,
 // read and listen, listen and type, write) and a unit check; the level check on first start; the
 // tap-to-order and listen-and-type questions; and the mistake list that feeds the review queue.
-// Progress is in synced settings: pathUE5, pathUE4, pathUE3 hold one character per unit, a set of
-// done parts (store.js joins two copies part by part, so a unit's progress never goes back).
+// Progress is in synced settings: pathUE5, pathUE4, pathUE3 hold a set of done parts per unit
+// (store.js joins two copies part by part, so a unit's progress never goes back).
 (() => {
   'use strict';
   const J = window.J;
@@ -15,12 +15,12 @@
   const PASSED = 32;
   const CHECK_SIZE = 12;
   const PASS_SHARE = 0.8;
-  const unitStr = (lv) => (typeof S.pref('pathU' + lv) === 'string' ? S.pref('pathU' + lv) : '');
-  const bitsOf = (lv, i) => Math.max(0, S.UNIT_CH.indexOf(unitStr(lv)[i] || '0'));
+  const bitsOf = (lv, i) => S.unitsOf(S.pref('pathU' + lv))[i] || 0;
   function addBits(lv, i, bits) {
-    const s = unitStr(lv).padEnd(i + 1, '0').split('');
-    s[i] = S.UNIT_CH[bitsOf(lv, i) | bits];
-    S.setPref('pathU' + lv, s.join('').replace(/0+$/, ''));
+    const units = S.unitsOf(S.pref('pathU' + lv));
+    while (units.length <= i) units.push(0);
+    units[i] |= bits;
+    S.setPref('pathU' + lv, S.packUnits(units));
   }
   J.unitBits = bitsOf;
 
@@ -153,7 +153,7 @@
   J.views.session = async (main, lv, ix, p) => {
     const c = await unitCtx(lv, ix);
     if (!c || !PARTS.includes(p)) { J.toast(t('lockedHint')); J.go('#/home'); return; }
-    ({ w: wordsSession, g: grammarSession, t: textSession, d: listenSession, x: writeSession })[p](main, c);
+    return ({ w: wordsSession, g: grammarSession, t: textSession, d: listenSession, x: writeSession })[p](main, c);
   };
 
   // A screen before the questions (word cards, the grammar point, the text): the lesson's frame without
@@ -282,7 +282,7 @@
     if (!w) { finishPart(c, 'x'); J.go(unitHref(c)); return; }
     const box = el('textarea', { class: 'write-box', id: 'write-box', rows: 5, lang: 'en', spellcheck: 'false', autocapitalize: 'sentences', autocomplete: 'off', 'aria-label': t('yourAnswer') });
     const count = el('span', { class: 'fine', 'aria-live': 'polite' });
-    const key = `jlpt_write_${c.u.id}`;
+    const key = `jlpt_write_${S.key}_${c.u.id}`;      // per account: see dropDrafts in account.js
     try { box.value = sessionStorage.getItem(key) || ''; } catch {}
     const wc = () => { count.textContent = t('wordCount', { n: (box.value.match(/[A-Za-z0-9'’-]+/g) || []).length }); };
     box.addEventListener('input', () => { wc(); try { sessionStorage.setItem(key, box.value); } catch {} });
@@ -341,7 +341,7 @@
         if (st.i === list.length - 1) {
           const next = J.E_LEVELS[J.E_LEVELS.indexOf(lv) + 1];
           if (next && J.READY_E.includes(next) && S.level() === lv) S.setLevel(next);
-          return t('levelDoneNote', { lv: J.lvName(lv) });
+          return t(next && J.READY_E.includes(next) ? 'levelDoneNote' : 'lastLevelNote', { lv: J.lvName(lv) });
         }
         return t('checkPassNote', { p: pct });
       },
@@ -535,12 +535,14 @@
         input.readOnly = true;
         J.audio.stop();
         const target = item.t.match(/\S+/g) || [];
-        const tw = target.map((w) => wordsOf(w).join(' '));
         const yw = wordsOf(input.value);
-        const { hitT, hitY } = align(tw, yw);
+        const { hitT, hitY } = align(wordsOf(item.t), yw);
         const right = hitT.every(Boolean) && hitY.every(Boolean);
+        // "11:00" is two words (11, 00): it counts as heard when both were typed.
+        let at = 0;
+        const heard = target.map((w) => { const n = wordsOf(w).length; at += n; return hitT.slice(at - n, at).every(Boolean); });
         const diff = el('div', { class: 'dict-diff', id: 'dict-diff' },
-          el('p', {}, el('b', { text: t('dictAnswer') + ' ' }), el('span', { lang: 'en' }, target.map((w, k) => [k ? ' ' : '', el('span', { class: hitT[k] ? 'hit' : 'miss', text: w })]))),
+          el('p', {}, el('b', { text: t('dictAnswer') + ' ' }), el('span', { lang: 'en' }, target.map((w, k) => [k ? ' ' : '', el('span', { class: heard[k] ? 'hit' : 'miss', text: w })]))),
           right ? null : el('p', {}, el('b', { text: t('dictYours') + ' ' }), el('span', { lang: 'en' }, yw.length ? yw.map((w, k) => [k ? ' ' : '', el('span', { class: hitY[k] ? 'hit' : 'extra', text: w })]) : t('dictEmpty'))),
           right ? null : el('p', { class: 'fine', text: t('dictLegend') }));
         input.after(diff);
@@ -565,15 +567,13 @@
   J.noteMistake = async (item, lv, q) => {
     if (!J.isEiken(lv) || !item || !item.id) return;
     const s = S.slot;
-    s.mistakes = s.mistakes || {};
-    s.mistakes[item.id] = { t: Date.now(), lv, q };
-    const keys = Object.keys(s.mistakes);
-    if (keys.length > 300) for (const k of keys.sort((a, b) => s.mistakes[a].t - s.mistakes[b].t).slice(0, keys.length - 300)) delete s.mistakes[k];
+    s.mistakes = S.keepMistakes({ ...s.mistakes, [item.id]: { t: Date.now(), lv, q } });
     S.save();
     let id = null;
     const w = wordOf(item);
     if (w) {
       const lex = await J.levelData(lv, 'lex').catch(() => null);
+      if (S.slot !== s) return;      // signed in or out meanwhile: the card isn't this learner's
       if (lex && lex.entries[w]) id = 'e:' + w;
     }
     if (!id && item.type !== 'emean' && item.type !== 'espell') id = 'g:' + item.id;
@@ -589,7 +589,9 @@
   };
 
   // Any question of a level by id (drills, listening, reading questions with their passage, mocks).
+  // null when there is none, also for a level this version doesn't have.
   J.findItem = async (lv, id) => {
+    if (!J.READY_E.includes(lv)) return null;
     // Word-meaning questions are made from the unit's words, not stored in a bank.
     const wm = /^(.+)-m-/.exec(id);
     if (wm) {
@@ -628,14 +630,13 @@
   // The mistake list: newest first, with a button to try them again as a lesson.
   J.views.mistakes = async (main) => {
     if (!S.level()) { J.go('#/start'); return; }
-    const all = Object.entries(S.slot.mistakes || {}).filter(([, m]) => J.isEiken(m.lv) === S.eiken()).sort((a, b) => b[1].t - a[1].t);
+    const all = Object.entries(S.keepMistakes(S.slot.mistakes));
     const head = el('div', { class: 'page-head' }, el('a', { class: 'icon-btn', href: '#/decks', 'aria-label': t('back') }, J.icon('back')),
       el('div', {}, el('h1', { text: t('mistakesTitle') }), el('p', { class: 'fine', text: t('mistakesLede') })));
     if (!S.eiken()) { J.append(main, head, el('p', { class: 'card', text: t('mistakesEikenOnly') })); return; }
-    if (!all.length) { J.append(main, head, el('div', { class: 'narrow stack' }, el('p', { class: 'card note', id: 'no-mistakes', text: t('noMistakes') }))); return; }
-    const shown = all.slice(0, 60);
-    const items = (await Promise.all(shown.map(([id, m]) => J.findItem(m.lv, id).then((it) => it && { it, m })))).filter(Boolean);
-    // Nothing left to show: every question on the list has since been taken out of the course.
+    // Questions since taken out of the course don't count and don't take a place in the list.
+    const live = (await Promise.all(all.map(([id, m]) => J.findItem(m.lv, id).then((it) => it && { it, m })))).filter(Boolean);
+    const items = live.slice(0, 60);
     if (!items.length) { J.append(main, head, el('div', { class: 'narrow stack' }, el('p', { class: 'card note', id: 'no-mistakes', text: t('noMistakes') }))); return; }
     // A retry is one level's mistakes (the learner's level first), newest first, ten at most.
     const lvRetry = items.some((x) => x.m.lv === S.level()) ? S.level() : items[0].m.lv;
@@ -645,7 +646,7 @@
     } });
     const when = (ms) => new Date(ms).toLocaleDateString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { month: 'short', day: 'numeric' });
     J.append(main, head, el('div', { class: 'narrow stack' }, retry,
-      el('p', { class: 'fine', text: t('mistakesNote', { n: all.length - (shown.length - items.length) }) }),
+      el('p', { class: 'fine', text: t('mistakesNote', { n: live.length }) }),
       el('div', { class: 'list', id: 'mistake-list' }, items.map(({ it, m }) => el('div', { class: 'row-static mistake', 'data-id': it.id },
         el('span', { class: 'rl-main' }, it.type === 'eorder' ? el('b', { lang: 'ja', text: snippet(it) }) : el('b', { lang: 'en', class: 'en', text: snippet(it) }),
           el('span', { class: 'fine', text: `${J.lvName(m.lv, true)} · ${t('type_' + (m.q || it.type))} · ${when(m.t)}` })))))));

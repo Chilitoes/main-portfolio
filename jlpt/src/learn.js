@@ -383,7 +383,7 @@
       let audio = null;
       if (listen) audio = listenBox(item, level);
       box.dataset.item = item.id;                   // which question is on screen (checks and support)
-      J.replace(body, el('p', { class: 'ask', id: 'ask', text: t('ask_' + q) }), audio && audio.node, item.block ? extra.shift() : null, stem, ...extra, choices);
+      J.replace(body, el('p', { class: 'ask', id: 'ask', text: t((q === 'eorder' && !custom ? 'test_' : 'ask_') + q) }), audio && audio.node, item.block ? extra.shift() : null, stem, ...extra, choices);
       J.replace(foot, check);
       foot.className = 'lesson-foot';
       body.style.paddingBottom = '';

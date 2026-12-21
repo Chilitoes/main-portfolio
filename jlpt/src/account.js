@@ -84,6 +84,12 @@
     if (forgetId) J.store.forget(forgetId);
     J.route();
   }
+  // Signing out or deleting the account also drops unfinished writing (course.js) from this tab. An
+  // expired session keeps it, like the rest of the account's progress on this device: its key names the
+  // account, so nobody else is shown it.
+  function dropDrafts() {
+    try { for (const k of Object.keys(sessionStorage)) if (k.startsWith('jlpt_write_')) sessionStorage.removeItem(k); } catch {}
+  }
 
   // ── Sync ────────────────────────────────────────────────────────────────────
 
@@ -163,7 +169,8 @@
         for (const [kind, list] of [['decks', decks], ['dcards', dcards]]) {
           for (const w of list) if (slot[kind][w.id] && slot[kind][w.id].t === w.t) delete slot.dirty[kind][w.id];
         }
-        if (body.prefs && slot.prefs.t === body.prefs.t) slot.dirty.prefs = false;
+        // Sent only if the server now has this very copy (it drops one that isn't newer than its own).
+        if (body.prefs && slot.prefs.t === body.prefs.t && out.prefs && out.prefs.t === body.prefs.t && out.prefs.v === body.prefs.v) slot.dirty.prefs = false;
         J.store.mergeFromServer(out);
         J.store.saveNow();
         if (!out.more && !dirtyRows(slot.dirty) && !slot.dirty.prefs) break;
@@ -214,7 +221,9 @@
     const slot = J.store.slot;
     for (const id of Object.keys(g.results).filter(onDevice)) slot.results[id] = g.results[id];
     if (!slot.prefs.level && !slot.prefs.levelE && (g.prefs.level || g.prefs.levelE)) {
-      slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (slot.prefs.t || 0) + 1) };
+      const was = slot.prefs;
+      slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (was.t || 0) + 1) };
+      J.store.keepPath(slot.prefs, was);
       slot.dirty.prefs = slot.prefs.t;
     } else if (g.prefs) {
       let prefsChanged = false;
@@ -225,6 +234,12 @@
         slot.prefs.t = Math.max(Date.now(), (slot.prefs.t || 0) + 1);
         slot.dirty.prefs = slot.prefs.t;
       }
+    }
+    // The mistake list never leaves the device: of two entries for a question, the newer stays.
+    if (g.mistakes) {
+      const all = { ...J.store.keepMistakes(g.mistakes) };
+      for (const [id, m] of Object.entries(J.store.keepMistakes(slot.mistakes))) if (!all[id] || m.t >= all[id].t) all[id] = m;
+      slot.mistakes = J.store.keepMistakes(all);
     }
     J.store.resetGuest();
     J.store.saveNow();
@@ -245,11 +260,12 @@
     const tests = Object.keys(g.results).length;
     const decks = Object.values(g.decks || {}).filter((d) => !d.gone).length;
     const dcards = Object.values(g.dcards || {}).filter((c) => !c.gone).length;
+    const units = J.store.unitsStarted(g.prefs);
     J.openSheet('mv-title', (sheet) => {
       const err = el('p', { class: 'err', role: 'alert', hidden: true });
       J.append(sheet,
         el('h2', { id: 'mv-title', text: t('moveTitle') }),
-        el('p', { text: t('moveBody', { cards: n, answers, tests }) }),
+        el('p', { id: 'mv-body', text: units && !(n + answers + tests) ? t('moveUnits', { n: units }) : t('moveBody', { cards: n, answers, tests }) }),
         decks ? el('p', { id: 'mv-decks', text: t('moveDecks', { n: decks, c: dcards }) }) : null,
         err,
         el('div', { class: 'stack' },
@@ -544,6 +560,7 @@
         try {
           const id = A.user.id;
           await api('DELETE', '/me', pw ? { password: pass.value } : undefined);
+          dropDrafts();
           signedOutHere(id);
           J.toast(t('accountDeleted'));
         } catch (ex) {
@@ -566,6 +583,7 @@
     try { await api('POST', '/auth/logout'); } catch {}
     if (window.google && window.google.accounts && window.google.accounts.id) window.google.accounts.id.disableAutoSelect();
     const id = A.user && A.user.id;
+    dropDrafts();
     signedOutHere(id);
     J.toast(t('signedOut'));
   }

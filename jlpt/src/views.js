@@ -523,6 +523,7 @@
 
   async function cardFace(id, lv) {
     const level = lv || S.level();
+    if (![...J.LEVELS, ...J.E_LEVELS].includes(level)) return null;
     const [kind, key] = [id[0], id.slice(2)];
     if (kind === 'e') {
       const lex = await J.levelData(level, 'lex');
@@ -599,7 +600,18 @@
         return;
       }
       const [id, c] = queue[i];
-      const face = await cardFace(id, c.lv);
+      let face = null, pv = null;
+      try {
+        face = await cardFace(id, c.lv);
+        pv = J.srs.preview(c.s);
+      } catch (e) {
+        // Study data that didn't load can be tried again; a card that can't be read is passed over.
+        if (e.offline) {
+          J.replace(box, el('div', { class: 'card stack', id: 'review-failed' }, el('p', { text: t('loadFailed') }), el('button', { class: 'btn', type: 'button', text: t('tryAgain'), onclick: show })));
+          return;
+        }
+        face = null;
+      }
       if (!face) { i++; show(); return; }
       shown++;
       // A question card (English course) shows the question and its choices, then the answer in English
@@ -610,7 +622,6 @@
         el('p', { class: 'big-note', lang: qcard ? 'en' : face.en ? 'ja' : null, text: face.back }),
         qcard && face.note ? el('p', { class: 'fine qnote', lang: 'ja', text: face.note }) : null,
         face.example ? el('p', { class: 'jp', lang: 'ja' }, J.text(face.example.tk, { ruby: true })) : null);
-      const pv = J.srs.preview(c.s);
       const grades = el('div', { class: 'grades', hidden: true }, [1, 2, 3, 4].map((g) => el('button', { class: 'btn grade g' + g, type: 'button', 'data-g': g, onclick: () => {
         J.store.putCard(id, J.srs.rate(c.s, g), c.lv);
         S.answer(c.lv || S.level(), 'srs', g >= 3);

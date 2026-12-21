@@ -117,6 +117,8 @@ window.JLPT_I18N = (() => {
     elpass: 'Listen and answer the question.', elpic: 'Look at the picture. Listen and pick the sentence that matches.', elpair: 'Which word do you hear?',
     ewrite: 'Write your answer in English.', edict: 'Listen and type what you hear.', emean: 'What does this word mean?',
   };
+  // In a mock test, word order is a choice of four sentences.
+  const E_MOCK_EN = { ...E_ASK_EN, eorder: 'Pick the sentence in the right order.' };
   const E_ASK_JA = {
     espell: '単語を聞いて、正しいつづりを選んでください。', evocab: '（　）に入る単語を選んでください。',
     wasei: '合う英語を選んでください。和製英語に注意！', article: 'a か an を選んでください。', plural: '複数形を選んでください。',
@@ -125,6 +127,7 @@ window.JLPT_I18N = (() => {
     eldial: '会話と質問を聞いて、答えを選んでください。', elpass: '英文と質問を聞いて、答えを選んでください。',
     elpic: 'イラストを見ながら英文を聞き、合うものを選んでください。', elpair: '聞こえた単語を選んでください。', ewrite: '英語で答えを書いてください。', edict: '聞こえた英文を書いてください。', emean: 'この単語の意味は？',
   };
+  const E_MOCK_JA = { ...E_ASK_JA, eorder: '正しい語順の文を選んでください。' };
   const E_POS_EN = { n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb', prep: 'preposition', num: 'number', pron: 'pronoun', det: 'determiner', conj: 'conjunction', aux: 'helper verb', int: 'interjection' };
   const E_POS_JA = { n: '名詞', v: '動詞', adj: '形容詞', adv: '副詞', prep: '前置詞', num: '数詞', pron: '代名詞', det: '限定詞', conj: '接続詞', aux: '助動詞', int: '間投詞' };
   const E_EN = {
@@ -204,7 +207,7 @@ window.JLPT_I18N = (() => {
     writeTick: 'The app doesn’t mark your writing. Tick each point your answer meets.',
     checkPassed: 'Unit passed!', checkNotYet: 'Not passed yet',
     checkFailNote: ({ p, need }) => `You got ${num(p)}%. ${num(need)}% passes. Go over the unit, then try again.`,
-    checkPassNote: ({ p }) => `You got ${num(p)}%. The next unit is open.`, levelDoneNote: ({ lv }) => `You passed the last unit of ${lv}. The next level is open.`,
+    checkPassNote: ({ p }) => `You got ${num(p)}%. The next unit is open.`, levelDoneNote: ({ lv }) => `You passed the last unit of ${lv}. The next level is open.`, lastLevelNote: ({ lv }) => `You passed the last unit of ${lv}.`,
     levelCheck: 'Level check', levelCheckPitch: 'About 10 minutes of grammar questions. You start at the first unit you need; everything before it counts as passed.',
     takeLevelCheck: 'Take the level check', pickLevelOwn: 'Or choose a level yourself', nextQ: 'Next', dontKnow: 'I don’t know',
     checkAsk: ({ lv }) => `${lv} level: pick what fits the gap.`, checkResultTitle: 'Your level check',
@@ -219,7 +222,7 @@ window.JLPT_I18N = (() => {
     mistakesEikenOnly: 'The mistake list is part of the English course.', noMistakes: 'No mistakes to go over. Questions you get wrong will appear here.',
     retryMistakes: ({ n }) => `Try ${num(n)} again`, mistakesNote: ({ n }) => `${num(n)} on this device. A question leaves the list when you get it right.`,
     notQuiteYet: 'Not quite.', testsCardSub_E: ({ n }) => `${num(n)} full practice ${s(n, 'test', 'tests')}, if you want one`,
-    ...pre('type_', E_TYPES_EN), ...pre('typeHelp_', E_HELP_EN), ...pre('ask_', E_ASK_EN), ...pre('test_', E_ASK_EN), ...pre('epos_', E_POS_EN),
+    ...pre('type_', E_TYPES_EN), ...pre('typeHelp_', E_HELP_EN), ...pre('ask_', E_ASK_EN), ...pre('test_', E_MOCK_EN), ...pre('epos_', E_POS_EN),
   };
   const E_JA = {
     title_E: '英検練習（非公式）', appName_E: '英検練習', meanWord_E: '単語の意味', readingTitle_E: '長文', listeningTitle_E: 'リスニング',
@@ -297,7 +300,7 @@ window.JLPT_I18N = (() => {
     writeTick: 'アプリは採点しません。できている点にチェックしましょう。',
     checkPassed: '合格！', checkNotYet: 'もう少し',
     checkFailNote: '今回は{p}%でした。{need}%で合格です。ユニットを復習して、もう一度挑戦しましょう。',
-    checkPassNote: '{p}%でした。次のユニットが開きました。', levelDoneNote: '{lv}の最後のユニットに合格しました。次の級が開きました。',
+    checkPassNote: '{p}%でした。次のユニットが開きました。', levelDoneNote: '{lv}の最後のユニットに合格しました。次の級が開きました。', lastLevelNote: '{lv}の最後のユニットに合格しました。',
     levelCheck: 'レベルチェック', levelCheckPitch: '約10分の文法問題です。あなたに必要なユニットから始められます。それより前のユニットは合格になります。',
     takeLevelCheck: 'レベルチェックを受ける', pickLevelOwn: 'または、自分で級を選ぶ', nextQ: '次へ', dontKnow: 'わからない',
     checkAsk: '{lv}レベル：（　）に入るものを選んでください。', checkResultTitle: 'レベルチェックの結果',
@@ -312,7 +315,7 @@ window.JLPT_I18N = (() => {
     mistakesEikenOnly: 'まちがえた問題の一覧は英語コースの機能です。', noMistakes: 'まちがえた問題はありません。まちがえると、ここに表示されます。',
     retryMistakes: '{n}問をもう一度', mistakesNote: 'この端末で{n}問。正解すると一覧から消えます。',
     notQuiteYet: 'おしい！', testsCardSub_E: '本番形式の模試{n}回分（自由にどうぞ）',
-    ...pre('type_', E_TYPES_JA), ...pre('typeHelp_', E_HELP_JA), ...pre('ask_', E_ASK_JA), ...pre('test_', E_ASK_JA), ...pre('epos_', E_POS_JA),
+    ...pre('type_', E_TYPES_JA), ...pre('typeHelp_', E_HELP_JA), ...pre('ask_', E_ASK_JA), ...pre('test_', E_MOCK_JA), ...pre('epos_', E_POS_JA),
   };
 
   // ── Official past papers (private; see papers.js) ──────────────────────────
@@ -595,6 +598,7 @@ window.JLPT_I18N = (() => {
     codeOnce: 'The code works once. When you use it, you get a new one.', codeReplaced: 'Your old recovery code no longer works. Use this one from now on.',
     moveTitle: 'Move your guest progress?',
     moveBody: ({ cards, answers, tests }) => `This device has guest progress: ${num(cards)} review ${s(cards, 'card', 'cards')}, ${num(answers)} ${s(answers, 'answer', 'answers')} and ${num(tests)} test ${s(tests, 'result', 'results')}. Move it into your account?`,
+    moveUnits: ({ n }) => `This device has guest progress: ${num(n)} ${s(n, 'unit', 'units')} passed or started in the English course. Move it into your account?`,
     moveYes: 'Move it into my account', moveNo: 'Not now', moveNoNote: 'If you don’t move it, it stays on this device for guest use.', moved: 'Your progress is in your account now.',
     signinFailed: 'Sign-in didn’t work. Try again.',
     gLoadFailed: 'Couldn’t load Google sign-in. Check your connection, or use a username.', gNotSetUp: 'Google sign-in isn’t set up here yet. Use a username instead.',
@@ -811,6 +815,7 @@ window.JLPT_I18N = (() => {
     codeOnce: 'このコードは1回だけ使えます。使うと新しいコードが発行されます。', codeReplaced: '前の復旧コードは使えなくなりました。これからはこのコードを使ってください。',
     moveTitle: 'ゲストの記録を移しますか？',
     moveBody: 'この端末にゲストの記録があります：復習カード{cards}枚、回答{answers}件、模試の結果{tests}件。アカウントに移しますか？',
+    moveUnits: 'この端末にゲストの記録があります：英語コースの合格・学習中のユニット{n}個。アカウントに移しますか？',
     moveYes: 'アカウントに移す', moveNo: '今はしない', moveNoNote: '移さない場合、記録はゲスト用としてこの端末に残ります。', moved: '記録をアカウントに移しました。',
     signinFailed: 'ログインできませんでした。' + JA_TRY,
     gLoadFailed: 'Google ログインを読み込めませんでした。接続を確認するか、ユーザー名でログインしてください。', gNotSetUp: 'ここではまだGoogle ログインを使えません。ユーザー名でログインしてください。',
