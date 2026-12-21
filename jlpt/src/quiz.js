@@ -152,11 +152,6 @@
     if (rows.length) J.append(box, el('dl', { class: 'mean' }, rows));
     if (item.jx) J.append(box, el('p', { class: 'ex', lang: 'ja', text: item.jx }));
     if (item.src === 'ej') J.append(box, el('p', { class: 'fine src', text: t('fromEjdict') }));
-    // A sentence from Tatoeba: one small credit link (the authors are shown on Tatoeba's page).
-    if (item.tat) {
-      J.append(box, el('p', { class: 'fine src credit-link' },
-        el('a', { href: `https://tatoeba.org/en/sentences/show/${item.tat}`, target: '_blank', rel: 'noopener', title: t('srcSentence', { n: item.tat }), text: t('fromTatoeba') })));
-    }
     return box;
   }
 

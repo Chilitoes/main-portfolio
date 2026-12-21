@@ -218,7 +218,7 @@ window.JLPT_I18N = (() => {
     mistakesLede: 'Every question you get wrong is listed here and added to your review cards.',
     mistakesEikenOnly: 'The mistake list is part of the English course.', noMistakes: 'No mistakes to go over. Questions you get wrong will appear here.',
     retryMistakes: ({ n }) => `Try ${num(n)} again`, mistakesNote: ({ n }) => `${num(n)} on this device. A question leaves the list when you get it right.`,
-    fromTatoeba: 'Sentence from Tatoeba', notQuiteYet: 'Not quite.', testsCardSub_E: ({ n }) => `${num(n)} full practice ${s(n, 'test', 'tests')}, if you want one`,
+    notQuiteYet: 'Not quite.', testsCardSub_E: ({ n }) => `${num(n)} full practice ${s(n, 'test', 'tests')}, if you want one`,
     ...pre('type_', E_TYPES_EN), ...pre('typeHelp_', E_HELP_EN), ...pre('ask_', E_ASK_EN), ...pre('test_', E_ASK_EN), ...pre('epos_', E_POS_EN),
   };
   const E_JA = {
@@ -311,7 +311,7 @@ window.JLPT_I18N = (() => {
     mistakesLede: 'まちがえた問題はここに表示され、復習カードにも追加されます。',
     mistakesEikenOnly: 'まちがえた問題の一覧は英語コースの機能です。', noMistakes: 'まちがえた問題はありません。まちがえると、ここに表示されます。',
     retryMistakes: '{n}問をもう一度', mistakesNote: 'この端末で{n}問。正解すると一覧から消えます。',
-    fromTatoeba: '例文：Tatoeba', notQuiteYet: 'おしい！', testsCardSub_E: '本番形式の模試{n}回分（自由にどうぞ）',
+    notQuiteYet: 'おしい！', testsCardSub_E: '本番形式の模試{n}回分（自由にどうぞ）',
     ...pre('type_', E_TYPES_JA), ...pre('typeHelp_', E_HELP_JA), ...pre('ask_', E_ASK_JA), ...pre('test_', E_ASK_JA), ...pre('epos_', E_POS_JA),
   };
 

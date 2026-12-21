@@ -635,7 +635,7 @@
     } });
     const when = (ms) => new Date(ms).toLocaleDateString(J.lang === 'ja' ? 'ja-JP' : 'en-GB', { month: 'short', day: 'numeric' });
     J.append(main, head, el('div', { class: 'narrow stack' }, retry,
-      el('p', { class: 'fine', text: t('mistakesNote', { n: all.length }) }),
+      el('p', { class: 'fine', text: t('mistakesNote', { n: all.length - (shown.length - items.length) }) }),
       el('div', { class: 'list', id: 'mistake-list' }, items.map(({ it, m }) => el('div', { class: 'row-static mistake', 'data-id': it.id },
         el('span', { class: 'rl-main' }, it.type === 'eorder' ? el('b', { lang: 'ja', text: snippet(it) }) : el('b', { lang: 'en', class: 'en', text: snippet(it) }),
           el('span', { class: 'fine', text: `${J.lvName(m.lv, true)} · ${t('type_' + (m.q || it.type))} · ${when(m.t)}` })))))));
