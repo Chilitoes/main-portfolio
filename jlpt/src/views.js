@@ -604,6 +604,7 @@
       try {
         face = await cardFace(id, c.lv);
         pv = J.srs.preview(c.s);
+        if (!pv.every(Number.isFinite)) face = null;
       } catch (e) {
         // Study data that didn't load can be tried again; a card that can't be read is passed over.
         if (e.offline) {

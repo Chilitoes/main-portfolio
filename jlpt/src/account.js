@@ -76,12 +76,17 @@
   // forgetId: also remove that account's progress from this device (switch first, so nothing
   // writes the slot back).
   function signedOutHere(forgetId) {
+    // Another tab may have signed in since: that session, and its account's progress, are not ours to remove.
+    let next = null;
+    try { if (localStorage.getItem(TOKEN_KEY) !== A.token) next = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch {}
     A.token = null;
     A.user = null;
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    if (!next) {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+    }
     J.store.use(null, { save: !forgetId });
-    if (forgetId) J.store.forget(forgetId);
+    if (forgetId && !(next && next.id === forgetId)) J.store.forget(forgetId);
     J.route();
   }
   // Signing out or deleting the account also drops unfinished writing (course.js) from this tab. An
@@ -90,6 +95,13 @@
   function dropDrafts() {
     try { for (const k of Object.keys(sessionStorage)) if (k.startsWith('jlpt_write_')) sessionStorage.removeItem(k); } catch {}
   }
+  // Another tab signed out or deleted the account, which removes its slot: the same here, drafts included.
+  // A missing token alone doesn't count, because an expired session removes that too.
+  window.addEventListener('storage', (e) => {
+    if (e.storageArea !== localStorage || !A.user || e.newValue !== null || (e.key !== null && e.key !== J.store.key)) return;
+    dropDrafts();
+    signedOutHere(A.user.id);
+  });
 
   // ── Sync ────────────────────────────────────────────────────────────────────
 
@@ -100,7 +112,8 @@
     syncTimer = setTimeout(() => J.sync(), 2500);
   };
   // Sends this device's changes in batches and takes in everything changed elsewhere. A call while
-  // a sync runs waits for that one. Resolves true when everything was sent and received.
+  // a sync runs waits for that one. Resolves true when everything was sent and received (settings the
+  // server didn't take may still be marked unsent, see MAX_PREF_SENDS).
   let inFlight = null;
   J.sync = () => {
     if (!A.token) return Promise.resolve(false);
@@ -128,10 +141,14 @@
     return out;
   }
   const pathOf = (prefs) => Object.fromEntries(Object.entries(prefs).filter(([k]) => /^path/.test(k)));
+  // Settings the server doesn't confirm are sent again, at most this often in one sync: they stay marked
+  // unsent for the next one. Two devices saving at once settle on the second send.
+  const MAX_PREF_SENDS = 3;
   async function syncOnce() {
     clearTimeout(syncTimer);
     A.syncing = true;
     const slot = J.store.slot;
+    let prefSends = 0;
     try {
       for (let round = 0; round < 50; round++) {
         const cardIds = Object.keys(slot.dirty.cards).filter((id) => slot.cards[id]).slice(0, 300);
@@ -160,7 +177,7 @@
         // along each level's path is (pathN5, pathE5...). Unsent settings go out only after one pull, so a
         // level path the server has further along is taken into them first (mergeFromServer) instead of
         // being overwritten by this newer copy.
-        if (slot.dirty.prefs && round > 0) body.prefs = { v: JSON.stringify({ main: slot.prefs.main, level: slot.prefs.level, levelE: slot.prefs.levelE, exam: slot.prefs.exam, furigana: slot.prefs.furigana, goal: slot.prefs.goal, ...pathOf(slot.prefs) }), t: slot.prefs.t };
+        if (slot.dirty.prefs && round > 0 && prefSends++ < MAX_PREF_SENDS) body.prefs = { v: JSON.stringify({ main: slot.prefs.main, level: slot.prefs.level, levelE: slot.prefs.levelE, exam: slot.prefs.exam, furigana: slot.prefs.furigana, goal: slot.prefs.goal, ...pathOf(slot.prefs) }), t: slot.prefs.t };
         const out = await api('POST', '/sync', body);
         if (J.store.slot !== slot) return false;    // signed out meanwhile
         for (const id of cardIds) if (slot.cards[id] && slot.cards[id].t === sent.cards[id]) delete slot.dirty.cards[id];
@@ -173,7 +190,7 @@
         if (body.prefs && slot.prefs.t === body.prefs.t && out.prefs && out.prefs.t === body.prefs.t && out.prefs.v === body.prefs.v) slot.dirty.prefs = false;
         J.store.mergeFromServer(out);
         J.store.saveNow();
-        if (!out.more && !dirtyRows(slot.dirty) && !slot.dirty.prefs) break;
+        if (!out.more && !dirtyRows(slot.dirty) && (!slot.dirty.prefs || prefSends >= MAX_PREF_SENDS)) break;
       }
       A.syncErr = '';
       A.lastSync = Date.now();
@@ -194,32 +211,27 @@
 
   // A guest's progress moves into the account: uploaded under the guest's own device id (the
   // server adds it to the account's totals and never counts it twice), then the guest slot empties.
-  async function moveGuest(g) {
+  // It goes to the account that was signed in at the tap: when that changes on the way (its session ended,
+  // someone else signed in), the move stops, and what didn't arrive stays with the guest. One at a time.
+  let moving = Promise.resolve();
+  function moveGuest() {
+    const slot = J.store.slot, token = A.token;
+    const run = moving.then(() => moveInto(slot, token));
+    moving = run.catch(() => {});
+    return run;
+  }
+  async function moveInto(slot, token) {
+    const still = () => { if (J.store.slot !== slot || A.token !== token) throw new Error(t('netSave')); };
+    still();
     // Read the account first, so settings already saved on the server are never replaced by the guest's.
     if (!(await J.sync())) throw new Error(A.syncErr || t('netSave'));
-    const send = (part) => api('POST', '/sync', { device: g.device, since: 0, ...part });
-    const chunks = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
-    // Custom decks first, then their cards (deleted ones stay behind with the guest).
-    const liveIds = (map) => Object.keys(map || {}).filter((id) => !map[id].gone);
-    for (const ids of chunks(liveIds(g.decks), 50)) await send({ decks: ids.map((id) => J.store.recWire(id, g.decks[id])) });
-    for (let ids = liveIds(g.dcards); ids.length;) {
-      const part = cardPart(g.dcards, ids);
-      await send({ dcards: part });
-      ids = ids.slice(part.length);
-    }
-    for (const ids of chunks(Object.keys(g.cards), 300)) {
-      await send({ cards: ids.map((id) => ({ id, s: JSON.stringify({ state: g.cards[id].s, lv: g.cards[id].lv }), t: g.cards[id].t })) });
-    }
-    for (const keys of chunks(Object.keys(g.stats), 300)) {
-      await send({ stats: keys.map((k) => { const [d, l, q] = k.split('|'); return { d, l, q, r: g.stats[k][0], n: g.stats[k][1] }; }) });
-    }
-    // Official-paper results never leave the device (papers.js): they are copied, not sent.
-    const onDevice = (id) => !!(g.results[id].b && g.results[id].b.paper);
-    for (const ids of chunks(Object.keys(g.results).filter((id) => !onDevice(id)), 10)) {
-      await send({ results: ids.map((id) => ({ id, t: g.results[id].t, l: g.results[id].l, b: JSON.stringify(g.results[id].b) })) });
-    }
-    const slot = J.store.slot;
-    for (const id of Object.keys(g.results).filter(onDevice)) slot.results[id] = g.results[id];
+    still();
+    const g = J.store.guestHasProgress();
+    if (!g) return;
+    const moved = { decks: [], dcards: [], cards: [], stats: [], results: [] };
+    try { await sendGuest(g, moved, still); } catch (e) { J.store.takeFromGuest(g, moved); throw e; }
+    // Nothing waits from here on.
+    for (const id of Object.keys(g.results).filter((x) => onDevice(g, x))) slot.results[id] = g.results[id];
     if (!slot.prefs.level && !slot.prefs.levelE && (g.prefs.level || g.prefs.levelE)) {
       const was = slot.prefs;
       slot.prefs = { ...g.prefs, t: Math.max(Date.now(), (was.t || 0) + 1) };
@@ -243,6 +255,34 @@
     }
     J.store.resetGuest();
     J.store.saveNow();
+  }
+  // Official-paper results never leave the device (papers.js): they are copied, not sent.
+  const onDevice = (g, id) => !!(g.results[id].b && g.results[id].b.paper);
+  // Sends a guest's progress in parts, noting the ids of each part the server has taken.
+  async function sendGuest(g, moved, still) {
+    const send = async (kind, ids, rows) => {
+      await api('POST', '/sync', { device: g.device, since: 0, [kind]: rows });
+      moved[kind].push(...ids);
+      still();
+    };
+    const chunks = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
+    // Custom decks first, then their cards (deleted ones stay behind with the guest).
+    const liveIds = (map) => Object.keys(map || {}).filter((id) => !map[id].gone);
+    for (const ids of chunks(liveIds(g.decks), 50)) await send('decks', ids, ids.map((id) => J.store.recWire(id, g.decks[id])));
+    for (let ids = liveIds(g.dcards); ids.length;) {
+      const part = cardPart(g.dcards, ids);
+      await send('dcards', ids.slice(0, part.length), part);
+      ids = ids.slice(part.length);
+    }
+    for (const ids of chunks(Object.keys(g.cards), 300)) {
+      await send('cards', ids, ids.map((id) => ({ id, s: JSON.stringify({ state: g.cards[id].s, lv: g.cards[id].lv }), t: g.cards[id].t })));
+    }
+    for (const keys of chunks(Object.keys(g.stats), 300)) {
+      await send('stats', keys, keys.map((k) => { const [d, l, q] = k.split('|'); return { d, l, q, r: g.stats[k][0], n: g.stats[k][1] }; }));
+    }
+    for (const ids of chunks(Object.keys(g.results).filter((id) => !onDevice(g, id)), 10)) {
+      await send('results', ids, ids.map((id) => ({ id, t: g.results[id].t, l: g.results[id].l, b: JSON.stringify(g.results[id].b) })));
+    }
   }
 
   // The account's course decides the menus' language on sign-in (a Japanese speaker's account gets
@@ -273,7 +313,7 @@
             const b = e.currentTarget;
             b.disabled = true;
             try {
-              await moveGuest(g);
+              await moveGuest();
               J.closeSheet();
               J.toast(t('moved'));
               await J.sync();

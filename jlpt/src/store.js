@@ -31,7 +31,7 @@
       const s = raw && JSON.parse(raw);
       if (s && s.v === 1) {
         const b = blank();
-        return Object.assign(b, s, { dirty: { ...b.dirty, ...s.dirty } });   // slots from before decks lack their parts
+        return cleanSlot(Object.assign(b, s, { dirty: { ...b.dirty, ...s.dirty } }));   // slots from before decks lack their parts
       }
     } catch {}
     return null;
@@ -87,16 +87,31 @@
     }
     return raised;
   };
-  // Settings as the server sent them, with unit progress that can't be read left out.
-  function readPrefs(raw) {
-    const v = JSON.parse(raw);
+  // ── Values from outside ─────────────────────────────────────────────────────
+  // The server only checks that cards and settings are JSON objects, so both are checked here as they
+  // arrive, and again when a slot is loaded: one bad value must not stop a page or the app's start.
+  // A card needs its four numbers (srs.js), unless it only marks a removed card.
+  const goodState = (s) => !!s && (!!s.gone || [s.st, s.s, s.d, s.due].every(Number.isFinite));
+  const goodLevel = (lv) => lv === null || lv === undefined || J.LEVELS.includes(lv) || J.E_LEVELS.includes(lv);
+  // Settings without unknown levels or languages, and without course progress that can't be read.
+  function cleanPrefs(v) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    const known = new Map([['main', ['en', 'ja']], ['level', J.LEVELS], ['levelE', J.E_LEVELS]]);
     for (const k of Object.keys(v)) {
-      if (!/^pathU/.test(k)) continue;
-      v[k] = packUnits(unitsOf(v[k]));
-      if (!v[k]) delete v[k];
+      if (/^pathU/.test(k)) {
+        v[k] = packUnits(unitsOf(v[k]));
+        if (!v[k]) delete v[k];
+      } else if (/^path/.test(k) ? !Number.isFinite(v[k]) : known.has(k) && v[k] !== null && !known.get(k).includes(v[k])) delete v[k];
     }
     return v;
+  }
+  function cleanSlot(s) {
+    s.prefs = cleanPrefs(s.prefs);
+    for (const [id, c] of Object.entries(s.cards || {})) {
+      if (!c || !goodState(c.s)) { delete s.cards[id]; delete (s.dirty.cards || {})[id]; }
+      else if (!goodLevel(c.lv)) delete c.lv;
+    }
+    return s;
   }
   const addCounts = (m = [0, 0], d = [0, 0], w = [0, 0]) => [0, 1].map((i) => d[i] + m[i] - w[i]);
   // Folds the stored slot into this tab's slot in place (J.sync holds the slot object across awaits).
@@ -182,6 +197,20 @@
   S.keepMistakes = (map) => Object.fromEntries(Object.entries(map || {}).filter(([, m]) => m && typeof m === 'object' && Number.isFinite(m.t))
     .sort((a, b) => b[1].t - a[1].t).slice(0, 300));
   S.resetGuest = () => { localStorage.setItem(GUEST, JSON.stringify(blank())); };
+  // A move into an account that stopped part-way (account.js): what the account already has leaves the
+  // guest, the rest stays. g is the guest's slot as it was sent, moved the ids of each kind that arrived.
+  // A custom card stays while its schedule does, and a deck while any of its cards does.
+  S.takeFromGuest = (g, moved) => {
+    const now = read(GUEST);
+    const take = (kind, id) => { if (same(now[kind][id], g[kind][id])) { delete now[kind][id]; delete now.dirty[kind][id]; } };
+    for (const kind of ['cards', 'stats', 'results']) for (const id of moved[kind]) take(kind, id);
+    for (const id of moved.dcards) if (!now.cards['d:' + id] && !now.cards[`d:${id}~r`]) take('dcards', id);
+    for (const id of moved.decks) if (!Object.values(now.dcards).some((c) => !c.gone && c.b.deck === id)) take('decks', id);
+    // The server keeps one count per device and day: later answers need a new device to be added to these.
+    if (moved.stats.length && !Object.keys(now.stats).length) now.device = J.uid(12);
+    localStorage.setItem(GUEST, JSON.stringify(now));
+    if (S.key === GUEST) S.saveNow();      // this tab shows the guest: take the change in
+  };
   S.forget = (userId) => { try { localStorage.removeItem(slotKey(userId)); } catch {} };
   S.changed = () => { S.save(); if (J.syncSoon) J.syncSoon(); };
 
@@ -331,12 +360,13 @@
     for (const c of out.cards || []) {
       const d = /^d:([^~]+)/.exec(c.id);
       if (d && s.dcards[d[1]] && s.dcards[d[1]].gone) continue;      // a deleted custom card's schedule
-      let st;
-      try { st = JSON.parse(c.s); } catch { continue; }
-      if (!st || typeof st !== 'object' || (st.state && typeof st.state !== 'object')) continue;
+      let b;
+      try { b = JSON.parse(c.s); } catch { continue; }
+      const st = b && (b.state || b);
+      if (!goodState(st)) continue;
       const mine = s.cards[c.id];
       if (!mine || c.t > mine.t) {
-        s.cards[c.id] = { s: st.state || st, t: c.t, lv: st.lv };
+        s.cards[c.id] = { s: st, t: c.t, lv: goodLevel(b.lv) ? b.lv : undefined };
         delete s.dirty.cards[c.id];
       }
     }
@@ -347,7 +377,7 @@
     }
     if (out.prefs) {
       try {
-        const theirs = readPrefs(out.prefs.v);
+        const theirs = cleanPrefs(JSON.parse(out.prefs.v));
         if (out.prefs.t > (s.prefs.t || 0)) {
           // The server's copy has a level less far along, or not at all: keep ours and send it back with
           // a newer time.
