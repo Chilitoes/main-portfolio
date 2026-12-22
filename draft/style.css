@@ -90,12 +90,4 @@ header::before{background:linear-gradient(rgba(8,8,10,.80),rgba(8,8,10,.42) 55%,
 
 /* the canvas keeps the size of the largest viewport, so a phone's address bar cannot stretch it */
 #gl{height:100vh;height:100lvh;bottom:auto}
-/* viewfinder: frame corners, focus marks, shutter */
-#vf{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;visibility:hidden;--g:1.9;color:#F6F1E6;filter:drop-shadow(0 0 3px rgba(0,0,0,.55))}
-#vf .c{position:absolute;width:clamp(26px,3.4vw,52px);aspect-ratio:1;border:solid currentColor;border-width:2px 0 0 2px}
-#vf .c:nth-child(1){left:6vw;top:13vh}#vf .c:nth-child(2){right:6vw;top:13vh;transform:scaleX(-1)}#vf .c:nth-child(3){left:6vw;bottom:9vh;transform:scaleY(-1)}#vf .c:nth-child(4){right:6vw;bottom:9vh;transform:scale(-1)}
-#vf b{position:absolute;left:50%;top:50%;width:clamp(64px,6vw,96px);height:clamp(44px,4.1vw,66px);margin:calc(clamp(44px,4.1vw,66px)/-2) 0 0 calc(clamp(64px,6vw,96px)/-2);transform:scale(var(--g));background:linear-gradient(currentColor,currentColor) 0 0/12px 2px,linear-gradient(currentColor,currentColor) 100% 0/12px 2px,linear-gradient(currentColor,currentColor) 0 100%/12px 2px,linear-gradient(currentColor,currentColor) 100% 100%/12px 2px;background-repeat:no-repeat;border:solid currentColor;border-width:0 2px;transition:color .15s}
-#vf.lock b{color:#8FE38A}
-#vf s{position:absolute;left:0;right:0;height:50.5%;background:#050506;transform:scaleY(0)}#vf s:nth-of-type(1){top:0;transform-origin:0 0}#vf s:nth-of-type(2){bottom:0;transform-origin:0 100%}
-#vf.click s{animation:shut .26s cubic-bezier(.4,0,.3,1)}@keyframes shut{0%{transform:scaleY(0)}32%,46%{transform:scaleY(1)}100%{transform:scaleY(0)}}
-.plain #vf{display:none}
+.plain #pixels{display:none}

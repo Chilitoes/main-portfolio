@@ -13,3 +13,9 @@ Large working files (EXR, map data) are only on the server in /mnt/hdd/scratch/c
 
 Second round (2026-12-22): `city5.py` (descent without the bent photo or motion blur; the lens loses focus), `post5.py` (crossfade while out of focus; the photo is only scaled and defocused),
 `enc5.py` (files 27-84 of `cw`/`ct`; 0-26 are frames 0-52 of `city4.py`). Viewfinder and shutter: `#vf` in the page. `size.js` tests that the canvas is never stretched.
+
+Third round (2026-12-22): nothing plays stored frames near the photo any more, so it cannot stop and go.
+- City: 89 stored pictures (`draft/seq/aw` 16:9, `at` 1:2, made by `enc6.py`); the page blends the two nearest and moves each to the exact position in between.
+- The Dotonbori photo is drawn live and focused with `draft/focus/0-11.webp`. Camera: `cam3.py` + `cam3x.py` export `draft/cam3.glb`, drawn live by `cam.js`; the whole body comes apart. Viewfinder and shutter are gone.
+- Pixels: `prep6.py px` makes `draft/px` (96x96 cells, each one of 109 portfolio photos). The zoom ends on one cell, which is the first Japan photo of the room.
+- `smooth.js <url> <from> <to> <px>` measures how even the picture moves per scroll step; `film.js` records the page at 60 fps. The old sequences `cw ct kw kt` are out of the repo (last in 7b45aab); the host still has them.
