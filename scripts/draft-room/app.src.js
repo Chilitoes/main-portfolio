@@ -13,7 +13,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const ramp = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(max-width: 760px)').matches;
-const V = '?v=20261222l', RT = '/room/', PAGES_ = '/simple/';   // raise with every publish: the host caches files for up to a year
+const V = '?v=20261222m', RT = '/room/', PAGES_ = '/simple/';   // raise with every publish: the host caches files for up to a year
 const src = (f, w) => `/images/${f}-${w}.webp`;
 const titleOf = (f) => { const p = LIB.find((x) => x.f === f); return p ? (p.t === p.c ? p.c : `${p.t}`) : ''; };
 /* ───────── the photo viewer grows out of where it was clicked ───────── */

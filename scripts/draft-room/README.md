@@ -72,3 +72,6 @@ Ninth round (2026-12-22): the page is the homepage now (`/`), the old homepage i
 - `things.js`: what can be used in the room: album with pages to turn (`ALBUM`), slide projector (`SLIDES`), lamp, globe (`globe.py`), tripod camera (saves a picture of the room), prints on a line (`LINE`). `RM` in `app.src.js`: walking, standing in front of a thing, card, dots, keys. All of it is fetched only at the end of the page.
 - Photos from Hong Kong, Shenzhen, Kansai and Jeju: `photos.py` (sizes, no place data in the files), `slim.py`, `notes.py`. After new photos: `prep6.py px`, `notes.json`, `photos.json`, `pages.js`.
 - Tests: `act9.js` (everything in the room by mouse, keys and finger), `spa9.js` (simple mode, old links), `csp9.js` (with the real security rules), `slow9.js` (slow frames), `use9.js` (pictures).
+
+Folding phones (2026-12-22): Safari there can lay out fixed elements 84 px narrower than the page, beside its own floating buttons (owner screenshot, 461 x 678). `lib/edge.js` measures that strip and sets `--gap`; pictures, header and covers use it.
+Tests: `strip.js` (imitates the strip in Chrome), `duo.js` (pictures at both sizes), `pill.js` (gold marker of the country bar, also in WebKit).

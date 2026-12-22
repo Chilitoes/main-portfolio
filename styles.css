@@ -1839,6 +1839,8 @@ picture { display: contents; }
   .filters {
     overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; flex-wrap: nowrap;
     scrollbar-width: none;
+    /* outline drawn inside: iPhones cut the lower border off a scrolling, masked bar */
+    border-color: transparent; box-shadow: inset 0 0 0 1px var(--line);
     -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent);
     mask-image: linear-gradient(90deg, #000 86%, transparent);
   }
@@ -2451,3 +2453,11 @@ button.cam3d-tri-photo { cursor: pointer; }
   .nav-links { gap: clamp(12px, 1.6vw, 22px); }
   .nav-link { letter-spacing: 0.04em; }
 }
+
+/* ─── Folding phones ─────────────────────────────────────────────────────
+   Safari can keep a strip at the side for its own buttons and lay out fixed
+   elements beside it. lib/edge.js measures the strip (--gap, normally not
+   set); header, drawer, sheets and covers go on to the edge of the screen. */
+.nav, .nav-backdrop, .nav-drawer-clip, .scope-backdrop, body .intro, body .iris-overlay { right: calc(0px - var(--gap, 0px)); }
+.archive-scope.open { right: calc(0px - var(--gap, 0px)); }
+.lightbox { box-shadow: var(--gap, 0px) 0 0 rgba(5, 4, 3, 0.92); }

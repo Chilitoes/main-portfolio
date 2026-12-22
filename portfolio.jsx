@@ -38,17 +38,32 @@ function Portfolio({ go, query, onOpenLightbox }) {
   }, [urlCountry]);
 
   // Position moving pill background
-  React.useEffect(() => {
+  // (offsetLeft is the place inside the bar, so it is right however far the
+  // bar has been scrolled; measured again when fonts arrive or the size
+  // changes). The first time and on a new choice the bar brings it into view.
+  React.useLayoutEffect(() => {
     const wrap = pillsRef.current;
-    if (!wrap) return;
-    const active = wrap.querySelector(".filter-pill.active");
+    const active = wrap?.querySelector(".filter-pill.active");
     if (!active) return;
-    const r = active.getBoundingClientRect();
-    const pr = wrap.getBoundingClientRect();
-    setPillStyle({
-      transform: `translateX(${r.left - pr.left - 6}px)`,
-      width: r.width + "px",
-    });
+    let user = false;
+    const place = () => {
+      setPillStyle({
+        transform: `translateX(${active.offsetLeft - 6}px)`,
+        width: active.offsetWidth + "px",
+      });
+      if (!user) wrap.scrollLeft = active.offsetLeft - (wrap.clientWidth - active.offsetWidth) / 2;
+    };
+    const touched = () => { user = true; };
+    place();
+    const ro = "ResizeObserver" in window ? new ResizeObserver(place) : null;
+    if (ro) { ro.observe(wrap); wrap.querySelectorAll(".filter-pill").forEach((p) => ro.observe(p)); }
+    wrap.addEventListener("pointerdown", touched, { passive: true });
+    wrap.addEventListener("wheel", touched, { passive: true });
+    return () => {
+      if (ro) ro.disconnect();
+      wrap.removeEventListener("pointerdown", touched);
+      wrap.removeEventListener("wheel", touched);
+    };
   }, [filter]);
 
   const items = window.PORTFOLIO;
