@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=20261222b"></head>
+<link rel="stylesheet" href="style.css?v=20261222c"></head>
 <body>
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="load" aria-live="polite"><span id="pct">0</span></div>
@@ -17,9 +17,10 @@
   <button id="simple" type="button">Simple view</button>
 </header>
 <div id="veil"></div>
+<div id="vf" aria-hidden="true"><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><b></b><s></s><s></s></div>
 <main>
-  <section id="top" data-h="130"><div class="cap hero" data-out=".30"><h1>Alston <i>Shi</i></h1><p>Travel photographer based in Singapore, shooting across Asia since 2020.</p><span class="hint">Scroll</span></div></section>
-  <section id="osaka" data-h="140"><div class="cap low scrim" data-in=".12" data-out=".56"><h2>Osaka, after dark.</h2></div><img class="still" src="/images/Japan/IMG_5583-960.webp" alt="Dotonbori canal in Osaka at night"></section>
+  <section id="top" data-h="65"><div class="cap hero" data-out=".36"><h1>Alston <i>Shi</i></h1><p>Travel photographer based in Singapore, shooting across Asia since 2020.</p><span class="hint">Scroll</span></div></section>
+  <section id="osaka" data-h="165"><div class="cap low scrim" data-in=".10" data-out=".46"><h2>Osaka, after dark.</h2></div><img class="still" src="/images/Japan/IMG_5583-960.webp" alt="Dotonbori canal in Osaka at night"></section>
   <section id="camera" data-h="330"><div class="cap low side" data-in=".50" data-out=".72"><h2>Then the light goes in.</h2><p>Keep scrolling to follow it through the glass.</p></div></section>
   <section id="room" data-h="150"><div class="cap low scrim" data-in=".26" data-out=".80"><h2>Inside the camera.</h2><p>A dark room, and one photograph for light. When the photo changes, the room changes with it.</p></div></section>
   <section id="japan" data-h="360"><div class="cap low scrim" data-in=".04" data-out=".99"><h2>Japan</h2><p class="count"><b data-count="Japan"></b> photographs</p><button type="button" class="open" data-country="Japan">Open Japan</button></div><img class="still" src="/images/Japan/DSC_0516-960.webp" alt="Mount Fuji behind a pagoda"></section>
@@ -29,5 +30,5 @@
 </main>
 <div id="view" role="dialog" aria-modal="true" aria-label="Photo" hidden><img id="big" alt=""><p id="cap"></p><button type="button" class="x" aria-label="Close photo">Close</button></div>
 <div id="country" role="dialog" aria-modal="true" aria-labelledby="ctitle" hidden><div class="bar"><h2 id="ctitle"></h2><button type="button" class="x" aria-label="Close and go back">Back</button></div><div id="grid"></div></div>
-<script type="module" src="app.js?v=20261222b"></script>
+<script type="module" src="app.js?v=20261222c"></script>
 </body></html>

@@ -7,7 +7,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const ramp = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(max-width: 760px)').matches;
-const V = '?v=20261222b';   // raise with every publish: the host caches files for up to a year
+const V = '?v=20261222c';   // raise with every publish: the host caches files for up to a year
 const src = (f, w) => `/images/${f}-${w}.webp`;
 const titleOf = (f) => { const p = LIB.find((x) => x.f === f); return p ? (p.t === p.c ? p.c : `${p.t}`) : ''; };
 $$('[data-count]').forEach((e) => { e.textContent = LIB.filter((p) => p.c === e.dataset.count).length; });
@@ -74,6 +74,7 @@ async function start() {
   const L = [], photos = [], pads = []; let have = 0;
   const loadPhoto = (k) => Promise.all([light(k), image(src(WALL[k], 960))]).then(([l, i]) => { L[k] = l; photos[k] = tex(i); pads[k] = canv(512, 512, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512); x.drawImage(i, 128, 128, 256, 256); }); [l, photos[k], pads[k]].forEach(warm); });
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); let watch; const stalled = new Promise((_, no) => { watch = setInterval(() => { if (performance.now() - moved > 20000) no(new Error('loading stalled')); }, 1000); });
+  const NC = 85, NA = 26;   // files of the city, and the last one of the fast part
   // ── the opening: maps, clouds and the two sequences
   const raw = (i, mip = true) => { const t = new THREE.Texture(i); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = mip ? ani : 1; t.needsUpdate = true; return t; };
   let tall = innerWidth < innerHeight; const small = (n) => (phone ? { resizeWidth: n, resizeHeight: n, resizeQuality: 'high' } : {});
@@ -94,8 +95,8 @@ async function start() {
     };
     return q;
   };
-  const city = seq('c', 61), lensQ = seq('k', 132), FULL = image(src(WALL[0], big_)).then((i) => raw(i));
-  const [maps, cloudT] = await Promise.race([stalled, Promise.all([Promise.all([0, 1, 2, 3, 4].map((n) => tick(image(`map/m${n}.webp${V}`, small(1024))).then((i) => raw(i)))), tick(image(`map/cloud.webp${V}`)).then((i) => { const t = raw(i); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }), ...[0, 4, 8, 12, 16, 20, 25, 32, 40, 48, 54, 60].map((k) => tick(city.fetch(k)))])]); const fullT = await tick(FULL);
+  const city = seq('c', NC), lensQ = seq('k', 132), FULL = image(src(WALL[0], big_)).then((i) => raw(i));
+  const [maps, cloudT] = await Promise.race([stalled, Promise.all([Promise.all([0, 1, 2, 3, 4].map((n) => tick(image(`map/m${n}.webp${V}`, small(1024))).then((i) => raw(i)))), tick(image(`map/cloud.webp${V}`)).then((i) => { const t = raw(i); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }), ...[0, 4, 8, 12, 16, 20, 23, 26, 31, 36, 42, 48, 55, 63, 72, 84].map((k) => tick(city.fetch(k)))])]); const fullT = await tick(FULL);
   // everything else, in the order it is needed; a coarse pass first, so that fast scrolling always has a frame near
   const order = (n, st) => { const o = []; for (let g = st; g >= 1; g = g >> 1) for (let k = 0; k < n; k += g) if (!o.includes(k)) o.push(k); if (!o.includes(n - 1)) o.unshift(n - 1); return o; };
   const pull = async (q, list) => { const l = [...list]; await Promise.all(Array.from({ length: phone ? 4 : 6 }, async () => { while (l.length && !stop) { const k = l.shift(); await q.fetch(k).catch(() => new Promise((r) => setTimeout(r, 1200)).then(() => q.fetch(k)).catch(() => {})); } })); };
@@ -111,18 +112,18 @@ async function start() {
   const fU = { t: { value: null }, p: { value: fullT }, uv: { value: new THREE.Vector4(1, 1, 1, 1) }, pm: { value: 0 }, dim: { value: 1 }, a: mU.a, cl: mU.cl, fog: { value: 0 }, z: mU.z, on: { value: 1 }, zo: { value: new THREE.Vector3(.5, .5, 1) }, gn: { value: 1 } };
   const frameS = flat(`varying vec2 v;uniform sampler2D t,p;uniform vec4 uv;uniform vec3 zo;uniform float pm,dim,on,gn;${CLOUD}
     void main(){vec2 u=(v-.5)*uv.xy+.5;vec4 c=texture2D(t,zo.xy+(u-zo.xy)*zo.z)*on;c.rgb*=smoothstep(0.,.02,c.a)*gn;c.rgb=min(c.rgb,1.);if(pm>0.)c=mix(c,vec4(texture2D(p,(u-.5)*uv.zw+.5).rgb,1.),pm);if(fog>0.){vec4 k=clouds(v);c=vec4(mix(c.rgb,k.rgb,k.a),max(c.a,k.a));}gl_FragColor=vec4(c.rgb*dim,c.a);}`, fU, PRE);
-  const LW = Math.log(9e6), FC = 86 - 1, cIdx = (f) => (f <= 50 ? Math.floor(f / 2 + 1e-6) : Math.round(f) - 25), cNum = (k) => (k <= 25 ? k * 2 : k + 25), FK = 132 - 1;
+  const LW = Math.log(9e6), FK = 132 - 1;
   const vwAt = (T) => { const f = asp > 1.5 ? 1 : asp / 1.5, u = clamp((T - .03) / .95), e = u < .18 ? u * u / .36 : u - .09; return Math.exp(mix(LW + Math.log(f), Math.log(3.6e4 * Math.max(.42, f)), e / .91)); };
-  const cityAt = (T) => { const u = clamp((T - 1.0) / .93); return FC * (u < .1 ? u * u / .2 : u - .05) / .95; }, lensAt = (T) => FK * clamp((T - 2.072) / .908);
+  const cityAt = (T) => { const u = clamp((T - 1.0) / .93); const a = .27, t = (u - a) / (1 - a); return u < a ? NA * (u < .06 ? u * u / .12 : u - .03) / (a - .03) : NA + (NC - 1 - NA) * t * (1.38 - .38 * t); }, lensAt = (T) => FK * clamp((T - 2.072) / .908);
   function opening(T) {
     if (T < 1) { const w = vwAt(T); mU.r.value = WID.map((x) => w / x); mU.fog.value = ramp(.70, .985, T); mU.z.value = T * 1.9; R.render(mapS, cam); return; }
-    const q = T < 2 ? city : lensQ; const cf = cityAt(T), t = q.want(T < 2 ? cIdx(cf) : lensAt(T)); if (T > 1.6 && T < 2) lensQ.want(0); if (T >= 2 && T < 2.12) city.want(60); if (T < 1.0 + .2) lensQ.want(0);
+    const q = T < 2 ? city : lensQ; const cf = cityAt(T), t = q.want(T < 2 ? cf : lensAt(T)); if (T > 1.6 && T < 2) lensQ.want(0); if (T >= 2 && T < 2.12) city.want(NC - 1); if (T < 1.0 + .2) lensQ.want(0);
     const fa = tall ? .5 : 16 / 9; fU.uv.value.set(Math.min(1, asp / fa), Math.min(1, fa / asp), Math.min(1, fa / 1.5), Math.min(1, 1.5 / fa));
-    { const s = cNum(city.shown), g = cf - s; fU.zo.value.set(tall ? .62 : .54, tall ? .38 : .36, T < 2 && city.shown >= 0 && Math.abs(g) < 6 ? Math.exp(-g * mix(.017, .036, clamp(cf / 50)) * (1 - ramp(50, 62, cf))) : 1); }
+    { const g = cf - city.shown; fU.zo.value.set(tall ? .62 : .54, tall ? .38 : .36, T < 2 && city.shown >= 0 && Math.abs(g) < 4 ? Math.exp(-g * (cf < NA ? mix(.034, .068, cf / NA) : .034) * (1 - ramp(NA + 6, NA + 20, cf))) : 1); }
     fU.t.value = t; fU.on.value = t ? 1 : 0; fU.gn.value = T < 2 ? 1 : 1 + .36 * (1 - ramp(2.072, 2.24, T)); fU.pm.value = T < 2 ? ramp(1.931, 1.952, T) : 1 - ramp(2.05, 2.071, T); fU.fog.value = 1 - ramp(1.0, 1.20, T); mU.z.value = T * 1.9; R.render(frameS, cam);
   }
   const roomFiles = Promise.all([loader.loadAsync('room.glb' + V), light(N), Promise.all(names.map((n) => image(`tex/${n}.webp${V}`))), Promise.all(PAGES.map((f) => image(src(f, 480)))), loadPhoto(0), loadPhoto(1)]); roomFiles.catch(() => {});
-  const filling = (async () => { await pull(city, order(61, 4)); await roomFiles.catch(() => {}); await pull(lensQ, order(132, 8)); })();
+  const filling = (async () => { await pull(city, order(NC, 4)); await roomFiles.catch(() => {}); await pull(lensQ, order(132, 8)); })();
   clearInterval(watch); let ready = null; const make = (gltf, LP, texs, pages) => { have = 1;
   const T_ = Object.fromEntries(names.map((n, i) => [n, tex(texs[i], { tile: i < 3 })]));
   const pageT = pages.map((i, k) => canv(512, 380, (x) => { x.fillStyle = '#f1ece2'; x.fillRect(0, 0, 512, 380); x.drawImage(i, 51, 53, 410, 273); const g = x.createLinearGradient(k ? 0 : 512, 0, k ? 75 : 437, 0); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, 380); }));
@@ -172,26 +173,26 @@ async function start() {
   let W, H, asp, ratio = 1, S = [], KEYS = [];
   const spline = (K) => (t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], u = clamp((t - a[0]) / (b[0] - a[0])), e = u * u * u * (u * (u * 6 - 15) + 10); return a.map((x, c) => mix(x, b[c], e)); };
   const layout = () => {
-    W = innerWidth; H = innerHeight; asp = W / H; R.setPixelRatio(ratio); R.setSize(W, H, false);
+    W = canvas.clientWidth; H = canvas.clientHeight; asp = W / H; R.setPixelRatio(ratio); R.setSize(W, H, false);
     const f = asp < 1 ? 58 : 47, th = Math.tan(f * Math.PI / 360), full = D - Math.min(PH / 1.1, PW / 1.1 / asp) / (2 * th), need = Math.max(6.9, PW * 1.05 / (2 * th * asp)), hold = Math.max(.35, D - need), hf = need > D - .37 ? 2 * Math.atan(PW * 1.05 / (2 * asp * (D - .37))) * 180 / Math.PI : f, hz = asp < 1 ? 1.75 : 2.15, rf = asp < 1 ? 66 : 54;
-    const hy = asp < 1 ? 1.75 : 2.1; mU.a.value = asp; if ((asp < 1) !== tall) { tall = asp < 1; city.reset(); lensQ.reset(); pull(city, order(61, 4)).then(() => pull(lensQ, order(132, 8))); }
+    const hy = asp < 1 ? 1.75 : 2.1; mU.a.value = asp; if ((asp < 1) !== tall) { tall = asp < 1; city.reset(); lensQ.reset(); pull(city, order(NC, 4)).then(() => pull(lensQ, order(132, 8))); }
     KEYS = (T) => (T < 3.3 ? walk(T) : hold_(T)); const IN = asp < 1 ? 74 : 52, v0 = -8.5, walk = (T) => { const u = clamp((T - 2.3) / 1.0), e = u * u * (1.6 - .6 * u); return [T, mix(v0, .35, e), mix(PZ, hy, ramp(.55, 1, u)), mix(IN, rf, ramp(.6, 1, u))]; };
     const hold_ = spline([[3.3, .35, hy, rf], [3.62, .35, hy, rf], [3.92, hold, hz, hf], [7.14, hold, hz, hf], [7.64, full, PZ, f], [8, full, PZ, f]]);
     S = $$('main section').map((e) => { e.style.height = e.dataset.h + 'vh'; return { e, cap: $('.cap', e) }; }); S.forEach((s) => { s.y = s.e.offsetTop; s.h = s.e.offsetHeight; });
   };
   const RAT = [Math.min(devicePixelRatio || 1, phone ? 2 : 1.75), 1.4, 1.15, .95].filter((x, i, a) => !i || x < a[0]); let qi = 0, slow = 0; ratio = RAT[0]; layout();
   const quality = (dt) => { slow = clamp(slow + (dt > 21 ? dt / 16 : -1.2), 0, 200); if (slow > 90 && qi < RAT.length - 1) { ratio = RAT[++qi]; slow = 0; layout(); } };
-  addEventListener('resize', () => { if (innerWidth !== W || Math.abs(innerHeight - H) > 120) layout(); });
-  const tOf = (y) => { const n = S.length - 1; for (let i = n; i >= 0; i--) if (y >= S[i].y) return i + clamp((y - S[i].y) / (i === n ? Math.max(1, S[i].h - H) : S[i].h)); return 0; };
-  const yOf = (t) => { const i = Math.min(S.length - 1, Math.floor(t)); return S[i].y + (t - i) * (i === S.length - 1 ? S[i].h - H : S[i].h); };
+  addEventListener('resize', () => { if (canvas.clientWidth !== W || canvas.clientHeight !== H) layout(); });
+  const tOf = (y) => { const n = S.length - 1; for (let i = n; i >= 0; i--) if (y >= S[i].y) return i + clamp((y - S[i].y) / (i === n ? Math.max(1, S[i].h - innerHeight) : S[i].h)); return 0; };
+  const yOf = (t) => { const i = Math.min(S.length - 1, Math.floor(t)); return S[i].y + (t - i) * (i === S.length - 1 ? S[i].h - innerHeight : S[i].h); };
 
   // photo changes: a plain cross-fade in place, each after the camera has stopped
-  let T = 0; const FADE = .11, AT = [3.95, 4.34, 4.67, 5, 5.34, 5.67, 6, 6.34, 6.67, 7], BLUR = .045, phase = (T) => AT.reduce((s, c) => s + clamp((T - c) / FADE), 0), shown = () => { const k = Math.round(Math.min(phase(T), have === N - 1 ? N : have)); return k % N; };
+  let T = 0; const FADE = .13, AT = [3.95, 4.34, 4.67, 5, 5.34, 5.67, 6, 6.34, 6.67, 7], BLUR = .045, SOFT = .032, phase = (T) => AT.reduce((s, c) => s + clamp((T - c) / FADE), 0), shown = () => { const k = Math.round(Math.min(phase(T), have === N - 1 ? N : have)); return k % N; };
   function setShot(T) {
     R.clear(); const U = ready && ready.U; if (T >= 2.3 && ready) {
     let p = phase(T); if (have < N - 1) p = p > N - 1 ? 0 : Math.min(p, have); const i = Math.min(N - 1, Math.floor(p)), j = (i + 1) % N, b = photos[j] ? j : i, f = p - i;
-    U.A.value = photos[i]; U.B.value = photos[b]; U.PA.value = pads[i]; U.PB.value = pads[b]; U.LA.value = L[i]; U.LB.value = L[b]; U.m.value = f * f * (3 - 2 * f);
-    U.bA.value = 0; U.bB.value = T > 7 ? BLUR * ramp(7.5, 7.86, T) : 0; if (T > 7 && have < N - 1) U.bA.value = U.bB.value;
+    U.A.value = photos[i]; U.B.value = photos[b]; U.PA.value = pads[i]; U.PB.value = pads[b]; U.LA.value = L[i]; U.LB.value = L[b]; U.m.value = ramp(.28, .72, f);
+    U.bA.value = SOFT * ramp(0, .62, f); U.bB.value = T > 7.2 ? BLUR * ramp(7.5, 7.86, T) : SOFT * (1 - ramp(.38, 1, f)); if (T > 7 && have < N - 1) U.bA.value = U.bB.value;
     const k = KEYS(T); cam.position.set(0, k[2], -k[1]); cam.rotation.set(0, 0, 0); cam.fov = k[3]; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); R.render(scene, cam); }
     if (T < 3) opening(T); const w = T >= 3 && !ready; if (w !== waiting) { waiting = w; document.body.classList.toggle('wait', w); }
   } let waiting = false;
@@ -221,15 +222,22 @@ async function start() {
   }
 
   [...maps, cloudT, fullT].forEach((t) => R.initTexture(t)); T = tOf(scrollY); setShot(0); setShot(T); city.want(0);
+  // ── the viewfinder: marks close in while the lens finds focus, and the shutter goes once when it has
+  const vf = $('#vf'), LOCK = 1.935; let was = T, vo = -1;
+  const finder = (T) => {
+    const o = T > 1.4 && T < 2.06 ? Math.min(ramp(1.42, 1.52, T), 1 - ramp(2.0, 2.045, T)) : 0; if (o !== vo) { vo = o; vf.style.opacity = o; vf.style.visibility = o ? 'visible' : 'hidden'; }
+    if (o) { const f = ramp(1.55, 1.88, T); vf.style.setProperty('--g', (1.9 - .9 * f).toFixed(3)); vf.classList.toggle('lock', T > 1.905); }
+    if (was < LOCK && T >= LOCK && T < 2 && T - was < .06) { vf.classList.remove('click'); void vf.offsetWidth; vf.classList.add('click'); dbg.clicks++; } was = T;
+  };
   let prev = performance.now(), t0 = prev, hot = false, fr = 0;
-  const dbg = window.__shot = { get T() { return T; }, yOf, go: (t) => { scrollTo(0, yOf(t)); T = t; }, info: () => ({ T, ratio, qi, ms: dbg.ms, calls: R.info.render.calls, tri: R.info.render.triangles, have, city: city.shown, lens: lensQ.shown, room: !!ready, got: [city.blobs.filter(Boolean).length, lensQ.blobs.filter(Boolean).length], vw: vwAt(T) }), hit, wall: () => (ready ? corners() : null), want: () => [cIdx(cityAt(T)), Math.round(lensAt(T))], cam: () => [...cam.position.toArray(), cam.rotation.x, cam.rotation.y, cam.rotation.z, cam.fov], shown, ms: 0 };
+  const dbg = window.__shot = { get T() { return T; }, yOf, go: (t) => { scrollTo(0, yOf(t)); T = t; }, info: () => ({ T, ratio, qi, ms: dbg.ms, calls: R.info.render.calls, tri: R.info.render.triangles, have, city: city.shown, lens: lensQ.shown, room: !!ready, got: [city.blobs.filter(Boolean).length, lensQ.blobs.filter(Boolean).length], vw: vwAt(T) }), hit, wall: () => (ready ? corners() : null), want: () => [Math.round(cityAt(T)), Math.round(lensAt(T))], cam: () => [...cam.position.toArray(), cam.rotation.x, cam.rotation.y, cam.rotation.z, cam.fov], shown, ms: 0, clicks: 0, size: () => [canvas.width, canvas.height, canvas.clientWidth, canvas.clientHeight] };
   function frame(now) {
     if (stop) { R.dispose(); return; } requestAnimationFrame(frame); if (paused || document.hidden) { prev = now; return; }
     const dt = Math.min(120, now - prev); prev = now; dbg.ms = mix(dbg.ms, dt, .05); if (now - t0 > 4000) quality(dt);
-    if (auto && view.hidden && country.hidden) { ay += dt / 1000 * H * .55; scrollTo(0, ay); if (tOf(ay) >= 8) halt(); }
+    if (auto && view.hidden && country.hidden) { ay += dt / 1000 * H * (T < 2 ? .30 : .55); scrollTo(0, ay); if (tOf(ay) >= 8) halt(); }
     const want = tOf(scrollY); T += (want - T) * (1 - Math.exp(-dt / (T < 3 ? 90 : 110))); if (Math.abs(want - T) < .0002) T = want;
     if (hasMouse && view.hidden && country.hidden && ++fr % 5 === 0) { const h = !!hit(mouse.x, mouse.y); if (h !== hot) { hot = h; document.documentElement.style.cursor = h ? 'pointer' : ''; } }
-    setShot(T); captions(T);
+    setShot(T); captions(T); finder(T);
   }
   document.body.classList.add('ready'); t0 = prev = performance.now(); requestAnimationFrame(frame);
   // the room, then the other photos in page order, then the sharp versions

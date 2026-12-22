@@ -10,3 +10,6 @@ Raise `V` in app.src.js and `?v=` in draft/index.html with every publish: the ho
 - `post.py`, `enc2.py`: tone, glow and WebP. `room4.py`, `enc.py`: the room and its light, one bake per photo.
 - Tests: `act.js`, `shots.js`, `perf.js`.
 Large working files (EXR, map data) are only on the server in /mnt/hdd/scratch/combo and room4.
+
+Second round (2026-12-22): `city5.py` (descent without the bent photo or motion blur; the lens loses focus), `post5.py` (crossfade while out of focus; the photo is only scaled and defocused),
+`enc5.py` (files 27-84 of `cw`/`ct`; 0-26 are frames 0-52 of `city4.py`). Viewfinder and shutter: `#vf` in the page. `size.js` tests that the canvas is never stretched.
