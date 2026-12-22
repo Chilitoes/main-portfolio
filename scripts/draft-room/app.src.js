@@ -11,7 +11,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const ramp = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(max-width: 760px)').matches;
-const V = '?v=20261222i';   // raise with every publish: the host caches files for up to a year
+const V = '?v=20261222j';   // raise with every publish: the host caches files for up to a year
 const src = (f, w) => `/images/${f}-${w}.webp`;
 const titleOf = (f) => { const p = LIB.find((x) => x.f === f); return p ? (p.t === p.c ? p.c : `${p.t}`) : ''; };
 /* ───────── the photo viewer grows out of where it was clicked ───────── */
@@ -267,7 +267,7 @@ async function start() {
     RM.leave = (then) => { if (!RM.on) return; off(); after = then || null; yaw -= 2 * Math.PI * Math.round((yaw - Q0) / (2 * Math.PI)); ty = yaw; to.copy(p); if (!then) look.focus({ preventScroll: true }); };
     RM.drop = () => { if (RM.on) off(); RM.u = 0; after = null; };
     RM.pose = () => { const e = soft(RM.u); cam.position.lerp(p, e); cam.rotation.set(pit * e, mix(cam.rotation.y, yaw, e), 0); cam.fov = 2 * Math.atan(mix(Math.tan(cam.fov * Math.PI / 360), lookF(), e)) * 180 / Math.PI; };
-    RM.step = (dt) => { const s = dt / 1000; if (lit > 0 && lit < 1) { lit = Math.min(1, lit + s * 1.4); } if (ready) ready.U.kl.value = lit * 2.2; if (!RM.on && !RM.u) return;
+    RM.step = (dt) => { const s = dt / 1000; if (lit > 0 && lit < 1) { lit = Math.min(1, lit + s * 1.4); } if (ready) ready.U.kl.value = lit * 2.2 * soft(RM.u); if (!RM.on && !RM.u) return;
       if (RM.on && tOf(scrollY) < 8.97) RM.leave(); RM.u = clamp(RM.u + (RM.on ? s : -s) / .95); if (!RM.u && after) { const f = after; after = null; f(); }
       const w = drag ? 30 : 9; [yaw, vy] = spring(yaw, ty, vy, w, s); [pit, vp] = spring(pit, tp, vp, w, s); for (const c of ['x', 'y', 'z']) [p[c], v[c]] = spring(p[c], to[c], v[c], 3.4, s);
       if (ready) { const r = ready.ring, far = Math.hypot(p.x - to.x, p.z - to.z) > .25, show = RM.on && RM.u > .9 && (far || (over && over.floor)) ? 1 : 0; ringA += (show - ringA) * (1 - Math.exp(-dt / 90)); r.visible = ringA > .01; r.material.opacity = ringA * .75; if (far) r.position.set(to.x, .012, to.z); else if (over && over.floor) r.position.set(over.x, .012, over.z); } };
