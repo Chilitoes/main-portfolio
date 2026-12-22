@@ -77,6 +77,6 @@ Folding phones (2026-12-22): Safari there can lay out fixed elements 84 px narro
 Tests: `strip.js` (imitates the strip in Chrome), `duo.js` (pictures at both sizes), `pill.js` (gold marker of the country bar, also in WebKit).
 
 Tenth round (2026-12-22): Home from another page opens the room, not the whole opening.
-- Links to home say `/#room` (chrome.jsx, core.jsx). The small script at the top of index.html sets `window.__room`; links to `/` from other pages (personal, apps) count once this page was seen in the tab. A first visit still plays the opening.
+- Links to home say `/#room` (chrome.jsx, core.jsx). The small script at the top of index.html sets `window.__room`; links to `/` from other pages (personal, apps) count once this page was seen in the tab. A first visit still plays the opening; a reload in the room stays in the room.
 - `direct` in app.src.js: only the room and its things load. The flight, the camera part, the album part and the pixels load when somebody scrolls back up (`scrolledUp`).
 - Looking around: `GAIN` (drag), the wheel factor in the `wheel` handler and `WALK` (walking speed). Test: `home10.js <base url> d|m`.
