@@ -3139,13 +3139,7 @@ async function loadStop(code) {
     $("stop-name").textContent = info?.description || "Bus stop";
     $("stop-road").textContent = info?.road_name || "";
     // A stop opened from search may be nowhere near the pins on the map: fly there and pin its neighbours.
-    if (info?.latitude && !_arrPinStore.has(code) && _arrMap) {
-      _arrMap.panTo([info.latitude, info.longitude], { animate: true, duration: 0.5 });
-      api(`/api/stops/nearby?lat=${info.latitude}&lng=${info.longitude}&limit=20`)
-        .catch(() => localNearby(info.latitude, info.longitude, 20))
-        .then((d) => { _arrAddPins(d.results || [], true); if (S.stop === code) _arrHighlightPin(code); })
-        .catch(() => {});
-    }
+    _arrGoToStop(code, info);
     renderArrivals(arrivals);
     show($("stats-details"));
     prepareStats(stats);
@@ -5057,6 +5051,16 @@ function _initOneSheetDrag(sheet) {
   handle.addEventListener("pointercancel", end);
 }
 
+// Move the map to an open stop that has no pin yet, and pin its neighbours.
+function _arrGoToStop(code, info) {
+  if (!info?.latitude || !_arrMap || _arrPinStore.has(code)) return;
+  _arrMap.panTo([info.latitude, info.longitude], { animate: true, duration: 0.5 });
+  api(`/api/stops/nearby?lat=${info.latitude}&lng=${info.longitude}&limit=20`)
+    .catch(() => localNearby(info.latitude, info.longitude, 20))
+    .then((d) => { _arrAddPins(d.results || [], true); if (S.stop === code) _arrHighlightPin(code); })
+    .catch(() => {});
+}
+
 let _arrMapP = null;
 let _arrUserLL = null;        // last known position of the user
 let _arrLastStops = [];       // last nearby-stops result, pinned once the map exists
@@ -5074,7 +5078,7 @@ function initArrMap() {
     _sgTiltBtn("view-arrivals", () => _arrMap);
     if (_arrUserLL) _arrShowMyLocation(_arrUserLL.lat, _arrUserLL.lng);
     _arrAddPins(_arrLastStops);
-    if (S.stop) _arrHighlightPin(S.stop);   // a stop opened before the map was ready
+    if (S.stop) { _arrHighlightPin(S.stop); _arrGoToStop(S.stop, S.stopInfo); }   // a stop opened before the map was ready
   });
 }
 

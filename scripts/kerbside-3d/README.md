@@ -16,4 +16,5 @@ The 3D city (buildings, ground, roads, water, elevated tracks), drawn by bus/cit
 - `city3d.js`: `sg-ground` (from zoom 13.6; the map's white roads fade out between 14.7 and 15.6) and `sg-city`. Shadows: a picture per tile holding the height up to which each spot is in shadow, plus a finer one around the middle. `City3D.focus(map, [lng, lat])`: buildings in front of the followed bus or the open stop sink. A hidden part of a bus shines through faintly (`ghost` in live-buses.js).
 - Anything missing or failing: the old flat map comes back by itself. Slow device: fewer pieces, then the old map for that visit (`sg-city-off` in sessionStorage). `?old3d=1` shows the old map and old models.
 - Tests: `city.js` (pictures and frame rate of given places, no buses needed), `robust.js` (theme | 2d | nopics | noworker | notiles | old | zoom | slowphone), `cityfilm.js` (clip), `wtest.js` (worker alone).
-- On release also raise `V` in `city3d.js`.
+- On release also raise `V` in `city3d.js`. Put new files online in a first push, then the page that uses them (the upload takes minutes).
+- Where a map piece is missing its neighbours melt into the plain map (`rim`); pieces in view load first (`want`, `seen`).
