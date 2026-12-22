@@ -38,3 +38,14 @@ Fifth round (2026-12-22): the page is only the home; Archive, About and Contact 
 - Photo details: `notes.json`. Camera, lens, settings and day come from the original files (Immich); places from phone photos taken at the same hour. No coordinates are published. The clock of the X100V was 15 hours behind, corrected.
 - Right-hand wall: pictures of the existing pages (`draft/panels`, taken with `pages.js`; take them again when those pages change) lit by `ls{w,t}.webp` (`r5bake.py` makes the bake script from `room4.py`). The links lie exactly over the panels;
   a click flies into the panel and then opens the page. After the last photo the camera makes one turn to that wall.
+
+Sixth round (2026-12-22): the way down is drawn live; no stored pictures of the flight any more.
+- `city.js`: one camera from 1,150 km above Japan to the place of the photograph (`flight`: places by height, evenly in log distance, corners rounded off; `flown` in app.src.js is the speed). Ground: eight maps on one plane (`draft/map/a-h`, made by `maps8.py`: NASA night lights,
+  OpenStreetMap streets, the lit ground of the Blender city). City: 28,000 outlines raised to their heights in the browser; along the canal 91,000 instanced boxes, 21,000 faces, lamps and people, with light baked in Blender on a grid of points in six directions.
+  Water: the canal drawn a second time upside down. `rt_export.py` runs `city8.py` in Blender, records what it builds and bakes the light; `pack8.py <draft>` (`data`: only city.dat and light, `maps`: also the maps) writes `draft/city` and `draft/map`.
+- The photograph is laid over the street from where it was taken, as before; hidden places come from one depth picture made at the start. Things near the ground take it over from far to near, so nothing is seen double. At the last place the view is exactly the photograph.
+- Thin things never get narrower than about half a pixel but lighter instead, so nothing flickers. The page measures the machine while loading and lowers the sharpness before opening if needed (`bench0`, `city.level`).
+- Opening: percentage in the viewfinder (`#pct`, real bytes and preparation steps), then the first photograph in a viewfinder (`#vf`); scrolling goes into it, night falls, Japan lies below.
+- `cam.js`: the camera turns once by 360 degrees while it comes apart and closes again, then through the lens. Materials are computed in the unturned camera.
+- Scrolling: a spring without overshoot. Replay button with ten parts (`PARTS`, pictures `draft/jump` from `thumbs.sh`). At the end, keep pulling and let go: the archive opens (`pulling`, `letGo`).
+- Tests: `act.js` and `act6.js` (behaviour), `bench.js` (time per picture), `perf.js`, `size.js`, `film.js`. The old sequence `bw bt` and maps `m0-m4` are out of the repo (last in ac4303d); the host still has them.
