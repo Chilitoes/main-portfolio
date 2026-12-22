@@ -1226,4 +1226,8 @@
 
   window.SGLoadThree = loadThree;   // shared with trees.js
   window.LiveBuses = { update, nearby, clear, focusBus, focusSvc, stopFollow, startRide, endRide, _state: LB, _buildBus: buildBus, _signTexture: signTexture, _motion: { plan, sModel, step, estimateS } };
+
+  // Bus times may have come in before this file was loaded: start with them now.
+  if (S.stop && S.lastArrivals?.stop === S.stop) update(S.stop, S._rawArrivals || S.lastArrivals.data);
+  else if (!S.stop) _liveNearby();
 })();

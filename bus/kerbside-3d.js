@@ -8,7 +8,7 @@
    light up. If the file can't be read, live-buses.js and trees.js keep using
    their own simple shapes. */
 (() => {
-  const URL_ = "models3d.bin.gz?v=1.3.0";
+  const URL_ = "models3d.bin.gz?v=1.3.1";
   const G = { uNight: { value: 0 }, uEye: { value: null }, uSun: { value: null }, uGhost: { value: 1 } };
   const VERT = `
     attribute vec4 aCol; attribute vec4 aKind;
