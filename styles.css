@@ -1680,7 +1680,7 @@ picture { display: contents; }
     align-items: stretch;
     justify-content: flex-start;
     gap: 0;
-    padding: calc(96px + env(safe-area-inset-top)) calc(32px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) 32px;
+    padding: calc(96px + env(safe-area-inset-top)) calc(32px + env(safe-area-inset-right) + var(--gap, 0px)) calc(40px + env(safe-area-inset-bottom)) 32px;
     background:
       linear-gradient(180deg,
         color-mix(in oklab, var(--bg) 92%, var(--ochre) 6%) 0%,
@@ -1727,7 +1727,7 @@ picture { display: contents; }
     position: absolute;
     top: 60px;
     left: 32px;
-    right: 32px;
+    right: calc(32px + var(--gap, 0px));
     height: 1px;
     background: linear-gradient(90deg, var(--ochre) 0%, transparent 60%);
     opacity: 0;
@@ -1784,38 +1784,43 @@ picture { display: contents; }
   }
   .nav-link:hover::before { opacity: 1; }
   .nav-link.active { color: var(--ochre); opacity: 1; }
-  .nav-links.open .nav-link { opacity: 1; transform: translateX(0); }
+  .nav-links.open .nav-link { opacity: 1; transform: none; }
   .nav-links.open .nav-link:nth-child(1) { transition-delay: 0.20s; }
   .nav-links.open .nav-link:nth-child(2) { transition-delay: 0.26s; }
   .nav-links.open .nav-link:nth-child(3) { transition-delay: 0.32s; }
   .nav-links.open .nav-link:nth-child(4) { transition-delay: 0.38s; }
   .nav-links.open .nav-link:nth-child(5) { transition-delay: 0.44s; }
 
-  /* External "Digital Portfolio" cap — different treatment from in-page links */
-  .nav-link-ext {
-    margin-top: 28px;
-    padding: 18px 0 0 0;
-    border-top: 1px solid color-mix(in oklab, var(--ochre) 35%, transparent);
-    border-bottom: none;
+  /* The other sites (3D version, Digital Portfolio, Apps): a smaller list under the pages, on the same left
+     edge. Nothing in here uses transform: Safari on folding phones drew rows with a transformed arrow a strip's
+     width (--gap) too far left, cut off by the drawer. */
+  .nav-link.nav-link-ext {
+    align-items: center;
+    padding: 17px 0;
+    border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
     font-family: var(--mono);
     font-size: 13px;
     font-weight: 500;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ochre);
-    opacity: 1;
+    transform: none;
+    transition: color 0.25s ease;
   }
-  .nav-link-ext::before {
-    content: "";
-    width: 0;
+  .nav-sep + .nav-link-ext {
+    margin-top: 28px;
+    border-top: 1px solid color-mix(in oklab, var(--ochre) 35%, transparent);
   }
-  .nav-link-ext .ext-arrow {
+  .nav-link.nav-link-ext:last-child { border-bottom: none; }
+  .nav-link.nav-link-ext::before { display: none; }
+  .nav-link-ext .ext-arrow,
+  .nav-link-ext:hover .ext-arrow {
     margin-left: auto;
     font-size: 1em;
-    color: var(--ochre);
+    transform: none;
+    transition: none;
   }
-  .nav-link-ext:hover { padding-left: 6px; color: var(--fg); }
-  .nav-link-ext:hover .ext-arrow { color: var(--fg); }
+  .nav-link.nav-link-ext:hover { padding-left: 0; color: var(--fg); }
   .section { padding: 80px 22px; }
   .hero-content { padding: 0 26px; bottom: 10vh; }
   .hero-scroll-zone { height: 100vh; height: 100svh; }

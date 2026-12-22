@@ -102,7 +102,7 @@ function Nav({ route, go }) {
             </a>
           ))}
           <span className="nav-sep" aria-hidden="true" />
-          {simple && <a href="/" className="nav-link nav-link-ext" data-cursor="hover" title="The 3D version of this home page">3D version</a>}
+          {simple && <a href="/" className="nav-link nav-link-ext" data-cursor="hover" title="The 3D version of this home page">3D version <span className="ext-arrow" aria-hidden="true">↗</span></a>}
           <a href="/personal/" className="nav-link nav-link-ext" data-cursor="hover" title="Digital portfolio">
             Digital Portfolio <span className="ext-arrow" aria-hidden="true">↗</span>
           </a>
