@@ -92,10 +92,10 @@ function useRouter() {
   }, [state.route]);
 
   // Whoever opened the simple home stays with it; everyone else goes back to
-  // the 3D home at the root of the site.
+  // the room of the 3D home, past its opening.
   React.useEffect(() => { if (state.route === "home") setSimple(); }, [state.route]);
   const go = (r) => {
-    if (r === "home" && !isSimple()) { window.location.href = "/"; return; }
+    if (r === "home" && !isSimple()) { window.location.href = "/#room"; return; }
     window.location.hash = "#/" + r;
   };
   return { route: state.route, query: state.query, leaving, go };

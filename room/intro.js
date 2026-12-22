@@ -3,7 +3,7 @@
 (() => {
   const $ = (s) => document.querySelector(s), box = $('#iris'), ring = $('#ring'), stage = $('#stage'), fstop = $('#fstop'), exit = $('#skip');
   const mm = (q) => matchMedia(q).matches, reduce = mm('(prefers-reduced-motion: reduce)'), n = mm('(max-width: 900px), (hover: none)') ? 5 : 7, plain = new URLSearchParams(location.search).has('simple');
-  const nav = performance.getEntriesByType('navigation')[0], back = !!nav && nav.type === 'back_forward';      // coming back: only the lens, not the whole opening
+  const nav = performance.getEntriesByType('navigation')[0], room = !!window.__room, back = room || (!!nav && nav.type === 'back_forward');      // coming back: only the lens, not the whole opening
   const th = Math.tan(Math.PI / n), G = (i) => `<g transform="rotate(${i * 360 / n})"><g class="p">`;
   let h = ''; for (let i = 0; i < n; i++) h += G(i) + '<path d="M 0 0 L 0 2800 L 2800 2800 L 2800 0 Z" fill="url(#iris-blade-grad)" stroke="#000" stroke-width="2.5"/></g></g>'; for (let i = 0; i < n; i++) h += G(i) + '<line x1="0" y1="0" x2="0" y2="2800" stroke="rgba(200,162,101,0.5)" stroke-width="1.5"/></g></g>'; ring.innerHTML = h;
   const parts = [...ring.querySelectorAll('.p')]; let open = 0, raf = 0;
@@ -12,7 +12,7 @@
   const run = (f) => { cancelAnimationFrame(raf); let last = null, t = 0; const tick = (now) => { if (last != null) t += Math.min(40, Math.max(0, now - last)); last = now; if (f(t) !== false) raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); };
   let ready = false, skip = false, done, got = 0, seen = 0; const opened = new Promise((r) => { done = r; });
   const hide = () => { exit.hidden = true; box.style.display = 'none'; box.classList.remove('iris-intro'); done(); };
-  window.__intro = { opened, back, ready() { ready = true; got = 1; }, load(p) { got = Math.max(got, Math.min(.99, p)); }, get playing() { return box.style.display !== 'none'; },
+  window.__intro = { opened, back, room, ready() { ready = true; got = 1; }, load(p) { got = Math.max(got, Math.min(.99, p)); }, get playing() { return box.style.display !== 'none'; },
     close(then) { if (reduce) return then(); box.style.display = ''; stage.style.display = fstop.style.display = 'none'; const from = open; apply(from); run((t) => { const r = Math.min(1, t / 180); apply(from * (1 - sine(r))); if (r >= 1) { then(); return false; } }); },
     // shut, change the picture behind it, open again
     wipe(mid) { if (reduce) return mid(); box.style.display = ''; stage.style.display = fstop.style.display = 'none'; let m = false, w = 0; apply(1); run((t) => { if (!m) { const r = Math.min(1, t / 260); apply(1 - sine(r)); if (r >= 1) { m = true; mid(); w = t; } return; } const r = Math.min(1, Math.max(0, (t - w - 110) / 620)); apply(sine(r)); if (r >= 1) { box.style.display = 'none'; return false; } }); },

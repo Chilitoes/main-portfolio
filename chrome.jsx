@@ -2,7 +2,7 @@
 
 function Nav({ route, go }) {
   const simple = route === "home" || window.isSimple();
-  const homeHref = simple ? "#/home" : "/";
+  const homeHref = simple ? "#/home" : "/#room";
   const [menuOpen, setMenuOpen] = React.useState(false);
   const progressRef = React.useRef(null);
   const hamburgerRef = React.useRef(null);
@@ -128,7 +128,7 @@ function SideMeta({ route }) {
 function Footer({ go }) {
   return (
     <footer className="site-footer site-footer-simple">
-      <a className="footer-brand-mark" href={window.isSimple() ? "#/home" : "/"} data-cursor="hover"
+      <a className="footer-brand-mark" href={window.isSimple() ? "#/home" : "/#room"} data-cursor="hover"
          onClick={(e) => { e.preventDefault(); go("home"); }}>
         Alston <span className="italic">Shi</span>
       </a>
