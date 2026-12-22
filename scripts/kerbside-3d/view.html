@@ -1,0 +1,8 @@
+<!doctype html><body style="margin:0;background:#cfd6da"><script src="/three.min.js"></script><script src="/kerbside-3d.js"></script><script>
+const q=new URLSearchParams(location.search),W=innerWidth,H=innerHeight,R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(W,H);document.body.append(R.domElement);
+const night=+q.get('n')||0;R.setClearColor(night?0x1a2027:0xcfd6da);const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(+q.get('f')||24,W/H,.1,400);cam.up.set(0,0,1);
+(async()=>{const K=await window.Kerb3D.load(THREE,'/models3d.bin');K.G.uNight.value=night;const g=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:night?0x272d35:0xb9bfc3}));sc.add(g);
+const P=(q.get('p')||'14,12,5').split(',').map(Number),L=(q.get('l')||'0,0,1.5').split(',').map(Number);cam.position.set(...P);cam.lookAt(...L);cam.updateMatrixWorld();K.G.uEye.value.copy(cam.position);
+const mat=()=>{const m=K.solid(THREE);return m};(q.get('m')||'').split(',').filter(Boolean).forEach((t,i)=>{const o=new THREE.Mesh(K.geo[t],mat());o.position.x=i*(+q.get('gap')||9);sc.add(o);});const list=(q.get('t')||'').split(',').filter(Boolean);list.forEach((t,i)=>{const b=K.bus(t,q.get('s')||'83',!!q.get('lo'));b.position.y=-i*5;b.userData.u.uDoor.value=+q.get('d')||0;b.userData.u.uBend.value=+q.get('b')||0;b.userData.u.uSteer.value=+q.get('st')||0;b.userData.u.uInd.value.set(+q.get('il')||0,+q.get('ir')||0);b.userData.u.uBrake.value=+q.get('br')||0;b.traverse(o=>o.frustumCulled=false);sc.add(b);});
+R.render(sc,cam);document.title='ok';})();
+</script>

@@ -1,0 +1,19 @@
+3D models of Kerbside (/bus): made in Blender 5.2, drawn by bus/kerbside-3d.js.
+
+- `bus.py` (single-decker, double-decker, bendy; each also as a simple version for far away) and `scenery.py` (three trees, street lamp, bus stop):
+  `blender -b -P bus.py -- <outdir>` writes `models3d.bin`; `gzip -9n` it to `bus/models3d.bin.gz`. Shading (how much sky each corner sees) is worked out in the script and stored per corner.
+- `live-buses.js`: `glide`/`settle` soft start and stop, `animate` wheels, doors, brake lights, indicators, `stance` both axles on the road, `stopScene` the shelter. `trees.js` uses the same file.
+- If the file can't be read, the old box models are used. `?old3d=1` shows them on purpose.
+- Test: `serve.py` (private preview with live data, read only), `cam.js` (pictures, frame rate), `film.js` (clip), `view.html` + `shot.js` (models alone).
+- On release: raise the version everywhere it stands (APP_VERSION, sw.js, all `?v=`), also in `kerbside-3d.js` (`URL_`).
+
+The 3D city (buildings, ground, roads, water, elevated tracks), drawn by bus/city3d.js:
+
+- `city_tex.py`: facades, roofs and ground surfaces modelled in Blender and rendered straight on as repeating tiles (`<name>.png` + `<name>_m.png`: black = takes the building's own colour, grey = fixed colour, white = glass). `city_props.py`: roof objects (lift room, tank, cooling units, solar rows, condensers, mast) -> `props.json`. `city_pack.py <tiles> <out>`: packs them into `city-512.webp`, `city-256.webp`, `city-mask.webp` (order = `LAYER` in the worker). All go to `bus/city/`.
+  `blender -b -P city_tex.py -- tex [only,these]`, `blender -b -P city_props.py -- city/props.json`, `python city_pack.py tex city`.
+- `mkworker.py` puts `mvt.js` (tile reader), earcut (ISC licence, npm `earcut` 3.3.0 `dist/earcut.min.js`) and `worker.src.js` together into `bus/city3d-worker.js`. Change `worker.src.js`, not the result.
+- The worker reads the same OpenFreeMap tiles as the map. Footprints, heights, wall colours (where mapped), block numbers, pools, courts, crossings are OpenStreetMap's. Window pattern, roof shape and roof objects are chosen from size, height and surroundings: an illustration, not a survey.
+- `city3d.js`: `sg-ground` (from zoom 13.6; the map's white roads fade out between 14.7 and 15.6) and `sg-city`. Shadows: a picture per tile holding the height up to which each spot is in shadow, plus a finer one around the middle. `City3D.focus(map, [lng, lat])`: buildings in front of the followed bus or the open stop sink. A hidden part of a bus shines through faintly (`ghost` in live-buses.js).
+- Anything missing or failing: the old flat map comes back by itself. Slow device: fewer pieces, then the old map for that visit (`sg-city-off` in sessionStorage). `?old3d=1` shows the old map and old models.
+- Tests: `city.js` (pictures and frame rate of given places, no buses needed), `robust.js` (theme | 2d | nopics | noworker | notiles | old | zoom | slowphone), `cityfilm.js` (clip), `wtest.js` (worker alone).
+- On release also raise `V` in `city3d.js`.
