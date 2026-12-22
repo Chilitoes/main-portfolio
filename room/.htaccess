@@ -1,0 +1,12 @@
+# The camera models: packed numbers, they shrink well on the way.
+<IfModule mod_deflate.c>
+  <Files "gear.bin">
+    SetOutputFilter DEFLATE
+  </Files>
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  <FilesMatch "\.(bin|dat|glb)$">
+    ExpiresDefault "access plus 1 year"
+  </FilesMatch>
+</IfModule>
