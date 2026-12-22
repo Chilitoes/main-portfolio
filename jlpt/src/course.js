@@ -648,16 +648,24 @@
     J.append(main, head, el('div', { class: 'narrow stack' }, retry,
       el('p', { class: 'fine', text: t('mistakesNote', { n: live.length }) }),
       el('div', { class: 'list', id: 'mistake-list' }, items.map(({ it, m }) => el('div', { class: 'row-static mistake', 'data-id': it.id },
-        el('span', { class: 'rl-main' }, it.type === 'eorder' ? el('b', { lang: 'ja', text: snippet(it) }) : el('b', { lang: 'en', class: 'en', text: snippet(it) }),
+        el('span', { class: 'rl-main' }, rowText(it),
           el('span', { class: 'fine', text: `${J.lvName(m.lv, true)} · ${t('type_' + (m.q || it.type))} · ${when(m.t)}` })))))));
   };
+  // A row's text: the Japanese sentence or picture description, else English, else the question type's name.
+  function rowText(it) {
+    const ja = it.type === 'eorder' ? it.jq : it.type === 'elpic' ? it.scene : '';
+    if (ja) return el('b', { lang: 'ja', text: ja });
+    const en = snippet(it);
+    return en ? el('b', { lang: 'en', class: 'en', text: en }) : el('b', { text: t('type_' + it.type) });
+  }
   function snippet(it) {
-    if (it.type === 'eorder') return it.jq;
     if (it.type === 'edict') return it.t;
     if (it.type === 'emean') return it.w;
     if (it.type === 'espell') return it.say;
+    if (it.type === 'elpair') return it.ch.join(' / ');                     // it.say is the answer
+    if (it.type === 'elresp') return (it.lines.slice(-1)[0] || {}).t;       // the line to reply to
     if (it.qt) return it.qt;
     if (it.conv) return it.q.map(plain).join(' ');
-    return plain(it.q) || it.id;
+    return plain(it.q);
   }
 })();
