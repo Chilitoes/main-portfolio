@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.3.1";
+const APP_VERSION = "1.4.0";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -5421,8 +5421,8 @@ class GLMap {
     return this;
   }
   // Centre `ll` in the visible strip between `top` and `bottom` (px insets).
-  focusIn(ll, { top = 0, bottom = 0 } = {}) {
-    this._gl.easeTo({ center: _toLngLat(ll), padding: { top, bottom, left: 0, right: 0 }, duration: 400 });
+  focusIn(ll, { top = 0, bottom = 0 } = {}, zoom = null) {
+    this._gl.easeTo({ center: _toLngLat(ll), padding: { top, bottom, left: 0, right: 0 }, ...(zoom == null ? { duration: 400 } : { zoom: zoom - 1, duration: 900 }) });
   }
   invalidateSize() { this._gl.resize(); return this; }
   getContainer() { return this._el; }
@@ -5478,7 +5478,7 @@ function _sgCreateMap(el, center, zoom) {
 
 // Centre a point in the visible part of a live map (between search bar and
 // bottom sheet on phones; plain centre in the landscape side-panel layout).
-function _mapFocus(m, viewId, latlng) {
+function _mapFocus(m, viewId, latlng, zoom) {
   if (!m) return;
   const c = m.getContainer().getBoundingClientRect();
   const view = $(viewId);
@@ -5490,11 +5490,12 @@ function _mapFocus(m, viewId, latlng) {
     // Use the sheet's target height (--sheet-h), not its on-screen top: it may
     // still be sliding after a snap.
     const sheetH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sheet-h")) || (c.bottom - sh.top);
-    m.focusIn(latlng, covered ? { top: Math.max(0, sb.bottom - c.top), bottom: Math.max(0, Math.min(c.height - 120, c.bottom - (innerHeight - sheetH))) } : {});
+    m.focusIn(latlng, covered ? { top: Math.max(0, sb.bottom - c.top), bottom: Math.max(0, Math.min(c.height - 120, c.bottom - (innerHeight - sheetH))) } : {}, zoom);
     return;
   }
   let y = c.height / 2;
   if (covered) y = ((sb.bottom - c.top) + (sh.top - c.top)) / 2;
+  if (zoom != null) { m.setView(m.unproject(m.project(_toLL(latlng), zoom).add([0, c.height / 2 - y]), zoom), zoom, { animate: true }); return; }
   const target = m.project(_toLL(latlng)).add([0, c.height / 2 - y]);
   m.panTo(m.unproject(target), { animate: true, duration: 0.4 });
 }
@@ -6422,6 +6423,7 @@ const CP = {
   busy: false,
   saved: [],            // the user's saved carparks (server-synced, live lots merged in)
 };
+const CP_ZOOM = 18.2;   // how close the map comes when a carpark is opened
 const CP_AGENCY = { HDB: "HDB", URA: "URA", LTA: "LTA" };
 
 // LTA sends HDB carparks in capitals ("BLK 270/271 ALBERT CENTRE"); title-
@@ -6555,6 +6557,8 @@ function _cpRenderList(list, d) {
 async function _cpOpen(id) {
   const prev = CP.sel;
   CP.sel = id;
+  CP.focused = null;
+  if (!prev && _cpMap) { const c = _cpMap.getCenter(); CP.before = { lat: c.lat, lng: c.lng, zoom: _cpMap.getZoom() }; }
   if (prev && CP.items.has(prev)) _cpPutPin(CP.items.get(prev));
   const cp = CP.items.get(id);
   if (cp) _cpShowDetail(cp, null);
@@ -6583,7 +6587,11 @@ async function _cpRefreshDetail() {
 function _cpShowDetail(cp, d) {
   _cpPutPin(cp);
   const m = CP.pins.get(cp.id);
-  if (m) { m.setZIndexOffset(1000); _cpFocus(m.getLatLng()); }
+  if (m) {
+    m.setZIndexOffset(1000);
+    // Fly in once when it is opened; the refresh every minute leaves the map alone.
+    if (CP.focused !== cp.id) { CP.focused = cp.id; _cpFocus(m.getLatLng(), Math.max(_cpMap.getZoom(), CP_ZOOM)); }
+  }
   const lots = [
     ["car", "Car lots"], ["motorcycle", "Motorcycle lots"], ["heavy", "Heavy vehicle lots"],
   ].filter(([k]) => cp.lots?.[k] != null);
@@ -6623,7 +6631,7 @@ function _cpShowDetail(cp, d) {
     </div>`;
 }
 
-function _cpFocus(latlng) { _mapFocus(_cpMap, "view-carpark", latlng); }
+function _cpFocus(latlng, zoom) { _mapFocus(_cpMap, "view-carpark", latlng, zoom); }
 
 // ── Saved carparks (account-synced; see /api/saved-carparks) ──
 function _cpIsSaved(id) { return CP.saved.some((c) => c.id === id); }
@@ -6698,6 +6706,9 @@ function _cpBack() {
   if (prev && CP.items.has(prev)) { _cpPutPin(CP.items.get(prev)); CP.pins.get(prev)?.setZIndexOffset(0); }
   hide($("cp-detail")); show($("cp-nearby"));
   _snapSheet("mid");
+  // Back out to where you were, so the carparks around are in view again.
+  if (CP.before && _cpMap) _cpFocus(CP.before, CP.before.zoom);
+  CP.before = null;
 }
 
 // Search (debounced; stale responses from earlier keystrokes are dropped).

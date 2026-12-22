@@ -8,7 +8,7 @@
    the map's vector tiles into geometry. If anything here can't run, the old
    flat map with plain blocks stays. ?old3d=1 shows that version too. */
 (() => {
-  const V = "1.3.1", MIN_Z = 13.55, Z = 14, NT = 1 << Z, ORIGIN = { lat: 1.3521, lng: 103.8198 }, RAD = Math.PI / 180, R = 6371000;
+  const V = "1.4.0", MIN_Z = 13.55, Z = 14, NT = 1 << Z, ORIGIN = { lat: 1.3521, lng: 103.8198 }, RAD = Math.PI / 180, R = 6371000;
   let old = false; try { old = /[?&]old3d=1/.test(performance.getEntriesByType("navigation")[0]?.name || location.href); } catch {}
   const small = Math.min(screen.width, screen.height) < 600, weak = (navigator.deviceMemory || 8) < 4, MAX_TILES = weak ? 4 : small ? 7 : 14, SIZE = weak ? 256 : 512;
   const SUN = (() => { const v = [-.6, .8, 1.4], l = Math.hypot(...v); return v.map((x) => x / l); })();      // east, south, up

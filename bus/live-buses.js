@@ -336,6 +336,8 @@
       let b = LB.buses.find((o) => !keep.has(o) && o.svc === w.svc && o.stop === w.stop && Math.abs(o.eta - w.eta) < 150)
            || LB.buses.find((o) => !keep.has(o) && !o.leaving && o.svc === w.svc && o.pos && Math.hypot(o.pos.x - w.pt.x, o.pos.y - w.pt.y) < 250);
       if (!b) { b = { id: ++_uid, svc: w.svc, born: now }; LB.buses.push(b); }
+      if (!b.look) b.look = lookFor(w, b);
+      b.look.at = now; b.look.lat = w.bus.lat ?? b.look.lat; b.look.lng = w.bus.lng ?? b.look.lng;
       // Without GPS there's nothing new to learn about *where* a bus we're
       // already showing is — only when it'll arrive — so keep it where it's
       // drawn and re-time the rest of its trip (no correction, no jump).
@@ -345,7 +347,7 @@
       if (b.path !== p || (b.sDisp != null && Math.abs(b.sDisp - s0) > 800)) b.sDisp = null;
       Object.assign(b, {
         stop: w.stop, path: p, s0, t0: now, eta: w.eta, gps: w.gps,
-        type: w.bus.type === "DD" ? "DD" : w.bus.type === "BD" ? "BD" : "SD",
+        type: busType(w.bus), load: w.bus.load || "",
       });
       plan(b);
       keep.add(b);
@@ -365,6 +367,22 @@
     LB.buses.filter((b) => !keep.has(b)).forEach(dropBus);
     LB.buses = LB.buses.filter((b) => keep.has(b));
     await ensureDrawing();
+  }
+
+  // Which of the three designs a bus gets, and which people are on it. LTA
+  // doesn't say what model is coming, so it is a free choice, but a bus keeps
+  // its look: also when you open another stop it is heading to.
+  const LOOKS = [];
+  const busType = (bus) => bus.type === "DD" ? "DD" : bus.type === "BD" ? "BD" : "SD";
+  function lookFor(w, b) {
+    const type = busType(w.bus), now = Date.now(), { lat, lng } = w.bus;
+    for (let i = LOOKS.length - 1; i >= 0; i--) if (now - LOOKS[i].at > 6 * 60000) LOOKS.splice(i, 1);
+    const used = new Set(LB.buses.filter((o) => o !== b).map((o) => o.look));
+    const near = lat == null ? null : LOOKS.filter((l) => l.svc === w.svc && l.type === type && l.lat != null && !used.has(l)).map((l) => [Math.hypot((l.lat - lat) * 111000, (l.lng - lng) * 111000), l]).filter(([d]) => d < 900).sort((p, q) => p[0] - q[0])[0];
+    if (near) return near[1];
+    const n = [0, 0, 0]; for (const o of LB.buses) if (o !== b && o.look?.type === type) n[o.look.design - 1]++;
+    const least = Math.min(...n), free = [1, 2, 3].filter((d) => n[d - 1] === least), look = { svc: w.svc, type, design: free[Math.floor(Math.random() * free.length)], seed: Math.random(), at: now, lat, lng };
+    LOOKS.push(look); return look;
   }
 
   function dropBus(b) { b.chip?.remove(); b.chip = null; if (b.obj) { LB.three?.scene.remove(b.obj); LB.three?.K?.drop(b.obj); b.obj = null; } }
@@ -697,7 +715,7 @@
 
   function busObject(b) {
     const { THREE, scene, mat, models, K } = LB.three;
-    if (K) { const g = K.bus(b.type, b.svc); g.traverse((o) => { o.frustumCulled = false; }); scene.add(g); return g; }
+    if (K) { const g = K.bus(b.type, b.svc, false, b.look?.design, b.look?.seed); g.traverse((o) => { o.frustumCulled = false; }); scene.add(g); return g; }
     const m = models[b.type];
     const g = new THREE.Group();
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(m.len + 2.2, 4.4),
@@ -755,7 +773,7 @@
         }
         for (const b of allBuses()) {
           if (!b.pos || b.hidden) { if (b.obj) b.obj.visible = false; continue; }
-          if (!b.obj || b.obj.userData.type !== b.type) { if (b.obj) { T.scene.remove(b.obj); K?.drop(b.obj); } b.obj = busObject(b); }
+          if (!b.obj || b.obj.userData.type !== b.type || (K && b.look && b.obj.userData.design !== b.look.design)) { if (b.obj) { T.scene.remove(b.obj); K?.drop(b.obj); } b.obj = busObject(b); }
           b.obj.visible = true;
           if (K) {
             // Off the screen: nothing to draw. Small on the screen: the simple version of the model.
@@ -772,7 +790,8 @@
               const up = Math.round(px * ((b.type === "DD" ? 4.5 : 3.2) * Math.sin(pt) + 0.42 * K.head[b.type].len * Math.abs(Math.cos(rel - Math.PI / 2)) * Math.cos(pt) * 0.5) - 8);
               if (c && b.lift !== up) { b.lift = up; } if (c) c.style.marginTop = `${-Math.max(0, Math.min(up, 150))}px`;
             }
-            K.pose(b.obj, { door: a.door, steer: st.steer, bend: st.bend, roll: a.roll, brake: a.brake, left: a.left ? blink : 0, right: a.right ? blink : 0, alpha: b.leaving ? leaveFade(b, now) : 1, low });
+            K.pose(b.obj, { door: a.door, steer: st.steer, bend: st.bend, roll: a.roll, brake: a.brake, left: a.left ? blink : 0, right: a.right ? blink : 0, alpha: b.leaving ? leaveFade(b, now) : 1, low, load: b.load,
+              crowd: !low && (LB.sel === b.id || LB.follow === b.id || (len > 95 && !window.City3D?.state(map)?.level)) });   // people: only where you can see them
             continue;
           }
           b.obj.position.set(b.pos.x, b.pos.y, 0);
@@ -809,6 +828,7 @@
           if (K.G.uGhost.value < 1) ghost(T, true);
         }
         T.renderer.clearDepth();
+        if (T.ghosts) outline(T);
         T.renderer.render(T.scene, T.camera);
         if (city) { if (K.G.uGhost.value < 1) ghost(T, false); K.G.uGhost.value = 1; }
       },
@@ -820,6 +840,12 @@
     const f = LB.follow && allBuses().find((x) => x.id === LB.follow);
     const p = f?.pos ? f.pos : LB.stopObj?.visible && LB.stopAt; if (!p) return null;
     const c = fromXY(p.x, p.y, LB.ref); return [c.lng, c.lat];
+  }
+  // Before the see-through pass: only how far away the outside is, so that seats and people don't shine through the roof.
+  function outline(T) {
+    const back = [];
+    T.scene.traverseVisible((o) => { if (!o.isMesh || !Array.isArray(o.material)) return; const [m, glass] = o.material; if (!m.colorWrite) return; m.colorWrite = false; back.push(() => { m.colorWrite = true; }); if (glass) { glass.visible = false; back.push(() => { glass.visible = true; }); } });
+    T.renderer.render(T.scene, T.camera); for (const f of back) f();
   }
   // Second pass, for the part of a bus behind a building: see-through, no signs or shadows.
   function ghost(T, on) {
@@ -1108,7 +1134,7 @@
     LB.rideStarting = false;
     if (!path || path.pts.length < 2) return;
     const at = b.pos ? rideProject(path, b.pos.x, b.pos.y).s : path.stops[path.from]?.s || 0;
-    const bus = { id: ++_uid, svc: b.svc, type: b.type, isRide: true, obj: b.obj, pos: rideAt(path, at) };
+    const bus = { id: ++_uid, svc: b.svc, type: b.type, look: b.look, load: b.load, isRide: true, obj: b.obj, pos: rideAt(path, at) };
     b.obj = null;
     dropBus(b);
     LB.buses = LB.buses.filter((x) => x !== b);
@@ -1144,7 +1170,7 @@
         if (bb.lat == null) continue;
         const [x, y] = toXY(bb.lat, bb.lng, LB.ref);
         const pr = rideProject(R.path, x, y);
-        if (pr.dist < 120 && Math.abs(pr.s - R.sDisp) < 800 && (!best || Math.abs(pr.s - R.sDisp) < Math.abs(best - R.sDisp))) best = pr.s;
+        if (pr.dist < 120 && Math.abs(pr.s - R.sDisp) < 800 && (!best || Math.abs(pr.s - R.sDisp) < Math.abs(best - R.sDisp))) { best = pr.s; R.bus.load = bb.load || ""; }
       }
       if (best != null && LB.ride === R) R.anchor = { s: best, t: Date.now() };
     } catch { /* keep going on the estimate */ }
