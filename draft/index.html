@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="data:,">
 <!-- the opening is the one of the site: same style sheet, same markup, same timing (app.jsx, ApertureIris) -->
-<link rel="stylesheet" href="/intro.css"><link rel="stylesheet" href="style.css?v=20261222h"></head>
+<link rel="stylesheet" href="/intro.css"><link rel="stylesheet" href="style.css?v=20261222i"></head>
 <body>
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="iris" class="iris-overlay iris-intro" aria-hidden="true">
@@ -20,7 +20,7 @@
 </div>
 <!-- simple mode is the existing homepage; a plain link, so it works from the first moment -->
 <a id="skip" href="/#/home">Skip to simple mode</a>
-<script src="intro.js?v=20261222h"></script>
+<script src="intro.js?v=20261222i"></script>
 <div id="wait" aria-hidden="true"><div class="ivf-af"><span class="b tl"></span><span class="b tr"></span><span class="b bl"></span><span class="b br"></span><span class="dot"></span><span class="ivf-af-tag">AF</span></div></div>
 <header>
   <a class="brand" href="#top">Alston <i>Shi</i></a>
@@ -36,20 +36,22 @@
   <section id="osaka" data-h="300"><div class="cap low scrim" data-in=".08" data-out=".34"><h2>Osaka, after dark.</h2></div><div class="cap low scrim" data-in=".82" data-out="1.02"><h2>Dotonbori after dark</h2><p>Reflections breaking apart in the canal — every shop sign trying to outshout the next.</p><div class="exif" data-of="0"></div></div></section>
   <section id="camera" data-h="640"><div class="cap low side" data-in=".26" data-out=".47"><h2 class="quote">I don't look for extraordinary places.</h2><p class="quote">I look for ordinary places at extraordinary moments.</p></div></section>
   <section id="room" data-h="430"><div class="cap low scrim" data-in=".30" data-out=".82"><h2>Stories from the road and closer to home.</h2><p>I travel with a camera the way other people keep a journal — to slow things down and pay attention.</p></div></section>
-  <section id="pixels" data-h="320"><div class="cap low scrim" data-in=".56" data-out=".84"><h2>Every pixel is a photograph.</h2><p>All 109 are from the archive. Tap one to open it.</p></div></section>
-  <section id="japan" data-h="360"></section>
-  <section id="china" data-h="190"></section>
-  <section id="taiwan" data-h="190"></section>
-  <section id="end" data-h="300"></section>
+  <section id="pixels" data-h="350"><div class="cap low scrim" data-in=".42" data-out=".80"><h2>Every pixel is a photograph.</h2><p>All 109 are from the archive. Tap one to open it.</p></div></section>
+  <section id="japan" data-h="290"></section>
+  <section id="china" data-h="135"></section>
+  <section id="taiwan" data-h="135"></section>
+  <section id="end" data-h="270"></section>
 </main>
 <div id="label" class="cap low" aria-live="polite"><h2></h2><p class="place"></p><div class="exif"></div><a class="open" data-page href="/#/archive"></a></div>
 <div id="jump"><button id="again" type="button" aria-expanded="false" aria-controls="parts"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 4v6h6M4.6 10a8 8 0 1 1-.5 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Replay</span></button>
   <nav id="parts" aria-label="Go to a part" hidden><p>Go back to</p><ol></ol></nav></div>
+<button id="look" type="button"><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><path d="M17 32c0-4 6.7-7 15-7s15 3 15 7-6.7 7-15 7M36 34.5 31.500 39l4.5 4.5"/></svg><span>Look around the room</span></button>
+<div id="roam"><span></span><button type="button">Back to the panels</button></div>
 <div id="pull" aria-hidden="true"><svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="28"/><circle class="v" cx="32" cy="32" r="28" pathLength="1"/><path d="M32 22v19M24 34l8 8 8-8"/></svg><span></span></div>
 <nav id="panels" aria-label="Other pages">
   <a href="/#/archive" data-panel="archive"><span>Archive</span></a><a href="/#/about" data-panel="about"><span>About</span></a><a href="/#/contact" data-panel="contact"><span>Contact</span></a>
 </nav>
 <p id="credit">© 2026 Alston Shi. All rights reserved. Night lights: NASA Black Marble. Streets and buildings: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. The city, the camera and the room are 3D models. Every photograph is mine.</p>
 <div id="view" role="dialog" aria-modal="true" aria-label="Photo" hidden><img id="big" alt=""><p id="cap"></p><button type="button" class="x" aria-label="Close photo">Close</button></div>
-<script type="module" src="app.js?v=20261222h"></script>
+<script type="module" src="app.js?v=20261222i"></script>
 </body></html>

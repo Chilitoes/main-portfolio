@@ -57,3 +57,9 @@ Seventh round (2026-12-22): an album instead of the walk through the room, red, 
 - The room starts at the last pixel. Wall: `WALL`, one photograph each for Japan, China and Taiwan (`BAKED`: their light files l1, l4, l7). The other light files are not used at the moment.
 - No viewfinder over the first photograph any more. While loading there is a link to simple mode (`#skip`), which is the existing homepage; the button in the header goes there too. The still page remains for Reduce Motion and browsers without WebGL.
 - Tests: `act6.js` jobs 6 (skip) and 7 (album, seams, pixels), `stress.js` (repeated loads).
+
+Eighth round (2026-12-22): more photographs behind the pixels, looking around the room, shorter country part.
+- Pixels: all steps in `zoomPx` are relative to the size of a pixel at the start (`k_`). The photographs appear when about 19 stand side by side, and `zoomAt` is slower there.
+- `RM` in `app.src.js`: at the end a second choice, `#look`, moves into the room. Scroll or drag turns the head, a click on the floor walks there (arrow keys too), photographs and panels open. The page itself does not scroll meanwhile.
+- Back wall: `BACK`, three photographs with their own light `lbk.webp` (part `bk` of `room4.py`, made by `r8bake.py`). Loaded only at the end of the page.
+- Tests: `act6.js` jobs 8 and 9, `look.js` (pictures of the free look).
