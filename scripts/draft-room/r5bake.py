@@ -1,0 +1,3 @@
+s=open('/mnt/hdd/scratch/room4/room4.py').read()
+s=s.replace("k=int(PART)\n","k=99 if PART in('sw','st') else int(PART)\nif k==99:\n    t=PART=='st'; w=1.02 if t else 2.45; h=w*844/390 if t else w*900/1440; g=.20 if t else .34; y0=2.42 if t else 2.46\n    for i in(-1,0,1): area((W-.56,5.6+i*(w+g),y0+h/2+.17),(0,math.radians(-38),0),.10,w*.6,(1,.80,.56),30,math.radians(160)); area((W-.42,5.6+i*(w+g),y0),(0,math.pi/2,0),h*.8,w*.8,(1,.88,.74),7)\n",1).replace("if k<len(PH):","if k==99: pass\nelif k<len(PH):",1).replace("np.save(OUT+f'l{k}.npy',a)","np.save(OUT+f'l{PART}.npy',a)")
+open('/mnt/hdd/scratch/room4/room5.py','w').write(s)

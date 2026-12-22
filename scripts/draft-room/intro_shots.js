@@ -1,0 +1,6 @@
+// the loading screen at a few moments, with a slowed network so that the waiting state shows too.  usage: intro_shots.js <url>
+const { chromium } = require('/home/alston/playwright-project/node_modules/playwright');
+(async () => { const b = await chromium.launch({ channel: 'chromium', args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu', '--disable-vulkan-surface'] }); await new Promise((r) => setTimeout(r, 1500));
+  for (const [n, W, H] of [['w', 1440, 810], ['m', 390, 844]]) { const p = await (await b.newContext({ viewport: { width: W, height: H }, isMobile: W < 600, hasTouch: W < 600 })).newPage(); const err = []; p.on('pageerror', (e) => err.push(e.message)); await p.route('**/seq/**', async (r) => { await new Promise((q) => setTimeout(q, n === 'w' ? 2500 : 0)); r.continue(); });
+    const t0 = Date.now(); await p.goto(process.argv[2], { waitUntil: 'commit' }); const L = n === 'w' ? [450, 800, 1700, 3000, 3900] : [500, 1800, 2700]; for (const t of L) { const d = t - (Date.now() - t0); if (d > 0) await p.waitForTimeout(d); await p.screenshot({ path: `shots/i${n}-${t}.jpg`, type: 'jpeg', quality: 85 }); } await p.waitForTimeout(2500); const g = await p.evaluate(() => [getComputedStyle(document.querySelector('#iris')).display, window.__intro.playing]); console.log(n, g, err); }
+  await b.close(); })();

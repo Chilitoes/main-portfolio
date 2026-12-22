@@ -26,3 +26,15 @@ Fourth round (2026-12-22): no blur anywhere, and the text of the site.
   The city of the 3D scene already shows through the clouds while the map still zooms, so the view never goes blank. `pj.py` writes `path.json` for the page.
 - Photos in the room dissolve in place. `draft/focus` and the sequences `aw at` are out of the repo (last in 558a95a); the host still has them.
 - After the scroll: stories, archive (all 109, filter by country), about, contact form (same Formspree form as contact.jsx), footer. Text comes from the live site. `join.js`, `full.js`: pictures of these parts.
+
+Fifth round (2026-12-22): the page is only the home; Archive, About and Contact are the existing pages.
+- `city8.py` (made from `city7.py` by `mk8.py`; that one from `city6.py` by `mk7.py`) with `near8.py`: detailed streets by the canal. There is no screen any more. The place, direction and lens of the photograph were found by laying
+  real footprints over it (`pose.py`, `cast.py`): standing on Dotonboribashi, looking east, so the runner is on the right (south bank). `walls8.py` measures the buildings in the photograph and puts them up as boxes that carry the photograph,
+  projected from that place. `path8.py` flies there. Render with `run8.sh`, then `post9.sh w1|w2|t1|t2` writes `draft/seq`.
+- On the page (`cityS` in `app.src.js`) the sharp photograph is laid over the street in the same way, from picture 58 on: each ray finds its point in the depth picture, and that point its place in the photograph. At picture 83 the view is exactly the photograph;
+  the lens narrows on the way (49 to 40 degrees), so it fills any window without stretching.
+- All other signs and the rooms behind the windows are drawn by `signs7.py`.
+- Loading: `draft/intro.js` is the opening of the site (`ApertureIris` in app.jsx, styles from `/intro.css`) without React. The lens opens when the first pictures are there. It sets `as-intro-seen`, so the other pages do not play it again.
+- Photo details: `notes.json`. Camera, lens, settings and day come from the original files (Immich); places from phone photos taken at the same hour. No coordinates are published. The clock of the X100V was 15 hours behind, corrected.
+- Right-hand wall: pictures of the existing pages (`draft/panels`, taken with `pages.js`; take them again when those pages change) lit by `ls{w,t}.webp` (`r5bake.py` makes the bake script from `room4.py`). The links lie exactly over the panels;
+  a click flies into the panel and then opens the page. After the last photo the camera makes one turn to that wall.
