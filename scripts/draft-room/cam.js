@@ -72,5 +72,7 @@ export function makeCamera(R, gltf, grain, photo) {
     pU.al.value = 1 - sm(.17, .27, u); pU.vg.value = mix(1, .10, sm(0, .10, u)); disc.visible = u < .28; const h = mix(st.ph, Math.max(st.ph, 2 * RD * 1.03), sm(0, .13, u)); pU.s.value.set(1 / (h * 1.5), 1 / h); bU.open.value = sm(.80, .92, u);
   };
   sc.environmentIntensity = 1; size(1.7);
-  return { sc, cam, size, pose, G, angle, open: () => bU.open.value };
+  // the whole camera once more, for the desk of the album
+  const copy = () => { pose(.73); return [inn.clone(true), iC, uR]; };
+  return { sc, cam, size, pose, copy, G, angle, open: () => bU.open.value };
 }

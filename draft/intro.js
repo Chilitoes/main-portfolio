@@ -1,7 +1,7 @@
 // The opening of the site (app.jsx, ApertureIris) without React: viewfinder, focus lock, three photos, then the lens opens.
 // It is the loading screen here: the lens opens only when the first pictures have arrived.
 (() => {
-  const $ = (s) => document.querySelector(s), box = $('#iris'), ring = $('#ring'), stage = $('#stage'), fstop = $('#fstop');
+  const $ = (s) => document.querySelector(s), box = $('#iris'), ring = $('#ring'), stage = $('#stage'), fstop = $('#fstop'), exit = $('#skip');
   const mm = (q) => matchMedia(q).matches, reduce = mm('(prefers-reduced-motion: reduce)'), n = mm('(max-width: 900px), (hover: none)') ? 5 : 7, plain = new URLSearchParams(location.search).has('simple');
   const nav = performance.getEntriesByType('navigation')[0], back = !!nav && nav.type === 'back_forward';      // coming back: only the lens, not the whole opening
   const th = Math.tan(Math.PI / n), G = (i) => `<g transform="rotate(${i * 360 / n})"><g class="p">`;
@@ -11,7 +11,7 @@
   const sine = (t) => .5 - .5 * Math.cos(Math.PI * t);
   const run = (f) => { cancelAnimationFrame(raf); let last = null, t = 0; const tick = (now) => { if (last != null) t += Math.min(40, Math.max(0, now - last)); last = now; if (f(t) !== false) raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); };
   let ready = false, skip = false, done, got = 0, seen = 0; const opened = new Promise((r) => { done = r; });
-  const hide = () => { box.style.display = 'none'; box.classList.remove('iris-intro'); done(); };
+  const hide = () => { exit.hidden = true; box.style.display = 'none'; box.classList.remove('iris-intro'); done(); };
   window.__intro = { opened, back, ready() { ready = true; got = 1; }, load(p) { got = Math.max(got, Math.min(.99, p)); }, get playing() { return box.style.display !== 'none'; },
     close(then) { if (reduce) return then(); box.style.display = ''; stage.style.display = fstop.style.display = 'none'; const from = open; apply(from); run((t) => { const r = Math.min(1, t / 180); apply(from * (1 - sine(r))); if (r >= 1) { then(); return false; } }); },
     // shut, change the picture behind it, open again
@@ -27,7 +27,7 @@
   run((t) => {
     const to = Math.min(got, skip ? 1 : t / MIN); seen += Math.max(0, to - seen) * (1 - Math.exp(-(t - at) / 90)); at = t; if (to >= 1 && seen > .992) seen = 1; const n100 = Math.floor(seen * 100 + 1e-6); if (num.textContent !== String(n100)) { num.textContent = n100; bar.style.transform = `scaleX(${seen})`; }
     while (k < STEP.length && seen >= STEP[k][0]) stage.classList.add(STEP[k++][1]); if (seen >= 1 && !full) { full = t; stage.classList.add('ivf-locked'); }
-    if (out == null) { if (ready && full && t >= full + (back || skip ? 60 : 420)) { out = t; stage.classList.add('ivf-out'); } else { stage.classList.toggle('hold', t > 700 && !full && k === 0); return; } }
+    if (out == null) { if (ready && full && t >= full + (back || skip ? 60 : 420)) { out = t; exit.hidden = true; stage.classList.add('ivf-out'); } else { stage.classList.toggle('hold', t > 700 && !full && k === 0); return; } }
     const q = t - out; if (q < 150) { fstop.style.opacity = Math.min(1, q / 150).toFixed(3); return; }
     stage.classList.add('ivf-gone'); const r = Math.min(1, (q - 150) / 850); apply(sine(r)); fstop.style.opacity = (r < .65 ? 1 : Math.max(0, 1 - (r - .65) / .3)).toFixed(3); if (r >= 1) { hide(); return false; }
   });

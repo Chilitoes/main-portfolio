@@ -49,3 +49,11 @@ Sixth round (2026-12-22): the way down is drawn live; no stored pictures of the 
 - `cam.js`: the camera turns once by 360 degrees while it comes apart and closes again, then through the lens. Materials are computed in the unturned camera.
 - Scrolling: a spring without overshoot. Replay button with ten parts (`PARTS`, pictures `draft/jump` from `thumbs.sh`). At the end, keep pulling and let go: the archive opens (`pulling`, `letGo`).
 - Tests: `act.js` and `act6.js` (behaviour), `bench.js` (time per picture), `perf.js`, `size.js`, `film.js`. The old sequence `bw bt` and maps `m0-m4` are out of the repo (last in ac4303d); the host still has them.
+
+Seventh round (2026-12-22): an album instead of the walk through the room, red, green and blue pixels, one photograph per country.
+- `book.js`: the album on the desk, drawn live (own scene, one lamp with shadow). The lens opens on the right page (`BOOK[1]`), the view goes back until the whole book lies there, one page turns (`bend`, by arc length, so nothing on it is stretched),
+  then straight into the photograph below (`BOOK[3]`). The camera model from `cam.js` lies beside it (`copy`). Near a photograph the page shows the file itself, so page and pixels meet without a step.
+- Pixels (`pxS`): the photograph becomes cells, every cell three bars (red, green, blue), and behind the bars appear the 109 photographs. `draft/px/map.png` is now made from `Japan/IMG_6090` (`prep6.py px` with that file).
+- The room starts at the last pixel. Wall: `WALL`, one photograph each for Japan, China and Taiwan (`BAKED`: their light files l1, l4, l7). The other light files are not used at the moment.
+- No viewfinder over the first photograph any more. While loading there is a link to simple mode (`#skip`), which is the existing homepage; the button in the header goes there too. The still page remains for Reduce Motion and browsers without WebGL.
+- Tests: `act6.js` jobs 6 (skip) and 7 (album, seams, pixels), `stress.js` (repeated loads).
