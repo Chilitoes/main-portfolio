@@ -1,7 +1,7 @@
 3D models of Kerbside (/bus): made in Blender 5.2, drawn by bus/kerbside-3d.js.
 
 - `bus.py` (single-decker, double-decker, bendy; each also as a simple version for far away) and `scenery.py` (three trees, street lamp, bus stop):
-  `blender -b -P bus.py -- <outdir>` writes `models3d.bin`; `gzip -9n` it to `bus/models3d.bin.gz`. Shading (how much sky each corner sees) is worked out in the script and stored per corner.
+  `blender -b -P bus.py -- <outdir>` writes `models3d.bin`; `gzip -9n` it to `bus/buses3d.bin.gz`. Shading (how much sky each corner sees) is worked out in the script and stored per corner.
 - `live-buses.js`: `glide`/`settle` soft start and stop, `animate` wheels, doors, brake lights, indicators, `stance` both axles on the road, `stopScene` the shelter. `trees.js` uses the same file.
 - If the file can't be read, the old box models are used. `?old3d=1` shows them on purpose.
 - Test: `serve.py` (private preview with live data, read only), `cam.js` (pictures, frame rate), `film.js` (clip), `view.html` + `shot.js` (models alone).
@@ -18,3 +18,11 @@ The 3D city (buildings, ground, roads, water, elevated tracks), drawn by bus/cit
 - Tests: `city.js` (pictures and frame rate of given places, no buses needed), `robust.js` (theme | 2d | nopics | noworker | notiles | old | zoom | slowphone), `cityfilm.js` (clip), `wtest.js` (worker alone).
 - On release also raise `V` in `city3d.js`. Put new files online in a first push, then the page that uses them (the upload takes minutes).
 - Where a map piece is missing its neighbours melt into the plain map (`rim`); pieces in view load first (`want`, `seen`).
+
+## Three designs per bus, and the people on board
+- `bus.py` `STYLES`: 1 rounded, 2 square with separate windows, 3 swept electric (solar roof; the single-decker has three doors). Built as `SD`, `SD2`, `SD3`, `SDlo`, ... LTA doesn't say which model is coming, so `lookFor` in `live-buses.js` picks the design least on show; a bus keeps it (matched by service and place) when you refresh or open another stop.
+- `person()` in `bus.py` makes eight figures; the header of the model file lists the seats and standing places. `crowd()` in `kerbside-3d.js` puts a dressed figure on each place; drawing the first n of a shuffled list fills the bus, seats first.
+- How many (`aboard`): LTA's crowd level, three steps, no count. SEA 30-65% of the seats, SDA all seats and a quarter to half of the standing places, LSD everything, unknown nobody (only the driver).
+- `outline()` in `live-buses.js`: depth first, so that the see-through pass (bus behind a building) doesn't show the inside through the roof.
+- Pack: `gzip -9 -c out/models3d.bin > bus/buses3d.bin.gz` (format "KB3E", see `pack()`).
+- Tests: `crowd.js` (picture with a given type and crowd level), `people.js` (time to make the people, level changes, designs stay), `cp.js` (car park zoom).

@@ -1,0 +1,12 @@
+const { chromium, webkit } = require('/home/alston/playwright-project/node_modules/playwright');
+(async()=>{ const [,,out,w,h,eng]=process.argv, ph=+w<600, b=eng==='webkit'?await webkit.launch():await chromium.launch({channel:'chromium',args:['--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks','--use-angle=vulkan','--enable-features=Vulkan','--ignore-gpu-blocklist','--enable-gpu','--disable-vulkan-surface']}), p=await (await b.newContext({viewport:{width:+w,height:+h},isMobile:ph,hasTouch:ph,deviceScaleFactor:1})).newPage();
+ p.on('pageerror',e=>console.log(out,'ERR',e.message)); const st=()=>p.evaluate(()=>{const g=_cpMap._gl,c=g.getCenter();return `z ${g.getZoom().toFixed(2)} @${c.lng.toFixed(4)},${c.lat.toFixed(4)} pitch ${g.getPitch()} sel ${CP.sel}`});
+ await p.goto(process.env.BASE); await p.waitForTimeout(3000); await p.getByText('Parking',{exact:true}).first().click(); await p.waitForFunction(()=>_cpMap&&document.querySelector('#cp-list [data-cp]'),null,{timeout:20000}); await p.waitForTimeout(2000);
+ console.log(out,'before',await st()); await p.screenshot({path:`shots/${out}-0.jpg`,type:'jpeg',quality:85});
+ await p.locator('#cp-list [data-cp]').nth(1).click();
+ const tr=[]; for(let i=0;i<7;i++){ await p.waitForTimeout(200); tr.push(await p.evaluate(()=>_cpMap._gl.getZoom().toFixed(2))); } await p.waitForTimeout(3000);
+ console.log(out,'opened',await st(),'zoom steps',tr.join(' '));
+ console.log(out,'pin vs middle of free map', await p.evaluate(()=>{const m=CP.pins.get(CP.sel),q=_cpMap._gl.project(_toLngLat(m.getLatLng())),s=document.querySelector('#view-carpark .arr-sheet').getBoundingClientRect();return JSON.stringify([Math.round(q.x),Math.round(q.y),'sheet top',Math.round(s.top),'left',Math.round(s.left),Math.round(s.right)])}));
+ await p.screenshot({path:`shots/${out}-1.jpg`,type:'jpeg',quality:85});
+ await p.evaluate(()=>{_cpMap._gl.panBy([60,0],{duration:0})}); const a=await st(); await p.evaluate(()=>_cpRefreshDetail()); await p.waitForTimeout(1200); console.log(out,'after refresh map left alone:',a===await st());
+ await p.locator('#cp-back').click(); await p.waitForTimeout(1800); console.log(out,'back',await st()); await b.close(); })().catch(e=>console.log('FAIL',e.message.slice(0,300)));

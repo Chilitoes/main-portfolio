@@ -1,0 +1,12 @@
+const { chromium } = require('/home/alston/playwright-project/node_modules/playwright');
+(async()=>{ const b=await chromium.launch({channel:'chromium',args:['--use-angle=vulkan','--enable-features=Vulkan','--ignore-gpu-blocklist','--enable-gpu','--disable-vulkan-surface']}), p=await (await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2})).newPage(); p.on('pageerror',e=>console.log('ERR',e.message));
+ let load='SEA'; await p.route('**/api/arrivals/*',async r=>{const q=await r.fetch(),j=await q.json();for(const s of j.services||[])for(const u of s.buses||[])u.load=load;await r.fulfill({response:q,json:j});});
+ await p.goto(process.env.BASE+'?stop=01012'); await p.waitForFunction(()=>window.LiveBuses?._state.buses.some(x=>x.pos&&!x.hidden),null,{timeout:20000}); await p.waitForTimeout(1500);
+ console.log('make people ms', await p.evaluate(()=>{const K=Kerb3D,o=[];for(const t of ['SD','DD','BD'])for(const d of [1,2,3]){const a=performance.now(),g=K.bus(t,'1',false,d,.4);K.pose(g,{door:0,steer:0,roll:0,brake:0,left:0,right:0,alpha:1,low:false,load:'LSD'});o.push(t+d+':'+(performance.now()-a).toFixed(0));K.drop(g);}return o.join(' ')}));
+ const L=()=>p.evaluate(()=>LiveBuses._state.buses.map(x=>x.svc+x.type+(x.look?.design)+':'+x.look?.seed.toFixed(3)));
+ const a=await L(); await p.evaluate(()=>LiveBuses.focusBus(LiveBuses._state.buses.find(x=>x.pos&&!x.hidden).id)); await p.waitForTimeout(2500);
+ const n=()=>p.evaluate(()=>{const b=LiveBuses._state.buses.find(x=>x.id===LiveBuses._state.follow);return b?b.load+' '+b.obj.userData.n:'none'}); console.log('people',await n()); load='LSD'; await p.evaluate(()=>refreshStop('01012')); await p.waitForTimeout(1500); console.log('after change +1.5s',await n()); await p.waitForTimeout(9000); console.log('+10s',await n());
+ const same=(x,y)=>{const Y=new Set(y);return x.filter(v=>Y.has(v)).length+'/'+x.length}; console.log('same look after refresh',same(a,await L()));
+ await p.evaluate(()=>loadStop('01013')); await p.waitForTimeout(1500); await p.evaluate(()=>loadStop('01012')); await p.waitForTimeout(3500); console.log('same look after other stop and back',same(a,await L()));
+ console.log('designs now',await p.evaluate(()=>{const c={};LiveBuses._state.buses.forEach(b=>{const k=b.type+b.look.design;c[k]=(c[k]||0)+1});return JSON.stringify(c)}), 'gpu', await p.evaluate(()=>JSON.stringify(LiveBuses._state.three.renderer.info.memory)));
+ await b.close(); })().catch(e=>console.log('FAIL',e.message.slice(0,300)));
