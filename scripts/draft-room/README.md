@@ -19,3 +19,10 @@ Third round (2026-12-22): nothing plays stored frames near the photo any more, s
 - The Dotonbori photo is drawn live and focused with `draft/focus/0-11.webp`. Camera: `cam3.py` + `cam3x.py` export `draft/cam3.glb`, drawn live by `cam.js`; the whole body comes apart. Viewfinder and shutter are gone.
 - Pixels: `prep6.py px` makes `draft/px` (96x96 cells, each one of 109 portfolio photos). The zoom ends on one cell, which is the first Japan photo of the room.
 - `smooth.js <url> <from> <to> <px>` measures how even the picture moves per scroll step; `film.js` records the page at 60 fps. The old sequences `cw ct kw kt` are out of the repo (last in 7b45aab); the host still has them.
+
+Fourth round (2026-12-22): no blur anywhere, and the text of the site.
+- The flight (`city6.py`, places in `path6.py` / `path7.py`): the photograph stands over the canal as a lit screen and the camera flies up to it until it fills the window. 127 pictures per format in
+  `draft/seq/bw` (16:9) and `bt` (1:2), each with a depth picture `d<n>.webp` (`post6.py`, `post7.sh`). For every place in between, the page follows each ray to the surface in the two nearest pictures (`find` in app.src.js).
+  The city of the 3D scene already shows through the clouds while the map still zooms, so the view never goes blank. `pj.py` writes `path.json` for the page.
+- Photos in the room dissolve in place. `draft/focus` and the sequences `aw at` are out of the repo (last in 558a95a); the host still has them.
+- After the scroll: stories, archive (all 109, filter by country), about, contact form (same Formspree form as contact.jsx), footer. Text comes from the live site. `join.js`, `full.js`: pictures of these parts.

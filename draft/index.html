@@ -4,31 +4,56 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=20261222d"></head>
+<link rel="stylesheet" href="style.css?v=20261222e"></head>
 <body>
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="load" aria-live="polite"><span id="pct">0</span></div>
 <header>
   <a class="brand" href="#top">Alston Shi</a>
-  <nav aria-label="Jump to">
-    <a href="#camera">Camera</a><a href="#japan">Japan</a><a href="#china">China</a><a href="#taiwan">Taiwan</a><a href="#end">Contact</a>
+  <nav id="nav" aria-label="Main">
+    <a href="#japan">Japan</a><a href="#china">China</a><a href="#taiwan">Taiwan</a><a href="#archive">Archive</a><a href="#about">About</a><a href="#contact">Contact</a>
   </nav>
   <button id="play" type="button">Play</button>
+  <button id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
   <button id="simple" type="button">Simple view</button>
 </header>
 <div id="veil"></div>
 <main>
-  <section id="top" data-h="65"><div class="cap hero" data-out=".36"><h1>Alston <i>Shi</i></h1><p>Travel photographer based in Singapore, shooting across Asia since 2020.</p><span class="hint">Scroll</span></div></section>
-  <section id="osaka" data-h="160"><div class="cap low scrim" data-in=".10" data-out=".42"><h2>Osaka, after dark.</h2></div><img class="still" src="/images/Japan/IMG_5583-960.webp" alt="Dotonbori canal in Osaka at night"></section>
-  <section id="camera" data-h="420"><div class="cap low side" data-in=".50" data-out=".70"><h2>Then the light goes in.</h2><p>Keep scrolling to follow it through the glass.</p></div></section>
-  <section id="room" data-h="150"><div class="cap low scrim" data-in=".20" data-out=".74"><h2>Inside the camera.</h2><p>A dark room, and one photograph for light. When the photo changes, the room changes with it.</p></div></section>
-  <section id="pixels" data-h="250"><div class="cap low scrim" data-in=".40" data-out=".80"><h2>Every pixel is a photograph.</h2><p>Tap one to open it.</p></div></section>
-  <section id="japan" data-h="460"><div class="cap low scrim" data-in=".38" data-out=".99"><h2>Japan</h2><p class="count"><b data-count="Japan"></b> photographs</p><button type="button" class="open" data-country="Japan">Open Japan</button></div><img class="still" src="/images/Japan/DSC_0516-960.webp" alt="Mount Fuji behind a pagoda"></section>
-  <section id="china" data-h="360"><div class="cap low scrim" data-in=".04" data-out=".99"><h2>China</h2><p class="count"><b data-count="China"></b> photographs</p><button type="button" class="open" data-country="China">Open China</button></div><img class="still" src="/images/China/IMG_6010-960.webp" alt="A street in China at sunset"></section>
-  <section id="taiwan" data-h="360"><div class="cap low scrim" data-in=".04" data-out=".99"><h2>Taiwan</h2><p class="count"><b data-count="Taiwan"></b> photographs</p><button type="button" class="open" data-country="Taiwan">Open Taiwan</button></div><img class="still" src="/images/Taiwan/DSCF4224-960.webp" alt="Taipei at sunset"></section>
-  <section id="end" data-h="280"><div class="cap low scrim" data-in=".80" data-out="9"><h2>Say hello.</h2><p>New photos go up on Instagram first.</p><span class="row"><a class="open" href="https://www.instagram.com/alstonsjpeg/" target="_blank" rel="noopener">@alstonsjpeg</a><a class="loop" href="#top">Start over</a></span><p class="credit">Night lights: NASA Black Marble. Streets and buildings: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Two night maps were redrawn with AI; the city and the camera are 3D models. Every photograph is mine.</p></div></section>
+  <section id="top" data-h="65"><div class="cap hero" data-out=".36"><h1>Alston <i>Shi</i></h1><p>I photograph places. I photograph people. Sometimes both at once.</p><span class="hint">Scroll</span></div></section>
+  <section id="osaka" data-h="200"><div class="cap low scrim" data-in=".08" data-out=".34"><h2>Osaka, after dark.</h2></div><div class="cap low scrim" data-in=".82" data-out="1.02"><h2>Dotonbori after dark</h2><p>Reflections breaking apart in the canal — every shop sign trying to outshout the next.</p></div><img class="still" src="/images/Japan/IMG_5583-960.webp" alt="Dotonbori canal in Osaka at night"></section>
+  <section id="camera" data-h="420"><div class="cap low side" data-in=".50" data-out=".70"><h2 class="quote">I don't look for extraordinary places.</h2><p class="quote">I look for ordinary places at extraordinary moments.</p></div></section>
+  <section id="room" data-h="150"><div class="cap low scrim" data-in=".20" data-out=".74"><h2>Stories from the road and closer to home.</h2><p>I travel with a camera the way other people keep a journal — to slow things down and pay attention.</p></div></section>
+  <section id="pixels" data-h="250"><div class="cap low scrim" data-in=".40" data-out=".80"><h2>Every pixel is a photograph.</h2><p>All 109 are from the archive. Tap one to open it.</p></div></section>
+  <section id="japan" data-h="460"><div class="cap low scrim" data-in=".38" data-out=".99"><h2>Japan</h2><p class="count"><b data-count="Japan"></b> photographs</p><p class="now"></p><button type="button" class="open" data-country="Japan">Open Japan</button></div><img class="still" src="/images/Japan/DSC_0516-960.webp" alt="Mount Fuji behind a pagoda"></section>
+  <section id="china" data-h="360"><div class="cap low scrim" data-in=".04" data-out=".99"><h2>China</h2><p class="count"><b data-count="China"></b> photographs</p><p class="now"></p><button type="button" class="open" data-country="China">Open China</button></div><img class="still" src="/images/China/IMG_6010-960.webp" alt="A street in China at sunset"></section>
+  <section id="taiwan" data-h="360"><div class="cap low scrim" data-in=".04" data-out=".99"><h2>Taiwan</h2><p class="count"><b data-count="Taiwan"></b> photographs</p><p class="now"></p><button type="button" class="open" data-country="Taiwan">Open Taiwan</button></div><img class="still" src="/images/Taiwan/DSCF4224-960.webp" alt="Taipei at sunset"></section>
+  <section id="end" data-h="280"><div class="cap low scrim" data-in=".80" data-out="9"><h2>The photo is what stays.</h2></div></section>
 </main>
+<div id="site">
+  <section id="stories">
+    <figure class="wide"><button type="button" data-photo="Japan/IMG_0544" aria-label="Open photo: Canal Boat, Kyoto"><img src="/images/Japan/IMG_0544-960.webp" loading="lazy" width="960" height="1440" alt="A boat on a canal under cherry blossom in Kyoto"></button><figcaption><h2>Canal in spring</h2><p>Kyoto in April — the boat moving slowly enough to count the petals on the water.</p></figcaption></figure>
+    <figure class="wide flip"><button type="button" data-photo="China/IMG_9089" aria-label="Open photo: Temple Incense"><img src="/images/China/IMG_9089-960.webp" loading="lazy" width="960" height="1440" alt="Incense smoke in a temple in China"></button><figcaption><h2>Temple incense</h2><p>Smoke and afternoon light. The kind of room where you remember to be quiet.</p></figcaption></figure>
+  </section>
+  <section id="archive"><h2>Browse by country</h2><div class="tiles"><button type="button" class="open tile" data-country="Japan"><img src="/images/Japan/IMG_0496-480.webp" loading="lazy" alt=""><span>Japan <i>50</i></span></button><button type="button" class="open tile" data-country="China"><img src="/images/China/IMG_6010-480.webp" loading="lazy" alt=""><span>China <i>36</i></span></button><button type="button" class="open tile" data-country="Taiwan"><img src="/images/Taiwan/DSCF4224-480.webp" loading="lazy" alt=""><span>Taiwan <i>14</i></span></button><button type="button" class="open tile" data-country="Malaysia"><img src="/images/Malaysia/DSCF1058-480.webp" loading="lazy" alt=""><span>Malaysia <i>3</i></span></button><button type="button" class="open tile" data-country="Singapore"><img src="/images/Singapore/IMG_6462-480.webp" loading="lazy" alt=""><span>Singapore <i>1</i></span></button><button type="button" class="open tile" data-country="Brunei"><img src="/images/Brunei/IMG_7949-480.webp" loading="lazy" alt=""><span>Brunei <i>5</i></span></button></div>
+    <p class="soon">Korea and Indonesia are coming soon.</p><button type="button" class="open" data-country="All">View all 109</button></section>
+  <section id="about"><img class="me" src="/images/alston%20shi/_MG_5717-960.webp" loading="lazy" alt="Portrait of Alston Shi">
+    <div><h2>About</h2><p>I'm a travel and editorial photographer based in Singapore. Since 2020 I've been making pictures across Asia — temple courtyards in China, cherry-blossom streets in Japan, night markets and quiet corners most people walk past without a second look.</p><p>I shoot people too: events, portraits, the moments worth holding onto. Different subjects, same instinct. I travel with a camera the way other people keep a journal — to slow things down and pay attention.</p><p>The work is really about proximity. I don't look for extraordinary places; I look for ordinary ones at extraordinary moments — and try to get close enough that you stop being a tourist and start being a witness.</p>
+    <h3>Gear</h3><ul><li>Canon EOS R6 Mark III</li><li>Fujifilm X100V</li><li>Fujifilm X-T30</li><li>iPhone 17 Pro Max</li><li>Tamron 24-70mm f/2.8 G2</li><li>Canon EF 70-300mm f/4-5.6L IS USM</li></ul></div></section>
+  <section id="contact"><div><h2>Contact</h2><p>Available for travel, editorial, and event shoots.</p>
+      <dl><dt>Email</dt><dd><a href="mailto:alstonjpeg@gmail.com">alstonjpeg@gmail.com</a></dd><dt>Based in</dt><dd>Singapore — available worldwide</dd><dt>Instagram</dt><dd><a href="https://www.instagram.com/alstonsjpeg/" target="_blank" rel="noopener">@alstonsjpeg</a></dd></dl></div>
+    <form id="form" novalidate>
+      <label for="f-name">Name</label><input id="f-name" name="name" autocomplete="name" required aria-describedby="name-e"><span class="err" id="name-e" role="alert"></span>
+      <label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" required aria-describedby="email-e"><span class="err" id="email-e" role="alert"></span>
+      <label for="f-project">Project type <i>optional</i></label><input id="f-project" name="project" placeholder="Editorial, travel, event">
+      <div class="two"><div><label for="f-time">Timeline <i>optional</i></label><input id="f-time" name="timeline" placeholder="e.g. Aug 2026"></div><div><label for="f-budget">Budget range <i>optional</i></label><input id="f-budget" name="budget"></div></div>
+      <label for="f-message">Message</label><textarea id="f-message" name="message" rows="5" required placeholder="Tell me about your project: location, vision, anything useful" aria-describedby="message-e"></textarea><span class="err" id="message-e" role="alert"></span>
+      <input class="trap" type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button type="submit">Send message</button><p id="note" aria-live="polite">Replies within 48 hours.</p>
+    </form></section>
+  <footer><p>© 2026 Alston Shi. All rights reserved.</p><p class="links"><a class="loop" href="#top">Back to the start</a><a href="/personal/">Digital portfolio</a><a href="/apps/">Apps</a></p>
+    <p class="credit">Night lights: NASA Black Marble. Streets and buildings: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Two night maps were redrawn with AI; the city and the camera are 3D models. Every photograph is mine.</p></footer>
+</div>
 <div id="view" role="dialog" aria-modal="true" aria-label="Photo" hidden><img id="big" alt=""><p id="cap"></p><button type="button" class="x" aria-label="Close photo">Close</button></div>
-<div id="country" role="dialog" aria-modal="true" aria-labelledby="ctitle" hidden><div class="bar"><h2 id="ctitle"></h2><button type="button" class="x" aria-label="Close and go back">Back</button></div><div id="grid"></div></div>
-<script type="module" src="app.js?v=20261222d"></script>
+<div id="country" role="dialog" aria-modal="true" aria-labelledby="ctitle" hidden><div class="bar"><h2 id="ctitle"></h2><button type="button" class="x" aria-label="Close and go back">Back</button></div><div id="chips" role="group" aria-label="Country"></div><div id="grid"></div></div>
+<script type="module" src="app.js?v=20261222e"></script>
 </body></html>
