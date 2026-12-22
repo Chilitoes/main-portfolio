@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.2.79";
+const APP_VERSION = "1.3.0";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -5389,6 +5389,7 @@ class GLMap {
       container: el, style, center: _toLngLat(center), zoom: zoom - 1,
       pitch: SG_PITCH, maxPitch: 70, attributionControl: false,
       dragRotate: true, touchPitch: true, pitchWithRotate: true, fadeDuration: 0,
+      canvasContextAttributes: { antialias: devicePixelRatio < 2 },   // smooth edges on ordinary screens; dense ones don't need it
     });
     this._gl.touchZoomRotate.enableRotation();
     // Overlays can be added once the style itself has loaded (tiles may still

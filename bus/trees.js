@@ -4,8 +4,10 @@
    trees are scattered inside those polygons: a jittered grid, dense in woods
    and sparser in parks and grass, seeded by position so the same trees come
    back every time (they don't reshuffle as you pan). Drawn with three.js
-   (loaded on demand, shared with live-buses.js) as instanced low-poly rain
-   trees — a trunk and a round canopy — in a MapLibre custom layer under the
+   (loaded on demand, shared with live-buses.js) as instanced low-poly trees
+   of three kinds made in Blender (models3d.bin through kerbside-3d.js; simple
+   shapes built here if that file can't be loaded), each with a soft shadow on
+   the ground, in a MapLibre custom layer under the
    buses, depth-tested so buildings hide them. Only from zoom 15, capped in
    number, and rebuilt when the map stops moving. Attaches to every MapLibre
    map in the app (app.js's _sgGLMaps). */
@@ -132,6 +134,14 @@
         }
       }
     }
+    // With the 3D city: its own spots (lawns between the blocks, gardens, parks), which keep clear of buildings.
+    const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), far = Math.min(1500, 700 * Math.pow(2, 16 - map.getZoom()) + 250);
+    const spots = window.City3D?.trees(map, cx, cy, far);
+    if (spots && spots.length) {
+      const max = (Math.min(screen.width, screen.height) < 600 ? 1500 : 3200) - out.length, th = Math.min(1, max / (spots.length / 2));
+      for (let i = 0; i < spots.length; i += 2) { const x = spots[i], y = spots[i + 1], a = hash(Math.round(x), Math.round(y)); if (a > th) continue; const b = hash(Math.round(y) + 3, Math.round(x) - 8); out.push({ x, y, s: 0.62 + 0.6 * b, r: a * 91, c: (a * 17.3) % 1, k: 0 }); }
+      return out;
+    }
     // Parks and woods: gather every candidate first, then thin them evenly to the budget, so a big
     // wood (MacRitchie) gets a lighter forest everywhere instead of one full tile and bare tiles beside it.
     const cand = [];
@@ -208,6 +218,23 @@
     const glow = new THREE.PlaneGeometry(9, 9); glow.translate(2.35, 0, 0.08);
     return { body: merge([pole, arm, base]), head, glow };
   }
+  // Leaves take the colour of their tree, bark keeps its own. The shade
+  // between the leaves was worked out in Blender.
+  const TREE_V = `attribute vec4 aCol; attribute vec4 aKind; varying vec3 vC, vN; varying float vA;
+    void main() { mat3 m = mat3(instanceMatrix); vN = normalize(m * normal); vA = aCol.a; vC = aKind.x > .5 ? instanceColor : aCol.rgb; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
+  const TREE_F = `precision highp float; uniform float uNight; varying vec3 vC, vN; varying float vA;
+    void main() { vec3 n = normalize(vN), s = normalize(vec3(-.6, -.8, 1.4)); float d = clamp(dot(n, s) * .62 + .38, 0., 1.), h = n.z * .5 + .5;
+      vec3 day = mix(vec3(.46, .50, .55), vec3(.80, .84, .86), h) * vA + vec3(.62, .58, .42) * d * d * smoothstep(.1, .7, vA), nt = mix(vec3(.42, .42, .46), vec3(.74, .80, .92), h) * vA;
+      gl_FragColor = vec4(vC * mix(day, nt, uNight), 1.); }`;
+  let _shadeTex = null;
+  function shadeTexture(THREE) {
+    if (_shadeTex) return _shadeTex;
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+    const x = cv.getContext("2d"), g = x.createRadialGradient(32, 32, 4, 32, 32, 32);
+    g.addColorStop(0, "rgba(20,34,24,.40)"); g.addColorStop(0.55, "rgba(20,34,24,.26)"); g.addColorStop(1, "rgba(20,34,24,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return (_shadeTex = new THREE.CanvasTexture(cv));
+  }
   let _glowTex = null;
   function glowTexture(THREE) {
     if (_glowTex) return _glowTex;
@@ -224,44 +251,69 @@
     let pending = null;
 
     async function rebuild() {
-      if (map.getZoom() < MIN_ZOOM) { if (T.mesh) T.mesh.visible = false; map.triggerRepaint(); return; }
-      if (T.mesh) T.mesh.visible = true;
-      if (!T.THREE) {
-        try { T.THREE = await window.SGLoadThree(); } catch { return; }
+      if (map.getZoom() < MIN_ZOOM) { T.off = true; map.triggerRepaint(); return; }
+      T.off = false;
+      // Set up once, even when two builds ask at the same time (slow phones).
+      T.boot ||= (async () => {
+        try { T.THREE = await window.SGLoadThree(); } catch { T.boot = null; return false; }
         const THREE = T.THREE;
         T.scene = new THREE.Scene();
         T.scene.add(new THREE.AmbientLight(0xffffff, 0.6));
         const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(-0.6, -0.8, 1.4); T.scene.add(sun);
         T.camera = new THREE.Camera();
+        T.K = window.Kerb3D && !window.Kerb3D.old ? await window.Kerb3D.load(THREE).catch(() => null) : null;
+        if (T.K) {
+          T.leaf = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { uNight: { value: 0 } } });
+          T.shadeGeo = new THREE.PlaneGeometry(10.5, 9); T.shadeGeo.translate(0.9, 1.2, 0.05);
+          T.shadeMat = new THREE.MeshBasicMaterial({ map: shadeTexture(THREE), transparent: true, depthWrite: false });
+        }
         T.geo = treeGeometry(THREE);
         T.mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.92 });
         T.lampGeo = lampGeometries(THREE);
         T.lampMat = new THREE.MeshLambertMaterial({ color: 0x8b9199 });
         T.headMat = new THREE.MeshBasicMaterial({ color: 0xdfe3e8 });
         T.glowMat = new THREE.MeshBasicMaterial({ map: glowTexture(THREE), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-        addLayer();
-      }
+        T.ok = true; addLayer(); return true;
+      })();
+      if (!await T.boot) return;
       const THREE = T.THREE, trees = scatter(map);
       const dark = glm._dark;
-      if (T.mesh) { T.scene.remove(T.mesh); T.mesh.dispose?.(); }
-      T.mesh = new THREE.InstancedMesh(T.geo, T.mat, Math.max(1, trees.length));
-      T.mesh.count = trees.length;
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1), col = new THREE.Color();
-      trees.forEach((t, i) => {
-        q.setFromAxisAngle(z, t.r);
-        m.compose(new THREE.Vector3(t.x, t.y, 0), q, new THREE.Vector3(t.s, t.s, t.s));
-        T.mesh.setMatrixAt(i, m);
+      for (const o of T.trees || []) { T.scene.remove(o); o.dispose?.(); }
+      T.trees = [];
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1), col = new THREE.Color(), one = new THREE.Vector3();
+      const plant = (geo, mat, list, tint, turn = true) => {
+        const o = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+        o.count = list.length; o.frustumCulled = false;
+        list.forEach((t, i) => {
+          q.setFromAxisAngle(z, turn ? t.r : 0);
+          m.compose(one.set(t.x, t.y, 0).clone(), q, new THREE.Vector3(t.s, t.s, t.s));
+          o.setMatrixAt(i, m);
+          if (tint) o.setColorAt(i, tint(t));
+        });
+        o.instanceMatrix.needsUpdate = true;
+        if (tint && !list.length) o.setColorAt(0, col.set(0xffffff));   // the shader needs the colour list even when it is empty
+        if (o.instanceColor) o.instanceColor.needsUpdate = true;
+        T.scene.add(o); T.trees.push(o);
+        return o;
+      };
+      if (T.K) {
+        // Near the middle of the map the full trees, further off (and zoomed out) the simple ones.
+        const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), near = map.getZoom() > 16.3 ? 230 : 0, kinds = [[], [], [], [], [], []];
+        for (const t of trees) kinds[(t.c < 0.55 ? 0 : t.c < 0.85 ? 1 : 2) + (Math.hypot(t.x - cx, t.y - cy) < near ? 0 : 3)].push(t);
+        T.leaf.uniforms.uNight.value = dark ? 1 : 0;
+        if (!dark) T.mesh = plant(T.shadeGeo, T.shadeMat, trees, null, false);
+        kinds.forEach((list, i) => { if (!list.length && i) return; T.mesh = plant(T.K.geo[`tree${i % 3}${i < 3 ? "" : "lo"}`], T.leaf, list, (t) => { const h = (t.c * 7.3) % 1; return col.setHSL(0.255 + 0.07 * h, dark ? 0.30 : 0.44, (dark ? 0.21 : 0.33) + 0.09 * ((t.c * 13.7) % 1)); }); });
+        T.count = trees.length;
+      } else {
         // canopy greens vary a little; the brown trunk is tinted the same way (barely visible)
-        col.setHSL(0.27 + 0.06 * t.c, dark ? 0.32 : 0.45, (dark ? 0.24 : 0.36) + 0.08 * t.c);
-        T.mesh.setColorAt(i, col);
-      });
-      T.mesh.instanceMatrix.needsUpdate = true;
-      if (T.mesh.instanceColor) T.mesh.instanceColor.needsUpdate = true;
-      T.scene.add(T.mesh);
+        T.mesh = plant(T.geo, T.mat, trees, (t) => col.setHSL(0.27 + 0.06 * t.c, dark ? 0.32 : 0.45, (dark ? 0.24 : 0.36) + 0.08 * t.c));
+        T.count = trees.length;
+      }
       // Street lights (+ lit heads and a pool of light on the road at night).
       for (const k of ["lamps", "heads", "glows"]) if (T[k]) { T.scene.remove(T[k]); T[k].dispose?.(); }
       const L = trees.lamps || [], n = Math.max(1, L.length);
-      T.lamps = new THREE.InstancedMesh(T.lampGeo.body, T.lampMat, n);
+      const lampK = T.K && T.K.geo[map.getZoom() > 16.3 ? "lamp" : "lamplo"];
+      T.lamps = new THREE.InstancedMesh(lampK || T.lampGeo.body, T.lampMat, n);
       T.heads = new THREE.InstancedMesh(T.lampGeo.head, T.headMat, n);
       T.glows = new THREE.InstancedMesh(T.lampGeo.glow, T.glowMat, n);
       T.lampMat.color.setHex(dark ? 0x5a6069 : 0x8b9199);
@@ -277,14 +329,14 @@
     }
 
     function addLayer() {
-      if (!T.THREE || map.getLayer("sg-trees")) return;
+      if (!T.ok || map.getLayer("sg-trees")) return;
       const layer = {
         id: "sg-trees", type: "custom", renderingMode: "3d",
         onAdd(_, gl) {
           if (!T.renderer) { T.renderer = new T.THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true }); T.renderer.autoClear = false; }
         },
         render(gl, args) {
-          if (!T.mesh || !T.mesh.visible || (!T.mesh.count && !T.lamps?.count)) return;
+          if (!T.mesh || T.off || (!T.count && !T.lamps?.count)) return;
           const THREE = T.THREE;
           const mc = maplibregl.MercatorCoordinate.fromLngLat([ORIGIN.lng, ORIGIN.lat], 0);
           const u = mc.meterInMercatorCoordinateUnits();
@@ -300,9 +352,18 @@
       map.addLayer(layer, map.getLayer("sg-live-buses") ? "sg-live-buses" : undefined);
     }
 
-    const schedule = () => { clearTimeout(pending); pending = setTimeout(rebuild, 350); };
-    map.on("moveend", schedule);
-    map.on("sourcedata", (e) => { if (e.sourceId === "openmaptiles" && e.isSourceLoaded) schedule(); });
+    // While the map keeps moving (following a bus) it never "ends": then plant
+    // again whenever it has gone far enough from the last time.
+    let at = null, fresh = 0;
+    const build = () => { clearTimeout(pending); pending = null; fresh = 0; const c = map.getCenter(); at = toXY(c.lng, c.lat); return rebuild(); };
+    const schedule = (news) => {
+      if (news === true) fresh ||= performance.now();   // new map tiles: their trees are missing until the next build
+      if (pending && at) { const c = map.getCenter(), [x, y] = toXY(c.lng, c.lat); if (Math.hypot(x - at[0], y - at[1]) > 140 || (fresh && performance.now() - fresh > 900)) { build(); return; } }
+      clearTimeout(pending); pending = setTimeout(build, 350);
+    };
+    map.on("moveend", () => schedule());
+    map.on("sourcedata", (e) => { if (e.sourceId === "openmaptiles" && e.isSourceLoaded) schedule(true); });
+    window.addEventListener("sgcity", (e) => { if (e.detail === map) schedule(true); });   // the 3D city got another piece
     map.on("style.load", () => { addLayer(); schedule(); });   // theme swap replaces the style
     if (map.isStyleLoaded()) schedule(); else map.once("idle", schedule);
   }
