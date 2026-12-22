@@ -1,0 +1,11 @@
+const { chromium } = require('/home/alston/playwright-project/node_modules/playwright');
+const O = '/mnt/hdd/scratch/combo/shots/', base = process.argv[2]; let bad = 0; const ok = (c, n, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n + ' ' + x); };
+(async () => {
+  const b = await chromium.launch({ channel: 'chromium', args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu', '--disable-vulkan-surface'] });
+  const open = async (o = {}, load = true) => { const c = await b.newContext({ viewport: { width: 1440, height: 810 }, ...o }), p = await c.newPage(); p.errs = []; p.bytes = 0; p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text().slice(0, 200))); p.on('response', (r) => { if (r.status() >= 400) p.errs.push(r.status() + r.url()); p.bytes += +r.headers()['content-length'] || 0; }); p.t0 = Date.now(); await p.goto(base); if (load) { await p.waitForFunction('window.__shot', null, { timeout: 60000 }); p.first = p.bytes; p.ms = Date.now() - p.t0; await p.waitForFunction('window.__shot.loaded', null, { timeout: 60000 }); } return p; };
+  const go = async (p, t) => { await p.evaluate((t) => window.__shot.go(t), t); await p.waitForTimeout(450); }, T = (p) => p.evaluate(() => window.__shot.T);
+  const jobs = [
+    async () => { const p = await open(); await p.waitForTimeout(1500); const r = await p.evaluate(async () => { const H = document.documentElement.scrollHeight - innerHeight, d = []; let last = performance.now(); const t0 = last, D = 36000; return new Promise((res) => { const f = (n) => { d.push([n - last, window.__shot.T]); last = n; const k = (n - t0) / D; scrollTo(0, H * Math.min(1, k)); k < 1 ? requestAnimationFrame(f) : res(d); }; requestAnimationFrame(f); }); }); const v = r.slice(2).map((x) => x[0]).sort((a, z) => a - z), long = r.filter((x) => x[0] > 34); ok(v[Math.floor(v.length * .98)] < 34, 'scroll through', `median ${v[v.length >> 1].toFixed(1)} ms, 98% under ${v[Math.floor(v.length * .98)].toFixed(1)} ms, ${long.length} of ${r.length} slow at ${long.map((x) => x[1].toFixed(2)).slice(0, 10)}`); },
+  ];
+  await Promise.all(jobs.map((j, i) => j().catch((e) => ok(false, 'job ' + i, e.message.slice(0, 300))))); console.log(bad ? bad + ' failed' : 'all passed'); await b.close();
+})();

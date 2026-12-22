@@ -80,3 +80,10 @@ body:not(.plain) .cap.low.scrim::before{height:70%;background:radial-gradient(80
 @media(max-width:760px){body:not(.plain) .cap.low.scrim::before{height:52%;background:linear-gradient(0deg,rgba(6,5,6,.92) 40%,rgba(6,5,6,0))}}
 /* camera stands still: captions only fade; on wide screens the text sits beside the photo, so it needs no dark patch */
 .cap{transform:none!important}@media(min-width:761px){body:not(.plain) #japan .cap::before,body:not(.plain) #china .cap::before,body:not(.plain) #taiwan .cap::before{background:linear-gradient(0deg,rgba(6,5,6,.6),rgba(6,5,6,0));height:30%}}
+
+/* zoom and camera */
+header::before{background:linear-gradient(rgba(8,8,10,.80),rgba(8,8,10,.42) 55%,rgba(8,8,10,0))}.plain #camera{display:none}
+#gl{background:#050608}.wait #load{opacity:1}.wait #load #pct{font-size:0}.wait #load #pct::after{content:"Loading";font-size:clamp(34px,4vw,56px)}
+.side::before{display:none}@media(min-width:761px){body:not(.plain) .cap.side{align-items:flex-end;padding-bottom:clamp(64px,13vh,140px)}body:not(.plain) .cap.side h2{white-space:normal;max-width:19rem}.cap.side>*{width:19rem}}
+@media(max-width:760px){body:not(.plain) .cap.side::before{display:block;height:44%;background:linear-gradient(0deg,rgba(6,5,6,.85),rgba(6,5,6,0))}}
+.cap .credit{margin-top:22px;font-size:13px;line-height:1.5;opacity:.72;max-width:34rem!important}.cap .credit a{all:unset;pointer-events:auto;text-decoration:underline;cursor:pointer}

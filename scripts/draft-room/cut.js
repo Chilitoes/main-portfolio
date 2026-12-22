@@ -1,0 +1,8 @@
+const { chromium } = require("/home/alston/playwright-project/node_modules/playwright");
+(async () => { const b = await chromium.launch({ channel: "chromium", args: ["--use-angle=vulkan","--enable-features=Vulkan","--ignore-gpu-blocklist","--enable-gpu","--disable-vulkan-surface"] });
+ await Promise.all([[1440,810,"d"],[390,844,"m"]].map(async ([w,h,tag]) => { const p = await b.newPage({ viewport:{width:w,height:h} }); await p.goto(process.argv[2]); await p.waitForFunction("window.__shot&&window.__shot.loaded",null,{timeout:55000});
+ const at = async (t) => { await p.evaluate((t)=>window.__shot.go(t),t); await p.waitForFunction(()=>{const s=window.__shot,i=s.info(),w=s.want();return s.T<2?i.city===w[0]:i.lens===w[1]},null,{timeout:3000}).catch(()=>console.log("late",t)); await p.evaluate((t)=>new Promise(r=>{window.__shot.go(t);requestAnimationFrame(()=>requestAnimationFrame(r))}),t); };
+ const grab = () => p.evaluate(()=>{const o=document.createElement("canvas");o.width=288;o.height=162;const x=o.getContext("2d");return new Promise(r=>requestAnimationFrame(()=>{x.drawImage(document.querySelector("#gl"),0,0,288,162);r([...x.getImageData(0,0,288,162).data])}))});
+ let L=null; const out=[]; for (let t=1.87;t<2.12;t+=.006){ await at(t); const g=await grab(); if(L){let d=0;for(let i=0;i<g.length;i++) if(i%4<3) d+=Math.abs(g[i]-L[i]); out.push(t.toFixed(3)+":"+(d/g.length*4/3).toFixed(1));} L=g; }
+ console.log(tag,out.join(" "));
+ for (const t of [1.914,1.93,1.95,2.049,2.06,2.08]) { await at(t); await p.waitForTimeout(150); await p.screenshot({path:`shots/cut-${tag}-${t}.png`}); } })); await b.close(); })();
