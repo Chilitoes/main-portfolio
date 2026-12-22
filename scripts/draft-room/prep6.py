@@ -3,7 +3,7 @@ import numpy as np,cv2,json,os,sys
 from PIL import Image,ImageOps
 from post import tone,srgb
 from post5 import disc
-W='/mnt/hdd/staging/wt/draft-room/'; O=W+'draft/'; IM=W+'images/'; os.makedirs(O+'focus',exist_ok=True); os.makedirs(O+'px',exist_ok=True)
+W='/mnt/hdd/staging/wt/draft-room/'; O=W+"room/"; IM=W+'images/'; os.makedirs(O+'px',exist_ok=True)
 LV=[1.5,2.4,3.6,5.2,7.4,10.4,14.5,20,28,39,54,75]; what=sys.argv[1]
 def lin(a): a=a/255.; return np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)
 if what=='focus':
@@ -19,8 +19,8 @@ if what=='px':
     for i,p in enumerate(L):
         t=ImageOps.fit(Image.open(IM+p['f']+'-480.webp').convert('RGB'),(TW,TH),Image.LANCZOS); A.paste(t,(i%C*TW,i//C*TH)); av.append(lin(np.asarray(t,np.float32)).mean((0,1)))
     A.save(O+'px/atlas.webp',quality=76,method=6); av=np.array(av); la=lambda v: np.cbrt(np.maximum(v,1e-5))
-    ph=lin(np.asarray(Image.open(IM+'Japan/IMG_5583-1920.webp').convert('RGB').resize((960,640),Image.LANCZOS),np.float32)); g=cv2.resize(ph.astype(np.float32),(N,N),interpolation=cv2.INTER_AREA)
-    fi=[p['f'] for p in L].index('Japan/DSC_0516'); me=[p['f'] for p in L].index('Japan/IMG_5583')
+    ph=lin(np.asarray(Image.open(IM+'Japan/IMG_6090-1920.webp').convert('RGB').resize((960,640),Image.LANCZOS),np.float32)); g=cv2.resize(ph.astype(np.float32),(N,N),interpolation=cv2.INTER_AREA)
+    fi=[p['f'] for p in L].index('Japan/DSC_0516'); me=[p["f"] for p in L].index("Japan/IMG_6090")
     # the pixel that is Mount Fuji: near the middle, and close in colour
     b=None
     for y in range(int(N*.36),int(N*.60)):
@@ -30,9 +30,9 @@ if what=='px':
     _,tx,ty=b; ix=np.zeros((N,N),int)-1; ix[ty,tx]=fi; rng=np.random.default_rng(4)
     # the 24 around it are different photos, landscape ones, from all three countries
     ok=[i for i,p in enumerate(L) if p['w']>p['h'] and i not in(fi,me)]; use=set()
-    ring=sorted([(max(abs(a),abs(c)),rng.random(),a,c) for a in range(-2,3) for c in range(-2,3) if a or c]); by={k:[i for i in ok if L[i]['c']==k] for k in('Japan','China','Taiwan')}; ks=['Japan','China','Taiwan']
+    ring=sorted([(max(abs(a),abs(c)),rng.random(),a,c) for a in range(-2,3) for c in range(-2,3) if a or c]); by={k:[i for i in ok if L[i]['c']==k] for k in("Japan","China","Taiwan","Hong Kong")}; ks=["Japan","China","Taiwan","Hong Kong"]
     for q,(_,_,a,c) in enumerate(ring):
-        cand=[i for i in (by[ks[q%3]] or ok) if i not in use] or [i for i in ok if i not in use]; i=min(cand,key=lambda i:np.abs(la(av[i])-la(g[ty+a,tx+c])).sum()+rng.random()*.5); use.add(i); ix[ty+a,tx+c]=i
+        cand=[i for i in (by[ks[q%4]] or ok) if i not in use] or [i for i in ok if i not in use]; i=min(cand,key=lambda i:np.abs(la(av[i])-la(g[ty+a,tx+c])).sum()+rng.random()*.5); use.add(i); ix[ty+a,tx+c]=i
     order=[(y,x) for y in range(N) for x in range(N) if ix[y,x]<0]; rng.shuffle(order)
     for y,x in order:
         s=np.abs(la(av)-la(g[y,x])).sum(1)+rng.random(len(L))*.22; s[fi]+=.4

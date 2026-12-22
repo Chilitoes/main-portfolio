@@ -32,11 +32,13 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 # The old static site (about.html etc.) was replaced by the hash-routed SPA;
 # without redirects, old inbound links and crawlers still landed on the
 # outdated copies. NE keeps the # literal in the Location header.
-RewriteRule ^about\.html$ /#/about [R=301,L,NE]
-RewriteRule ^contact\.html$ /#/contact [R=301,L,NE]
-RewriteRule ^portfolio\.html$ /#/archive [R=301,L,NE]
+RewriteRule ^about\.html$ /simple/#/about [R=301,L,NE]
+RewriteRule ^contact\.html$ /simple/#/contact [R=301,L,NE]
+RewriteRule ^portfolio\.html$ /simple/#/archive [R=301,L,NE]
 RewriteRule ^prototype-viewfinder\.html$ / [R=301,L]
 RewriteRule ^redesign(/.*)?$ / [R=301,L]
+# The 3D home was tried out at /draft. Not permanent, so that /draft can be used again.
+RewriteRule ^draft(/.*)?$ / [R=302,L]
 
 # ─── Compression ────────────────────────────────────────────────────────
 <IfModule mod_deflate.c>

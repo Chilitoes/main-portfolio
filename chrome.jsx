@@ -1,6 +1,8 @@
 // ============ Chrome: Nav, SideMeta, Footer, Lightbox ============
 
 function Nav({ route, go }) {
+  const simple = route === "home" || window.isSimple();
+  const homeHref = simple ? "#/home" : "/";
   const [menuOpen, setMenuOpen] = React.useState(false);
   const progressRef = React.useRef(null);
   const hamburgerRef = React.useRef(null);
@@ -70,7 +72,7 @@ function Nav({ route, go }) {
   return (
     <nav className={"nav" + (menuOpen ? " nav-open" : "")}>
       <div ref={progressRef} className="nav-progress" aria-hidden="true" />
-      <a className="nav-brand" href="#/home" data-cursor="hover"
+      <a className="nav-brand" href={homeHref} data-cursor="hover"
          onClick={(e) => { e.preventDefault(); go("home"); setMenuOpen(false); }}>
         Alston <span className="italic">Shi</span>
       </a>
@@ -92,7 +94,7 @@ function Nav({ route, go }) {
         <div className={"nav-links" + (menuOpen ? " open" : "")}>
           {links.map((l) => (
             <a key={l.id}
-               href={"#/" + l.id}
+               href={l.id === "home" ? homeHref : "#/" + l.id}
                className={"nav-link" + (route === l.id ? " active" : "")}
                data-cursor="hover"
                onClick={(e) => { e.preventDefault(); go(l.id); setMenuOpen(false); }}>
@@ -100,6 +102,7 @@ function Nav({ route, go }) {
             </a>
           ))}
           <span className="nav-sep" aria-hidden="true" />
+          {simple && <a href="/" className="nav-link nav-link-ext" data-cursor="hover" title="The 3D version of this home page">3D version</a>}
           <a href="/personal/" className="nav-link nav-link-ext" data-cursor="hover" title="Digital portfolio">
             Digital Portfolio <span className="ext-arrow" aria-hidden="true">↗</span>
           </a>
@@ -125,7 +128,7 @@ function SideMeta({ route }) {
 function Footer({ go }) {
   return (
     <footer className="site-footer site-footer-simple">
-      <a className="footer-brand-mark" href="#/home" data-cursor="hover"
+      <a className="footer-brand-mark" href={window.isSimple() ? "#/home" : "/"} data-cursor="hover"
          onClick={(e) => { e.preventDefault(); go("home"); }}>
         Alston <span className="italic">Shi</span>
       </a>

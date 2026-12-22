@@ -29,7 +29,7 @@ const camPhaseAt = (p) => (p < 0.2 ? 0 : p < 0.55 ? 1 : p < 0.78 ? 2 : 3);
 const CAM_LCD_FILE = "Japan/IMG_6090.JPG";
 // Pre-rendered stills (scripts/camera-stills.html) and part pins on the
 // exploded still, in % of the image.
-const CAM_STILL = (n) => `images/camera/r6-${n}`;
+const CAM_STILL = (n) => `/images/camera/r6-${n}`;
 const CAM_PINS = [
   { num: "01", label: "CMOS",     x: 49.0, y: 50.5 },
   { num: "02", label: "RF 24-70", x: 72.7, y: 58.5 },
@@ -1066,7 +1066,7 @@ function buildModel(maxAnisotropy = 4, onTexture) {
     // Sakura After Dark — night cherry blossoms over a canal, glowing
     // pink. An archive-only frame (not on the home page), reads vividly on
     // the small LCD. Max anisotropy keeps it sharp at glancing angles.
-    const photoTex = texLoader.load('images/Japan/IMG_6090-1920.webp', onTexture);
+    const photoTex = texLoader.load('/images/Japan/IMG_6090-1920.webp', onTexture);
     photoTex.colorSpace = THREE.SRGBColorSpace;
     photoTex.anisotropy = maxAnisotropy;
     photoTex.colorSpace = THREE.SRGBColorSpace;

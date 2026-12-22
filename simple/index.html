@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+  <!-- ── Content Security Policy ─────────────────────────────────
+       Restricts where scripts/styles/fonts/connections may come from.
+       'unsafe-inline' is kept for scripts because two inline blocks below
+       (the intro-skip check and TWEAK_DEFAULTS, which the edit host rewrites
+       on disk) can't carry a stable hash; React is self-hosted under /lib.
+       frame-ancestors is intentionally
+       omitted so the edit-mode host can still load the site in an iframe. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://formspree.io https://cloudflareinsights.com https://static.cloudflareinsights.com; form-action 'self' https://formspree.io; base-uri 'self'; object-src 'none'" />
+
+  <!-- ── Primary SEO ────────────────────────────────────────── -->
+  <!-- The plain version of the site, and the home of Archive, About and Contact.
+       The 3D home is /index.html, built from scripts/draft-room. -->
+  <title>Alston Shi — Travel &amp; Editorial Photographer | Singapore</title>
+  <meta name="description" content="Alston Shi is a Singapore-based travel and editorial photographer documenting people and places across Asia since 2020. Browse the archive of work from Japan, China, Taiwan, and beyond." />
+  <meta name="keywords" content="Alston Shi, alstonshi, alstonsjpeg, photographer Singapore, Singapore photography, travel photography, editorial photography, Japan photography, China photography, Taiwan photography, street photography, Asian travel photography, photographer portfolio" />
+  <meta name="author" content="Alston Shi" />
+  <meta name="application-name" content="Alston Shi" />
+  <meta name="apple-mobile-web-app-title" content="Alston Shi" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#0E0D0B" />
+  <link rel="canonical" href="https://alstonshi.com/" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+  <!-- ── Geo targeting (Singapore) ──────────────────────────── -->
+  <meta name="geo.region" content="SG" />
+  <meta name="geo.placename" content="Singapore" />
+  <meta name="geo.position" content="1.3521;103.8198" />
+  <meta name="ICBM" content="1.3521, 103.8198" />
+
+  <!-- ── Open Graph ─────────────────────────────────────────── -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Alston Shi" />
+  <meta property="og:title" content="Alston Shi — Travel &amp; Editorial Photographer" />
+  <meta property="og:description" content="Singapore-based travel and editorial photographer documenting people and places across Asia since 2020. Browse work from Japan, China, Taiwan, and beyond." />
+  <meta property="og:url" content="https://alstonshi.com/" />
+  <meta property="og:image" content="https://alstonshi.com/images/og/og-cover.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Editorial travel photograph by Alston Shi" />
+  <meta property="og:locale" content="en_SG" />
+
+  <!-- ── Twitter / X ────────────────────────────────────────── -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@alstonsjpeg" />
+  <meta name="twitter:creator" content="@alstonsjpeg" />
+  <meta name="twitter:title" content="Alston Shi — Travel &amp; Editorial Photographer" />
+  <meta name="twitter:description" content="Singapore-based travel and editorial photographer documenting Asia since 2020." />
+  <meta name="twitter:image" content="https://alstonshi.com/images/og/og-cover.jpg" />
+
+  <!-- ── Structured data: Person + ProfessionalService ──────── -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": "https://alstonshi.com/#alston",
+        "name": "Alston Shi",
+        "givenName": "Alston",
+        "familyName": "Shi",
+        "alternateName": ["alstonshi", "alstonsjpeg"],
+        "description": "Singapore-based travel and editorial photographer documenting people and places across Asia since 2020.",
+        "jobTitle": "Photographer",
+        "url": "https://alstonshi.com/",
+        "image": "https://alstonshi.com/images/alston%20shi/IMG_7403.jpg",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Singapore",
+          "addressCountry": "SG"
+        },
+        "nationality": "SG",
+        "knowsAbout": ["Travel Photography", "Editorial Photography", "Street Photography", "Documentary Photography"],
+        "sameAs": [
+          "https://alstonshi.com/personal/",
+          "https://www.instagram.com/alstonsjpeg/",
+          "https://github.com/Chilitoes"
+        ]
+      },
+      {
+        "@type": "ProfessionalService",
+        "name": "Alston Shi Photography",
+        "url": "https://alstonshi.com/",
+        "image": "https://alstonshi.com/images/Japan/IMG_2564.JPG",
+        "founder": { "@id": "https://alstonshi.com/#alston" },
+        "areaServed": { "@type": "Country", "name": "Singapore" },
+        "address": { "@type": "PostalAddress", "addressLocality": "Singapore", "addressCountry": "SG" },
+        "geo": { "@type": "GeoCoordinates", "latitude": 1.3521, "longitude": 103.8198 },
+        "foundingDate": "2020",
+        "description": "Singapore-based travel and editorial photography practice — documenting ordinary places at extraordinary moments across Asia."
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://alstonshi.com/#website",
+        "url": "https://alstonshi.com/",
+        "name": "Alston Shi",
+        "alternateName": ["Alston Shi Photography", "alstonshi"],
+        "description": "Travel and editorial photography portfolio by Alston Shi.",
+        "inLanguage": "en-SG",
+        "publisher": { "@id": "https://alstonshi.com/#alston" }
+      }
+    ]
+  }
+  </script>
+
+  <!-- ── Analytics (Cloudflare Web Analytics — free, no cookies, GDPR safe) ──
+       SETUP — replace YOUR_BEACON_TOKEN below after:
+         1. dash.cloudflare.com  →  Sign up (free)
+         2. Web Analytics  →  Add a site  →  paste 'alstonshi.com'
+         3. Copy the token from the snippet they show you
+         4. Paste it below in place of YOUR_BEACON_TOKEN
+       The token is the only required field. No DNS / proxy change needed. ── -->
+  <script defer src='https://static.cloudflareinsights.com/beacon.min.js'
+          data-cf-beacon='{"token": "d15cac2fb3014ff68245379748ce1dfa"}'></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Production visitors only ever see the three default families (serif /
+       sans / mono). Shipping just these keeps the render-blocking font request
+       small. The full set the Tweaks panel can switch between is loaded lazily
+       only when edit mode activates (see tweaks-panel.jsx). -->
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/carousel.css" />
+  <link rel="stylesheet" href="/intro.css" />
+
+  <!-- React production builds (smaller, faster, no dev warnings).
+       Babel-standalone removed; JSX is precompiled to /dist by `npm run build`
+       and shipped as plain JS. ──────────────────────────────────────────────── -->
+  <script defer src="/lib/react.production.min.js?v=1831"></script>
+  <script defer src="/lib/react-dom.production.min.js?v=1831"></script>
+</head>
+<body class="theme-dark">
+  <!-- Grain overlay: static 128x128 seamless PNG tile on desktop (off on phones / Reduce Motion) -->
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- Skip opening iris under Reduce Motion or on repeat visits in this session
+       (must match the ApertureIris gate in app.jsx) -->
+  <script>
+    if (sessionStorage.getItem('as-intro-seen') ||
+        (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      document.documentElement.classList.add('intro-seen');
+    }
+    // Failsafe: if React never mounts, remove the initial dark cover after 3 s.
+    setTimeout(function () {
+      var app = document.getElementById('app');
+      var intro = document.getElementById('intro');
+      if (intro && app && !app.childElementCount) intro.remove();
+    }, 3000);
+  </script>
+
+  <!-- Initial dark cover until React mounts the viewfinder + aperture iris intro -->
+  <div id="intro" class="intro" role="presentation" aria-hidden="true"></div>
+
+  <div id="app"></div>
+
+  <script>
+    window.TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+      "serifFamily": "Cormorant Garamond",
+      "sansFamily": "Inter",
+      "monoFamily": "JetBrains Mono",
+      "headlineWeight": 300,
+      "headlineTracking": -0.03
+    }/*EDITMODE-END*/;
+  </script>
+  <!-- Compiled bundles from `npm run build` (CI runs this before SFTP deploy).
+       Order matters: each later script reads window.X exports from earlier
+       ones. `defer` keeps load non-blocking but preserves execution order. -->
+  <script defer src="/dist/tweaks-panel.js"></script>
+  <script defer src="/dist/data.js"></script>
+  <script defer src="/color-data.js"></script>
+  <script defer src="/dist/core.js"></script>
+  <script defer src="/dist/chrome.js"></script>
+  <script defer src="/lib/three.min.js"></script>
+  <script defer src="/dist/carousel.js"></script>
+  <script defer src="/dist/camera-3d.js"></script>
+  <script defer src="/dist/vectorscope.js"></script>
+  <script defer src="/dist/qr-tree.js"></script>
+  <script defer src="/dist/home.js"></script>
+  <script defer src="/dist/portfolio.js"></script>
+  <script defer src="/dist/about.js"></script>
+  <script defer src="/dist/contact.js"></script>
+  <script defer src="/dist/app.js"></script>
+</body>
+</html>

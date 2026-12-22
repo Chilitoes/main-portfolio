@@ -70,7 +70,7 @@ function vsColorDistance(color, target) {
 // color-data.js — decode the per-segment URI-encoding IMG() applied and
 // drop the "images/" prefix.
 function vsRelPath(src) {
-  return decodeURIComponent(src.replace(/^images\//, ""));
+  return decodeURIComponent(src.replace(/^\/?images\//, ""));
 }
 
 function vsGetColor(item) {

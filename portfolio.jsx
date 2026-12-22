@@ -134,7 +134,7 @@ function Portfolio({ go, query, onOpenLightbox }) {
 // on the raw, un-debounced value so those still update every frame.
 //
 // This used to be a throttle firing every ~120ms *during* the drag, which
-// meant re-measuring and FLIP-animating all 109 tiles many times a second
+// meant re-measuring and FLIP-animating all 170 tiles many times a second
 // while a finger was moving on mobile — that layout-thrashing was reported
 // as the page "jittering and zooming in and out" mid-drag. Deferring the
 // reflow to once the gesture settles removes that cost from the hot path

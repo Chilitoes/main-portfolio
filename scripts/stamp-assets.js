@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * stamp-assets.js — content-hash cache busting for index.html.
+ * stamp-assets.js — content-hash cache busting for index.html and simple/index.html.
  *
  * Runs at the tail of `npm run build` (after JSX has been compiled to dist/).
  * For every LOCAL <script src="..."> / <link href="..."> that points at a
@@ -22,15 +22,19 @@ const path = require('path');
 const crypto = require('crypto');
 
 const root = path.resolve(__dirname, '..');
-const htmlPath = path.join(root, 'index.html');
-
-let html = fs.readFileSync(htmlPath, 'utf8');
+// The 3D home and the plain site. (The home's own files in /room carry a
+// hand-raised ?v= that this pattern leaves alone.)
+const pages = ['index.html', 'simple/index.html'];
 
 // Matches src="..." or href="..." capturing the path up to an optional ?query.
 const ASSET_RE = /\b(src|href)="([^"?]+\.(?:js|css))(\?v=[a-f0-9]+)?"/g;
 
 let stamped = 0;
 let missing = 0;
+
+for (const page of pages) {
+const htmlPath = path.join(root, page);
+let html = fs.readFileSync(htmlPath, 'utf8');
 
 html = html.replace(ASSET_RE, (full, attr, assetPath) => {
   // Leave absolute / protocol-relative URLs alone.
@@ -52,4 +56,5 @@ html = html.replace(ASSET_RE, (full, attr, assetPath) => {
 });
 
 fs.writeFileSync(htmlPath, html);
+}
 console.log(`[stamp-assets] stamped ${stamped} asset(s)${missing ? `, ${missing} missing` : ''}.`);

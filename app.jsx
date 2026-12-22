@@ -9,9 +9,9 @@
 // 180 ms, swaps behind closed blades, opens in 260 ms). Under Reduce Motion,
 // skipped in favor of a 100 ms CSS opacity dissolve on .route-stage.
 const INTRO_SHOTS = [
-  { id: "main", base: "images/Japan/IMG_0393" },
-  { id: "left", base: "images/Japan/IMG_1282" },
-  { id: "right", base: "images/Singapore/IMG_6462" },
+  { id: "main", base: "/images/Japan/IMG_0393" },
+  { id: "left", base: "/images/Japan/IMG_1282" },
+  { id: "right", base: "/images/Singapore/IMG_6462" },
 ];
 
 function ApertureIris({ leaving }) {

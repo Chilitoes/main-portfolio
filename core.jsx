@@ -49,6 +49,9 @@ function parseHash() {
   return { route: path.replace(/\/+$/, "") || "home", query: new URLSearchParams(qs) };
 }
 
+function isSimple() { try { return sessionStorage.getItem("as-simple") === "1"; } catch (e) { return false; } }
+function setSimple() { try { sessionStorage.setItem("as-simple", "1"); } catch (e) { /* private mode */ } }
+
 function useRouter() {
   const [state, setState] = React.useState(parseHash);
   const [leaving, setLeaving] = React.useState(false);
@@ -88,7 +91,13 @@ function useRouter() {
     };
   }, [state.route]);
 
-  const go = (r) => { window.location.hash = "#/" + r; };
+  // Whoever opened the simple home stays with it; everyone else goes back to
+  // the 3D home at the root of the site.
+  React.useEffect(() => { if (state.route === "home") setSimple(); }, [state.route]);
+  const go = (r) => {
+    if (r === "home" && !isSimple()) { window.location.href = "/"; return; }
+    window.location.hash = "#/" + r;
+  };
   return { route: state.route, query: state.query, leaving, go };
 }
 
@@ -173,5 +182,5 @@ function useMouseParallax(ref, strength = 12) {
 }
 
 Object.assign(window, {
-  useReveal, useDevelop, hideLoader, useRouter, useMagnetic, useMouseParallax
+  useReveal, useDevelop, hideLoader, useRouter, useMagnetic, useMouseParallax, isSimple
 });

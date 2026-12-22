@@ -1,7 +1,7 @@
-Source of the /draft/ page: one move from Asia at night to Dotonbori, into the camera, and into the photo room. Not linked, noindex.
+Source of the 3D homepage (/): one move from Asia at night to Dotonbori, into the camera, and into the photo room. Files in room/. Up to the eighth round it was /draft/.
 
-Build: NODE_PATH with three + esbuild, then `esbuild scripts/draft-room/app.src.js --bundle --minify --format=esm --outfile=draft/app.js`.
-Raise `V` in app.src.js and `?v=` in draft/index.html with every publish: the host caches files for up to a year.
+Build: NODE_PATH with three + esbuild, then `esbuild scripts/draft-room/app.src.js --bundle --minify --format=esm --outfile=room/app.js`.
+Raise `V` in app.src.js and `?v=` in index.html with every publish: the host caches files for up to a year.
 
 - `maps.py` + `reg.py`: night maps (m0, m1 NASA Black Marble; m2-m4 the same places redrawn with an image model over exact map renders, alignment checked) and clouds.
 - `fetch.py`, `tex.py`, `signs.py`, `depth.py`, `ext.py`, `city4.py`: the descent. Real footprints, heights and streets (OpenStreetMap), path traced in Blender 5.2;
@@ -63,3 +63,12 @@ Eighth round (2026-12-22): more photographs behind the pixels, looking around th
 - `RM` in `app.src.js`: at the end a second choice, `#look`, moves into the room. Scroll or drag turns the head, a click on the floor walks there (arrow keys too), photographs and panels open. The page itself does not scroll meanwhile.
 - Back wall: `BACK`, three photographs with their own light `lbk.webp` (part `bk` of `room4.py`, made by `r8bake.py`). Loaded only at the end of the page.
 - Tests: `act6.js` jobs 8 and 9, `look.js` (pictures of the free look).
+
+Ninth round (2026-12-22): the page is the homepage now (`/`), the old homepage is simple mode (`/simple/`). Its files live in `room/` (were in `draft/`; the build line above writes to `room/app.js`).
+- Swap: root `index.html` is the 3D page, `simple/index.html` the old site with all its routes (`/simple/#/archive` and so on). Old links `/#/...` are sent on by the first script in the root page, `/draft` by `.htaccess`.
+  "Home" on the other pages opens the 3D page, except for visitors who chose simple mode (`as-simple` in sessionStorage, cleared when the 3D page opens).
+- Room: `room9.py` (made from `room4.py` and `r8bake.py` by `mkroom9.py`): 10.8 m wide, 15.5 m deep, the picture further back. Light files are packed again with it.
+- `gear.py` models the six pieces on the left shelf, `gearbake.py` and `shelfenc.py` their light; `gear.js` draws them from `room/gear.bin`. Change the list in `GEAR` (gear.js) and in data.jsx (About page).
+- `things.js`: what can be used in the room: album with pages to turn (`ALBUM`), slide projector (`SLIDES`), lamp, globe (`globe.py`), tripod camera (saves a picture of the room), prints on a line (`LINE`). `RM` in `app.src.js`: walking, standing in front of a thing, card, dots, keys. All of it is fetched only at the end of the page.
+- Photos from Hong Kong, Shenzhen, Kansai and Jeju: `photos.py` (sizes, no place data in the files), `slim.py`, `notes.py`. After new photos: `prep6.py px`, `notes.json`, `photos.json`, `pages.js`.
+- Tests: `act9.js` (everything in the room by mouse, keys and finger), `spa9.js` (simple mode, old links), `csp9.js` (with the real security rules), `slow9.js` (slow frames), `use9.js` (pictures).
