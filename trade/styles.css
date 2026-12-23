@@ -884,3 +884,51 @@ input:focus { border-color: var(--accent); }
   .drawbar button { width: 36px; }
   .drawbar .sep-h { margin: 0 2px; }
 }
+
+/* ---------- one row on phones ----------
+   Ticker, timeframe, drawing tools, watchlist and More share the top row. Everything else opens from them.
+   Wider windows keep every button on screen: there the row is hidden and the menu's wrapper has no box. */
+.phone-bar { display: none; }
+.top-menu { display: contents; }
+@media (max-width: 720px) {
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; position: relative; }
+  .symbol-form { grid-row: 1; }
+  .symbol-form input { min-height: 44px; }
+  .sym-open-btn { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); } /* the keyboard's Go key submits with it */
+  .phone-bar { display: flex; gap: 6px; }
+  .phone-bar button { position: relative; min-width: 44px; height: 44px; padding: 0 8px; display: grid; grid-auto-flow: column; gap: 4px; place-items: center; border: 1px solid var(--border); border-radius: 10px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .phone-bar .ico { width: 20px; height: 20px; }
+  .phone-bar button[aria-expanded="true"] { background: var(--hover); border-color: var(--accent); }
+  .topbar:has(#updatesDot:not(.hidden)) #moreBtn::after { content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--down); }
+
+  .top-menu, .toolbar {
+    display: none; position: absolute; z-index: 40; right: calc(10px + env(safe-area-inset-right)); padding: 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .top-menu { top: 56px; min-width: 200px; flex-direction: column; gap: 2px; }
+  .top-menu.open, .toolbar.open { display: flex; }
+  #topMenu button {
+    display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; max-width: none; height: 44px;
+    padding: 0 12px !important; border: 0; border-radius: 8px; font-size: 16px !important; font-weight: 400;
+  }
+  #topMenu button::before { flex: 0 0 20px; text-align: center; }
+  #topMenu .ico { width: 20px; height: 20px; }
+  #updatesBtn::after { content: "What's new"; }
+  #accountBtn::before {
+    content: ''; height: 20px; background: currentColor;
+    -webkit-mask: var(--person) center / contain no-repeat; mask: var(--person) center / contain no-repeat;
+    --person: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E");
+  }
+
+  .toolbar { top: calc(56px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); flex-direction: column; align-items: stretch; gap: 8px; max-height: calc(100dvh - 80px); overflow-y: auto; }
+  .toolbar .sep, .toolbar #indBtn, .toolbar #wlToggle { display: none; }
+  .toolbar .group { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .toolbar button { min-height: 44px; font-size: 16px; }
+  .toolbar .ind-menu { display: grid !important; grid-template-columns: 1fr 1fr; position: static; min-width: 0; padding: 0; border: 0; border-top: 1px solid var(--border); padding-top: 8px; border-radius: 0; box-shadow: none; }
+  .toolbar .ind-head { grid-column: 1 / -1; }
+  .toolbar .ind-menu button.active { color: var(--strong); } /* the tick marks it; blue on the panel is too faint to read */
+
+  .drawbar { display: none; }
+  .drawbar.open { display: flex; }
+  .drawbar button { height: 44px; }
+}

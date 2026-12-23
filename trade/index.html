@@ -30,7 +30,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
   <div class="app">
@@ -52,13 +52,21 @@
       </div>
       <div class="spacer"></div>
       <span id="sourceBadge" class="badge">Connecting…</span>
-      <button id="updatesBtn" class="updates-btn" title="What's new" aria-label="What's new"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="updatesDot" class="dot hidden"></span></button>
-      <button id="themeBtn" title="Switch between light and dark mode">Light</button>
-      <button id="settingsBtn" title="Data settings">Data settings</button>
-      <button id="accountBtn" class="account-btn" title="Sign in to save your watchlists">Sign in</button>
+      <div class="phone-bar">
+        <button type="button" id="barsBtn" aria-expanded="false" aria-controls="toolbar" title="Timeframe and indicators"><span id="barsTf">1D</span> ▾</button>
+        <button type="button" id="drawBtn" aria-expanded="false" aria-controls="drawbar" title="Drawing tools, alerts and notes" aria-label="Drawing tools, alerts and notes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        <button type="button" id="listBtn" title="Watchlist" aria-label="Watchlist"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+        <button type="button" id="moreBtn" aria-expanded="false" aria-controls="topMenu" title="More" aria-label="More">•••</button>
+      </div>
+      <div class="top-menu" id="topMenu">
+        <button id="updatesBtn" class="updates-btn" title="What's new" aria-label="What's new"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="updatesDot" class="dot hidden"></span></button>
+        <button id="themeBtn" title="Switch between light and dark mode">Light</button>
+        <button id="settingsBtn" title="Data settings">Data settings</button>
+        <button id="accountBtn" class="account-btn" title="Sign in to save your watchlists">Sign in</button>
+      </div>
     </header>
 
-    <div class="toolbar">
+    <div class="toolbar" id="toolbar">
       <div class="group" id="timeframes">
         <button data-tf="1h">1h</button>
         <button data-tf="1D">1D</button>
@@ -89,7 +97,7 @@
     </div>
 
     <div class="main">
-      <nav class="drawbar">
+      <nav class="drawbar" id="drawbar">
         <button data-tool="cursor" class="active" title="Cursor (Esc)">↖</button>
         <button data-tool="trend" title="Trend line">╱</button>
         <button data-tool="hline" title="Horizontal line">―</button>
@@ -413,6 +421,6 @@
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=8"></script>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

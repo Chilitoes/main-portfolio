@@ -13,6 +13,10 @@
   const W = 640, H = 720, BASE = 2.2;
   const FLAT = 3.2 / 6;                         // the close-up pieces are less steep than the overview
   const REST = 0, UP = 1.5, PICK = 3.4;           // how high a piece stands: unvisited, visited, selected
+  // Colours for the phone's light and dark setting: land, wanted, visited, lines, sea, pieces that step back (linear light), sky, words.
+  const night = matchMedia('(prefers-color-scheme: dark)');
+  const DAY = { cU: '#F4EFE3', cW: '#4F83B0', cV: '#C8392A', cInk: '#1B1C1E', cSea: '#DCE6EA', far: [.52, .57, .60], sky: '#E6ECEF', word: '#3d4247' };
+  const NIGHT = { cU: '#66655F', cW: '#5C8DBB', cV: '#DB5546', cInk: '#8B8478', cSea: '#1B2935', far: [.018, .027, .038], sky: '#131C25', word: '#B8B2A6' };
   const KIND = { unvisited: 0, want: 1, visited: 2 };
 
   const VERT = `
@@ -31,7 +35,7 @@
   const COMMON = `
     precision highp float; precision highp int;
     uniform sampler2D tL; uniform sampler2D tI; uniform vec4 uP[${N}]; uniform float uH;
-    uniform vec3 cU, cW, cV, cInk;
+    uniform vec3 cU, cW, cV, cInk, cFar;
     uniform sampler2D tS; uniform vec4 uSB; uniform vec2 uDet; // the close-up piece: distances, their box, number and how far it is there
     out vec4 o;
     vec3 toS(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
@@ -73,7 +77,7 @@
         float d = clamp(dot(n, normalize(vec3(-.55, .3, -.2))) * .5 + .5, 0., 1.);
         x = lit(a * .80, mix(.30, .74, d) * mix(.62, 1., smoothstep(0., 1., vY)));
       }
-      x = mix(x, x * .16 + vec3(dot(x, vec3(.3, .5, .2))) * .16 + vec3(.52, .57, .60) * .78, s.z * uDim);
+      x = mix(x, x * .16 + vec3(dot(x, vec3(.3, .5, .2))) * .16 + cFar * .78, s.z * uDim);
       o = vec4(toS(x), 1.);
     }`;
   // The close-up piece. Colour and light come together in one picture; its state shows on the rim, the sides and as a light tint.
@@ -97,7 +101,7 @@
         float px = length(fwidth(vM)) * .7, d = near(vM).x, w = clamp(px * 2.6, .05, .42), rim = 1. - smoothstep(w, w + px * 1.4, d);
         x = mix(x, mix(cInk * .7, a, on), rim * mix(.45, .92, on));
       } else { vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); float d = clamp(dot(n, normalize(vec3(-.55, .3, -.2))) * .5 + .5, 0., 1.); x = lit(a * .80, mix(.30, .74, d) * mix(.62, 1., smoothstep(0., 1., vY))); }
-      x = mix(x, x * .16 + vec3(dot(x, vec3(.3, .5, .2))) * .16 + vec3(.52, .57, .60) * .78, s.z * uDim);
+      x = mix(x, x * .16 + vec3(dot(x, vec3(.3, .5, .2))) * .16 + cFar * .78, s.z * uDim);
       o = vec4(toS(x), uM);
     }`;
   const SEA_VERT = 'out vec2 vM; void main() { vM = position.xz + vec2(320., 360.); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }';
@@ -177,8 +181,7 @@
       tD: { value: tex(dist, { generateMipmaps: false, minFilter: T.LinearFilter }) },
       tS: { value: null }, uSB: { value: new T.Vector4(0, 0, 1, 1) }, uDet: { value: new T.Vector2(-1, 0) }, uP: { value: st.map(() => new T.Vector4(0, 1, 0, 0)) }, uS: { value: st.map(() => new T.Vector4()) },
       uC: { value: MAP.prefectures.map(() => new T.Vector4()) }, uH: { value: 0 }, uDim: { value: 1 }, uHover: { value: new T.Vector2() },
-      cU: { value: new T.Vector3(...lin('#F4EFE3')) }, cW: { value: new T.Vector3(...lin('#4F83B0')) }, cV: { value: new T.Vector3(...lin('#C8392A')) },
-      cInk: { value: new T.Vector3(...lin('#1B1C1E')) }, cSea: { value: new T.Vector3(...lin('#DCE6EA')) },
+      cU: { value: new T.Vector3() }, cW: { value: new T.Vector3() }, cV: { value: new T.Vector3() }, cInk: { value: new T.Vector3() }, cSea: { value: new T.Vector3() }, cFar: { value: new T.Vector3() },
       uBox: { value: new T.Vector4(MAP.insetBox.x, MAP.insetBox.y, MAP.insetBox.w, MAP.insetBox.h) },
     };
     M3.U = U; U.tS.value = U.tD.value; M3.tex = tex;
@@ -194,7 +197,7 @@
       U.uC.value[i].set(cx, cy, r, 0); mid[i] = U.uC.value[i].clone();
     });
     const mat = (v, f) => new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: v, fragmentShader: f, uniforms: U, side: T.DoubleSide });
-    scene = new T.Scene(); scene.background = new T.Color(0xE6ECEF);
+    scene = new T.Scene(); scene.background = new T.Color(); dress();
     mesh = new T.Mesh(geo, mat(VERT, FRAG)); mesh.frustumCulled = false; scene.add(mesh);
     sea = new T.Mesh(new T.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), mat(SEA_VERT, SEA)); scene.add(sea);
     cam = new T.PerspectiveCamera(24, 1, 20, 4000);
@@ -205,6 +208,12 @@
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); M3.failed = true; M3.ready = false; JP.render(); });
     gestures();
     label = null; words();
+    night.addEventListener('change', () => { dress(); words(); wake(); });
+  }
+  function dress() {
+    const c = night.matches ? NIGHT : DAY, U = M3.U;
+    for (const k of ['cU', 'cW', 'cV', 'cInk', 'cSea']) U[k].value.set(...lin(c[k]));
+    U.cFar.value.set(...c.far); scene.background.set(c.sky);
   }
 
   // The point of piece n that is furthest from its edge (coarse search over the picture of numbers).
@@ -293,10 +302,10 @@
   }
 
   function words() {
-    const key = JP.lang; if (label && label.key === key) return;
+    const key = JP.lang + night.matches; if (label && label.key === key) return;
     if (label) { scene.remove(label); label.material.map.dispose(); }
     const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d');
-    g.fillStyle = '#3d4247'; g.font = '700 58px system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif'; g.textBaseline = 'middle'; g.fillText(key === 'ja' ? '沖縄県' : 'Okinawa', 4, 50);
+    g.fillStyle = (night.matches ? NIGHT : DAY).word; g.font = '700 58px system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif'; g.textBaseline = 'middle'; g.fillText(JP.lang === 'ja' ? '沖縄県' : 'Okinawa', 4, 50);
     const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; t.anisotropy = 8;
     label = new T.Mesh(new T.PlaneGeometry(154, 28.9).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
     label.position.set(MAP.insetBox.x + 9 + 77 - 320, .06, MAP.insetBox.y + 21 - 360); label.key = key; scene.add(label);

@@ -854,6 +854,7 @@
     $$('#timeframes [data-tf]').forEach((b) => b.classList.toggle('active', b.dataset.tf === state.tf));
     $$('#chartTypes [data-type]').forEach((b) => b.classList.toggle('active', b.dataset.type === state.type));
     $$('#indicators [data-ind]').forEach((b) => b.classList.toggle('active', state.indicators.has(b.dataset.ind)));
+    $('#barsTf').textContent = state.tf;
     const n = state.indicators.size;
     $('#indCount').textContent = n ? ` (${n})` : '';
     $$('.drawbar [data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === drawings.tool));
@@ -901,6 +902,33 @@
       setIndMenu(false);
     });
     window.addEventListener('resize', () => setIndMenu(false));
+  }
+
+  // ---------- phones: one row of buttons ----------
+  // Under 721px the bars row, the drawing tools and the top-bar buttons are closed until their button is
+  // tapped (styles.css, "one row on phones"). Wider windows ignore the 'open' class.
+  function bindPhoneBar() {
+    const panels = [[$('#barsBtn'), $('#toolbar')], [$('#moreBtn'), $('#topMenu')], [$('#drawBtn'), $('#drawbar')]];
+    const set = (i, open) => {
+      panels[i][0].setAttribute('aria-expanded', String(open));
+      panels[i][1].classList.toggle('open', open);
+    };
+    panels.forEach(([btn, panel], i) => btn.addEventListener('click', () => {
+      const open = !panel.classList.contains('open');
+      if (i < 2) set(1 - i, false);
+      else if (!open) setTool('cursor');
+      set(i, open);
+    }));
+    // The two lists close on a choice, a tap elsewhere or Escape. The drawing tools stay until their button is tapped again.
+    $('#timeframes').addEventListener('click', () => set(0, false));
+    $('#topMenu').addEventListener('click', () => set(1, false));
+    document.addEventListener('pointerdown', (e) => {
+      for (const i of [0, 1]) if (!panels[i].some((n) => n.contains(e.target))) set(i, false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { set(0, false); set(1, false); }
+    });
+    $('#listBtn').addEventListener('click', () => setWatchlistOpen(true));
   }
 
   let serverChecked = false; // until the server answers (or fails to), "demo" would be a guess
@@ -1339,6 +1367,7 @@
     bindDrawProps();
     bindPropsDrag();
     bindIndicatorMenu();
+    bindPhoneBar();
     bindSplitter();
     el.wlToggle.addEventListener('click', () => setWatchlistOpen(el.main.classList.contains('wl-collapsed')));
     const wlBackdrop = $('#wlBackdrop');

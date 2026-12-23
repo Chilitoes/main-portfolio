@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.4.2";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -5765,6 +5765,12 @@ function _sgTuneStyle(base, dark, { buildings3d = false } = {}) {
       },
       paint: { "text-color": P.station, "text-halo-color": P.halo, "text-halo-width": 1.4 },
     });
+  }
+  // Fewer area names: whole districts until street level, neighbourhoods only there, no hamlets, and more
+  // empty space around each name the further out the map is.
+  for (const l of s.layers) if (/^label_(other|village)$/.test(l.id)) {
+    l.filter = ["all", l.filter, ["match", ["get", "class"], "suburb", true, ["island", "village"], ["step", ["zoom"], false, 14, true], ["neighbourhood", "quarter"], ["step", ["zoom"], false, 16, true], false]];
+    l.layout["text-padding"] = ["interpolate", ["linear"], ["zoom"], 12, 36, 16, 18];
   }
   // Dashed lane markings on main roads, visible up close (follow cam).
   const at = s.layers.findIndex((l) => l.id === "road_trunk_primary");

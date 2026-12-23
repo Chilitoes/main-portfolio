@@ -8,6 +8,7 @@
    the map's vector tiles into geometry. If anything here can't run, the old
    flat map with plain blocks stays. ?old3d=1 shows that version too. */
 (() => {
+  // V: the worker, pictures and props; it moves only when one of those files changes
   const V = "1.4.0", MIN_Z = 13.55, Z = 14, NT = 1 << Z, ORIGIN = { lat: 1.3521, lng: 103.8198 }, RAD = Math.PI / 180, R = 6371000;
   let old = false; try { old = /[?&]old3d=1/.test(performance.getEntriesByType("navigation")[0]?.name || location.href); } catch {}
   const small = Math.min(screen.width, screen.height) < 600, weak = (navigator.deviceMemory || 8) < 4, MAX_TILES = weak ? 4 : small ? 7 : 14, SIZE = weak ? 256 : 512;
@@ -33,6 +34,8 @@
   float dark(vec2 p, float z) { bool n = uWin.z > 0. && all(greaterThan((p - uWin.xy) * uWin.z, vec2(.004))) && all(lessThan((p - uWin.xy) * uWin.z, vec2(.996))); float r = n ? uWin.w : uTx, h = z / 250. + .0015, s = 0.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -.33 : .85, (i & 1) == 0 ? -.85 : .33); if (i == 1) o = vec2(-.85, .33).yx; if (i == 0) o = vec2(-.85, -.33); s += smoothstep(h, h + .010, shAt(p + o * r).r); } return s * .25; }
   const vec3 AMB = vec3(.655, .69, .745), SUNC = vec3(.62, .555, .43);
   vec3 haze(vec3 c, vec3 p) { float d = distance(p.xy, uEye.xy); return mix(c, uFogC, uFog.z * smoothstep(uFog.x, uFog.y, d)); }
+  // the same haze for buildings only, sooner and stronger: far blocks turn pale, while roads keep their colour
+  vec3 pale(vec3 c, vec3 p) { float d = distance(p.xy, uEye.xy); return mix(c, uFogC, uFog.w * smoothstep(uFog.x * .55, uFog.y * .42, d)); }
   vec3 sky(vec3 r) { float h = clamp(r.z, 0., 1.); vec3 day = mix(vec3(.90, .94, .96), vec3(.42, .64, .88), pow(h, .55)); return mix(day, mix(vec3(.17, .19, .27), vec3(.05, .07, .13), h), uNight); }
   vec3 env(vec3 r) { return r.z > 0. ? sky(r) : mix(mix(vec3(.80, .88, .94), vec3(.47, .55, .60), smoothstep(0., .5, -r.z)), vec3(.10, .11, .15), uNight); }
   float hash(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }
@@ -74,7 +77,7 @@
     if (gf && (L == 10 || L == 11)) nt += t.rgb * vec3(.66, .58, .42) * smoothstep(.02, .3, ub.y) * (L == 11 ? 1. : .8);
     if (gf && L == 12) nt += t.rgb * vec3(.4, .4, .36);
     nt = mix(nt, sky(vec3(0., 0., .2)), glass * (1. - w) * .22);
-    o = vec4(haze(mix(day, nt, uNight), vP), 1.); }`;
+    o = vec4(pale(mix(day, nt, uNight), vP), 1.); }`;
   const ROOF_V = HEAD + `
   layout(location=0) in vec4 a0; layout(location=1) in vec2 aC; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aN;
   out vec3 vP; flat out vec3 vN; flat out vec4 vC; flat out float vL, vD;
@@ -87,7 +90,7 @@
     float lit = 1. - dark(vP.xy, vP.z + vD + 1.8), ndl = max(dot(N, uSun), 0.);
     vec3 day = alb * (AMB * (.62 + .38 * N.z) + SUNC * ndl * 1.12 * lit), nt = alb * vec3(.15, .175, .255);
     if (L == 16) day += vec3(.10) * pow(max(dot(reflect(-V, N), uSun), 0.), 20.) * lit;
-    o = vec4(haze(mix(day, nt, uNight), vP), 1.); }`;
+    o = vec4(pale(mix(day, nt, uNight), vP), 1.); }`;
   const PROP_V = HEAD + `
   layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aK; layout(location=3) in vec4 i0; layout(location=4) in vec2 i1; layout(location=5) in vec2 i2;
   out vec3 vP, vC; flat out vec3 vN; flat out float vD;
@@ -96,7 +99,7 @@
   const PROP_F = HEAD + SHADE + `
   in vec3 vP, vC; flat in vec3 vN; flat in float vD; out vec4 o;
   void main() { vec3 N = normalize(vN), V = normalize(uEye - vP); float lit = 1. - dark(vP.xy, vP.z + vD + 2.8), ndl = max(dot(N, uSun), 0.), blue = smoothstep(.12, .2, vC.b - vC.r);
-    vec3 day = vC * (AMB * (.7 + .3 * N.z) + SUNC * ndl * lit * 1.1); day = mix(day, sky(reflect(-V, N)), blue * (.12 + .5 * pow(1. - max(dot(V, N), 0.), 3.))); o = vec4(haze(mix(day, vC * vec3(.10, .12, .18), uNight), vP), 1.); }`;
+    vec3 day = vC * (AMB * (.7 + .3 * N.z) + SUNC * ndl * lit * 1.1); day = mix(day, sky(reflect(-V, N)), blue * (.12 + .5 * pow(1. - max(dot(V, N), 0.), 3.))); o = vec4(pale(mix(day, vC * vec3(.10, .12, .18), uNight), vP), 1.); }`;
   const GROUND_V = HEAD + `
   layout(location=0) in vec2 aP; layout(location=1) in vec4 aO; layout(location=2) in float aS; layout(location=3) in uvec4 aL; layout(location=4) in vec4 aCol;
   out vec2 vP; out vec3 vA; flat out uvec4 vL; out vec4 vC;
@@ -237,7 +240,7 @@
     rim(t) { const has = (x, y) => { const n = this.tiles.get(t.x + x + "/" + (t.y + y)); return n && n.state === "on" && (!this.level || this.near.includes(n.id)) ? 0 : 1; }, to = [has(-1, 0), has(0, -1), has(1, 0), has(0, 1), has(-1, -1), has(1, -1), has(1, 1), has(-1, 1)], k = Math.min(1, (this.t - (t.et || 0)) / 600); t.et = this.t;
       if (!t.e) t.e = to; else for (let i = 0; i < 8; i++) if (t.e[i] !== to[i]) { t.e[i] += Math.sign(to[i] - t.e[i]) * Math.min(k, Math.abs(to[i] - t.e[i])); this.map.triggerRepaint(); } }
     inView(T, x0, y0, x1, y1, h) { const out = [0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const x = i & 1 ? x1 : x0, y = i & 2 ? y1 : y0, z = i & 4 ? h : 0, X = T[0] * x + T[4] * y + T[8] * z + T[12], Y = T[1] * x + T[5] * y + T[9] * z + T[13], W = T[3] * x + T[7] * y + T[11] * z + T[15]; if (X < -W) out[0]++; if (X > W) out[1]++; if (Y < -W) out[2]++; if (Y > W) out[3]++; if (W <= 0) out[4]++; } return !out.some((n) => n === 8); }
-    common(u, t) { const gl = this.gl, n = this.night; gl.uniformMatrix4fv(u.uM, false, t.M); gl.uniform1f(u.uS, t.S); gl.uniform1f(u.uNight, n); gl.uniform1f(u.uRise, Math.max(.02, t.rise * this.zoomK)); gl.uniform1f(u.uTime, this.time % 3000); gl.uniform1f(u.uMpp, this.mpp); gl.uniform3fv(u.uEye, t.eye); gl.uniform3fv(u.uSun, SUN); gl.uniform3fv(u.uFogC, n ? [.115, .135, .175] : [.86, .905, .935]); const D = this.D; gl.uniform4f(u.uFog, D * 1.5, D * 5.2, n ? .8 : .78, 0); gl.uniform2f(u.uIdx, t.x % 64, t.y % 64);
+    common(u, t) { const gl = this.gl, n = this.night; gl.uniformMatrix4fv(u.uM, false, t.M); gl.uniform1f(u.uS, t.S); gl.uniform1f(u.uNight, n); gl.uniform1f(u.uRise, Math.max(.02, t.rise * this.zoomK)); gl.uniform1f(u.uTime, this.time % 3000); gl.uniform1f(u.uMpp, this.mpp); gl.uniform3fv(u.uEye, t.eye); gl.uniform3fv(u.uSun, SUN); gl.uniform3fv(u.uFogC, n ? [.115, .135, .175] : [.86, .905, .935]); const D = this.D; gl.uniform4f(u.uFog, D * 1.5, D * 5.2, n ? .8 : .78, n ? .78 : .8); gl.uniform2f(u.uIdx, t.x % 64, t.y % 64);
       const f = this.focus || this.lastF; if (f && this.fk > 0) { this.lastF = f; const s = 1 / NT / t.S, x = ((f[0] + 180) / 360 - t.x / NT) / s, y = ((1 - Math.log(Math.tan(f[1] * RAD) + 1 / Math.cos(f[1] * RAD)) / Math.PI) / 2 - t.y / NT) / s, dx = t.eye[0] - x, dy = t.eye[1] - y, l = Math.hypot(dx, dy) || 1; gl.uniform4f(u.uFocus, x, y, 0, this.fk * this.fk * (3 - 2 * this.fk) * (1 - Math.min(1, Math.max(0, (Math.hypot(t.cx - x, t.cy - y) - 260) / 200)))); gl.uniform4f(u.uCut, dx / l, dy / l, t.eye[2] / l, l); } else gl.uniform4f(u.uFocus, 0, 0, 0, 0);
       const w = this.win; if (w) gl.uniform4f(u.uWin, (w.x0 - t.x) * t.S, (w.y0 - t.y) * t.S, 1 / w.W, w.W / 2048); else gl.uniform4f(u.uWin, 0, 0, 0, 0); gl.uniform1f(u.uTx, t.S / t.shSize); gl.uniform1i(u.uShadowN, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, w ? this.nsh.sh : t.sh); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t.sh); }
     drawGround(gl, M) { try { if (this.pics) this.feed(); else this.upload(); if (!this.full || this.map.getZoom() < MIN_Z) { this.list = []; if (this.first) this.show(true); return; } this.frame(M); if (!this.list.length) return;
