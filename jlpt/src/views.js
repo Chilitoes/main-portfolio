@@ -89,6 +89,7 @@
   J.views.start = (main) => {
     const eiken = S.eiken();
     const ready = (lv) => (J.isEiken(lv) ? J.READY_E.includes(lv) : J.READY_LEVELS.includes(lv));
+    const later = J.courseLevels().filter((lv) => !ready(lv));
     J.append(main, el('div', { class: 'narrow stack' },
       el('h1', { text: t('welcomeTitle') }),
       el('h2', { text: t('pickCourse') }),
@@ -100,10 +101,11 @@
         el('p', { text: t('levelCheckPitch') }),
         el('a', { class: 'btn primary big', href: '#/echeck', id: 'start-echeck', text: t('takeLevelCheck') })) : null,
       el('h2', { text: eiken ? t('pickLevelOwn') : t('pickLevel') }),
-      el('div', { class: 'levels' }, J.courseLevels().map((lv) => el('button', { class: 'level-btn', type: 'button', disabled: !ready(lv), 'data-level': lv,
+      el('div', { class: 'levels' }, J.courseLevels().filter(ready).map((lv) => el('button', { class: 'level-btn', type: 'button', 'data-level': lv,
         onclick: () => { S.setLevel(lv); J.go('#/home'); } },
-        J.isEiken(lv) ? [el('b', { class: 'jp', lang: 'ja', text: lv.slice(1) + '級' }), el('span', {}, el('strong', { text: J.lvName(lv) }), el('br'), ready(lv) ? t('levelDesc_' + lv) : t('comingSoon'))]
-          : [el('b', { text: lv }), el('span', { text: ready(lv) ? t('levelDesc_' + lv) : t('comingSoon') })]))),
+        J.isEiken(lv) ? [el('b', { class: 'jp', lang: 'ja', text: lv.slice(1) + '級' }), el('span', {}, el('strong', { text: J.lvName(lv) }), el('br'), t('levelDesc_' + lv))]
+          : [el('b', { text: lv }), el('span', { text: t('levelDesc_' + lv) })]))),
+      later.length ? el('p', { class: 'fine', id: 'levels-later' }, el('b', { text: later.map((lv) => J.lvName(lv)).join(' · ') }), ' ', t('comingSoon')) : null,
       eiken ? el('p', { class: 'fine', text: t('gradeEstimate') }) : el('div', { class: 'card stack' },
         el('h2', { text: t('notSure') }),
         el('p', { text: t('placementPitch') }),
