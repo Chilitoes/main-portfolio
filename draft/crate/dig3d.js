@@ -6,7 +6,7 @@
  * travels to the turntable. Anything missing (WebGL 2, files): Dig stays as it was.
  */
 const Dig3D = (() => {
-  const V = '1';
+  const V = '2';
   const SLEEVE = 31.5, DISC = 30;            // cm
   const PLATTER = [107, 10.36, 0.5], PIVOT = [127.5, 13.2, -10.5], ARM = 24.6; // from scripts/crate-3d/model.py
   const REACH = Math.hypot(PLATTER[0] - PIVOT[0], PLATTER[2] - PIVOT[2]);
@@ -23,41 +23,43 @@ const Dig3D = (() => {
 
   // ---------- shapes and materials ----------
   const VERT = `
-    in vec2 uvw; in vec2 uvl; in float m; out vec2 vW, vL; out vec3 vN, vP; flat out int vM;
-    void main() { vW = uvw; vL = uvl; vM = int(m + .5); vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }`;
+    in vec2 uvw; in vec2 uvl; in float m, tone; out vec2 vW, vL; out vec3 vN, vP; out float vT; flat out int vM;
+    void main() { vW = uvw; vL = uvl; vM = int(m + .5); vT = tone; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }`;
+  // Materials: 0 oak, 1 walnut, 2 wall, 3 top of the turntable, 4 rubber, 5 aluminium, 6 black, 7 accent, 8 dark metal, 9 end grain, 10 print, 11 platter
   const FRAG = `
     precision highp float; precision highp int;
-    in vec2 vW, vL; in vec3 vN, vP; flat in int vM; out vec4 o;
-    uniform sampler2D tL, tP, tW; uniform vec3 uWall, uTint, uCam; uniform float uLive;
+    in vec2 vW, vL; in vec3 vN, vP; in float vT; flat in int vM; out vec4 o;
+    uniform sampler2D tL, tO, tW, tR; uniform vec3 uWall, uTint, uCam; uniform float uLive;
     vec3 toS(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
-    // A bright window up on the left, a softer one on the right, the wall behind, a dim room in front.
-    vec3 room(vec3 r) {
-      float w1 = smoothstep(.62, .84, dot(r, normalize(vec3(-.55, .72, .42)))), w2 = smoothstep(.70, .95, dot(r, normalize(vec3(.8, .45, .5))));
-      vec3 c = mix(vec3(.10, .085, .075), vec3(.42, .40, .38), smoothstep(-.3, .7, r.y));
-      c = mix(c, vec3(.5, .47, .43), smoothstep(.2, -.8, r.z) * .5);
-      return c + vec3(2.3, 2.15, 1.95) * w1 + vec3(.55, .62, .72) * w2;
+    // The room as the turntable sees it, from sharp (0) to very soft (3).
+    vec3 level(vec2 q, float k) { vec3 c = texture(tR, vec2(q.x, (clamp(q.y, .004, .996) + k) / 4.)).rgb; return c * c * 14.; }
+    vec3 room(vec3 r, float rough) {
+      vec2 q = vec2(.5 + atan(r.x, -r.z) / 6.2831853, acos(clamp(r.y, -1., 1.)) / 3.1415927); float k = clamp(rough * 5., 0., 3.), a = min(floor(k), 2.);
+      return mix(level(q, a), level(q, a + 1.), k - a);
     }
     void main() {
-      vec3 n = normalize(vN), v = normalize(uCam - vP); if (!gl_FrontFacing) n = -n;
-      vec3 l = texture(tL, vL).rgb; l = l * l * 2.5;
-      if (uLive > .5) l = vec3(.42 + .30 * n.y) + vec3(1., .95, .88) * max(dot(n, normalize(vec3(-.5, .75, .5))), 0.) * .75;
-      vec3 a; float gloss = 0., rough = 0.; vec3 f0 = vec3(.04);
-      if (vM == 0) { a = texture(tP, vW).rgb; gloss = .25; }
-      else if (vM == 1) { a = texture(tW, vW).rgb * 1.05; gloss = .55; }
-      else if (vM == 2) a = uWall;
-      else if (vM == 3) { a = vec3(.030, .031, .034); gloss = .7; }
-      else if (vM == 4) { a = vec3(.022); }
-      else if (vM == 5) { a = vec3(.10); f0 = vec3(.80, .79, .77); gloss = 1.; }
-      else if (vM == 6) { a = vec3(.022); gloss = .8; }
-      else if (vM == 7) { a = vec3(1., .13, .02); }
-      else { a = vec3(.03); f0 = vec3(.24, .24, .26); gloss = 1.; }
+      vec3 n = normalize(vN), v = normalize(uCam - vP); if (dot(n, v) < 0.) n = normalize(n - v * dot(n, v) * 1.02);
+      vec3 l = texture(tL, vL).rgb; l = l * l * 2.6;
+      if (uLive > .5) l = vec3(.36 + .26 * n.y) + vec3(1., .93, .84) * max(dot(n, normalize(vec3(-.62, .58, .5))), 0.) * .85;
+      vec3 a; vec3 f0 = vec3(.04); float rough = .45, spec = 1.;
+      if (vM == 0 || vM == 9) { a = texture(tO, vW).rgb * vT; spec = .55 + .6 * a.r; rough = vM == 9 ? .6 : .42; }
+      else if (vM == 1) { a = texture(tW, vW).rgb * vT * vec3(1.10, .97, .88); spec = .6 + 2. * a.r; rough = .34; }
+      else if (vM == 2) { a = uWall; spec = 0.; }
+      else if (vM == 3) { a = vec3(.024, .024, .026); rough = .40; spec = .42; }
+      else if (vM == 4) { a = vec3(.017); rough = .6; spec = .7; }
+      else if (vM == 5) { a = vec3(.03); f0 = vec3(.80, .80, .79); rough = .22; }
+      else if (vM == 6) { a = vec3(.014); rough = .22; }
+      else if (vM == 7) { a = vec3(.85, .10, .02); rough = .35; }
+      else if (vM == 8) { a = vec3(.02); f0 = vec3(.13, .13, .14); rough = .30; }
+      else if (vM == 10) { a = vec3(.60, .59, .56); spec = 0.; l = vec3(1.); }
+      else { a = vec3(.03); f0 = vec3(.82, .82, .81); rough = .16; }
       vec3 x = a * l;
-      if (gloss > 0.) {
-        vec3 r = reflect(-v, n); float f = pow(1. - max(dot(n, v), 0.), 5.);
-        vec3 k = f0 + (1. - f0) * f * (f0.x > .1 ? 1. : .5);
-        x += room(r) * k * gloss * clamp(dot(l, vec3(.45)), 0., 1.);
+      if (spec > 0.) {
+        vec3 r = reflect(-v, n); float nv = max(dot(n, v), 0.);
+        vec4 e = rough * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); float g = min(e.x * e.x, exp2(-9.28 * nv)) * e.x + e.y; vec2 ab = vec2(-1.04, 1.04) * g + e.zw; // how much a surface of this roughness mirrors
+        x += room(r, rough) * (f0 * ab.x + ab.y) * spec * clamp(dot(l, vec3(.42)) + (f0.x > .1 ? .25 : 0.), 0., 1.15);
       }
-      x *= uTint; x = x * 1.04; x = mix(x, 1. - exp(-x * 1.25), smoothstep(.55, 1.2, max(x.r, max(x.g, x.b))));
+      x *= uTint * .80; float t = max(x.r, max(x.g, x.b)), u = t < .5 ? t : .5 + .5 * (1. - exp(-(t - .5) * 1.55)); x = mix(x * u / max(t, 1e-4), min(x, vec3(1.)), .12);
       x = mix(x, vec3(.011, .005, .003), smoothstep(-60., -235., vP.y)); // the foot of the sideboard is in the dark
       o = vec4(toS(x), 1.);
     }`;
@@ -67,20 +69,20 @@ const Dig3D = (() => {
     for (const [name, { v, i }] of Object.entries(head.parts)) {
       const s16 = (k) => { const a = new Int16Array(buf, at, v * k); at += v * k * 2; return a; };
       const mix = (a, k, d) => { const f = new Float32Array(v * k); for (let q = 0; q < v; q++) for (let c = 0; c < k; c++) f[q * k + c] = a[c * v + q] / d; return f; };
-      const pos = mix(s16(3), 3, 100), w = mix(s16(2), 2, 4000), l = mix(s16(2), 2, 32767), ix = new Uint16Array(buf, at, i); at += i * 2;
-      const nor = mix(new Int8Array(buf, at, v * 3), 3, 120); at += v * 3; const m = Float32Array.from(new Uint8Array(buf, at, v)); at += v; at += -at & 3;
+      const pos = mix(s16(3), 3, 100), w = mix(s16(2), 2, 6000), l = mix(s16(2), 2, 32767), ix = new Uint16Array(buf, at, i); at += i * 2;
+      const nor = mix(new Int8Array(buf, at, v * 3), 3, 120); at += v * 3; const m = Float32Array.from(new Uint8Array(buf, at, v)); at += v; const tone = Float32Array.from(new Uint8Array(buf, at, v), (q) => q / 200); at += v; at += -at & 3;
       const g = geo[name] = new T.BufferGeometry(); const set = (k, a, c) => g.setAttribute(k, new T.BufferAttribute(a, c));
-      set('position', pos, 3); set('normal', nor, 3); set('uvw', w, 2); set('uvl', l, 2); set('m', m, 1); g.setIndex(new T.BufferAttribute(ix, 1));
+      set('position', pos, 3); set('normal', nor, 3); set('uvw', w, 2); set('uvl', l, 2); set('m', m, 1); set('tone', tone, 1); g.setIndex(new T.BufferAttribute(ix, 1));
     }
     return geo;
   }
 
   async function start() {
     if (!window.WebGL2RenderingContext || typeof DecompressionStream === 'undefined') throw new Error('old browser');
-    const [, buf, light, pine, walnut] = await Promise.all([
+    const [, buf, light, oak, walnut, room] = await Promise.all([
       script('/lib/three.min.js?v=159'),
       fetch(url('scene.bin.gz')).then((r) => { if (!r.ok) throw new Error('file'); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }),
-      picture('light.webp'), picture('pine.webp'), picture('walnut.webp'),
+      picture('light.webp'), picture('oak.webp'), picture('walnut.webp'), picture('room.webp'),
     ]);
     T = window.THREE;
     const geo = read(buf);
@@ -88,7 +90,7 @@ const Dig3D = (() => {
       const c = document.createElement('canvas'); c.className = `d3-canvas ${cls}`; c.setAttribute('aria-hidden', 'true');
       const r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha, stencil: alpha, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
       if (!r.capabilities.isWebGL2) throw new Error('webgl');
-      r.outputColorSpace = T.LinearSRGBColorSpace; r.setClearColor(new T.Color().setRGB(.098, .063, .039), alpha ? 0 : 1);
+      r.outputColorSpace = T.LinearSRGBColorSpace; r.setClearColor(new T.Color().setRGB(.10, .066, .045), alpha ? 0 : 1);
       c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); failed(); });
       return { c, r, scene: new T.Scene() };
     };
@@ -97,14 +99,14 @@ const Dig3D = (() => {
     // A picture belongs to one renderer, so the front canvas gets its own copies.
     const uniforms = (r) => {
       const tex = (img, srgb, aniso) => { const t = new T.Texture(img); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; if (srgb) t.wrapS = t.wrapT = T.MirroredRepeatWrapping; t.anisotropy = aniso ? Math.min(8, r.capabilities.getMaxAnisotropy()) : 1; t.needsUpdate = true; return t; };
-      return { tL: { value: tex(light, false) }, tP: { value: tex(pine, true, 1) }, tW: { value: tex(walnut, true, 1) }, uWall: { value: new T.Color() }, uTint: { value: new T.Color() }, uCam: { value: new T.Vector3() }, uLive: { value: 0 } };
+      return { tL: { value: tex(light, false) }, tO: { value: tex(oak, true, 1) }, tW: { value: r === back.r ? tex(walnut, true, 1) : null }, tR: { value: Object.assign(tex(room, false), { flipY: false, generateMipmaps: false, minFilter: T.LinearFilter, wrapS: T.RepeatWrapping }) }, uWall: { value: new T.Color() }, uTint: { value: new T.Color() }, uCam: { value: new T.Vector3() }, uLive: { value: 0 } };
     };
     const ub = uniforms(back.r), uf = uniforms(front.r);
     const mat = (u) => new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: u });
     back.scene.add(new T.Mesh(geo.back, mat(ub))); front.scene.add(new T.Mesh(geo.front, mat(uf)));
     const live = { ...uf, uLive: { value: 1 } }, arm = new T.Mesh(geo.arm, mat(live)); arm.rotation.order = 'YXZ'; arm.position.set(...PIVOT); arm.renderOrder = 3; front.scene.add(arm);
     // The arm's shadow on the record: the same shape pressed flat along the light.
-    const dark = new T.Mesh(geo.arm, new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { a: { value: 0.3 } }, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float a; void main() { gl_FragColor = vec4(0., 0., 0., a); }' }));
+    const dark = new T.Mesh(geo.arm, new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { a: { value: 0.3 } }, vertexShader: 'varying float z; void main() { z = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float a; varying float z; void main() { if (z < 3.) discard; gl_FragColor = vec4(0., 0., 0., a); }' }));
     Object.assign(dark.material, { stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }); dark.matrixAutoUpdate = false; dark.renderOrder = 2; dark.frustumCulled = false; front.scene.add(dark);
     // Soft shadows of things that move.
     const shade = (w, h, round) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { a: { value: 0 }, s: { value: new T.Vector2(w, h) }, b: { value: 4 }, k: { value: round ? 1 : 0 } }, vertexShader: 'varying vec2 p; uniform vec2 s; uniform float b; void main() { p = position.xy * (s + b * 2.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * (s + b * 2.), 0., 1.); }', fragmentShader: 'varying vec2 p; uniform vec2 s; uniform float a, b, k; void main() { float d = k > .5 ? length(p) - s.x * .5 : length(max(abs(p) - s * .5 + b, 0.)) - b; float f = smoothstep(b, -b, d); gl_FragColor = vec4(0., 0., 0., a * f * f); }' })); m.visible = false; back.scene.add(m); return m; };
@@ -118,7 +120,7 @@ const Dig3D = (() => {
     burn(); if (document.fonts && document.fonts.load) document.fonts.load('800 120px Archivo').then(() => { burn(); draw(); }).catch(() => {});
     S = { back, front, cam, ub, uf, arm, dark, wallShade, tableShade, discShade, name };
     const night = matchMedia('(prefers-color-scheme: dark)');
-    const theme = () => { const d = night.matches; for (const u of [ub, uf]) { u.uWall.value.set(d ? '#4b423b' : '#e9e4da'); u.uTint.value.setRGB(...(d ? [0.62, 0.50, 0.40] : [1, 1, 1])); } S.night = d; draw(); };
+    const theme = () => { const d = night.matches; for (const u of [ub, uf]) { u.uWall.value.set(d ? '#4b423b' : '#e6e5e2'); u.uTint.value.setRGB(...(d ? [0.62, 0.50, 0.40] : [0.965, 1, 1.075])); } S.night = d; draw(); };
     night.addEventListener('change', theme); theme();
     return S;
   }
@@ -152,7 +154,7 @@ const Dig3D = (() => {
       const wm = m4().makeRotationFromQuaternion(rot(-a.pitch)).setPosition(lens.cam); lens.view.copy(wm).invert(); lens.F = a.s * a.D; lens.D = a.D; lens.cx = a.cx; lens.cy = a.cy; lens.world = wm;
     }
     const mixView = (a, b, e) => { const o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * e; o.s = Math.exp(Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * e); return o; };
-    const model = m4(), tmp = m4(), one = v3([1, 1, 1]);
+    const model = m4(), tmp = m4(), one = v3([0.965, 1, 1.075]);
     // The page transform that puts a flat square of `size` cm (drawn `box` px wide) at a place in the scene.
     function place(el, pos, q, size, box) {
       const s = lens.F / lens.D, k = size / box;
