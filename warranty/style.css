@@ -6,7 +6,7 @@
 html{margin:0;scroll-padding-top:20px;scroll-padding-bottom:104px}
 body{margin:0}
 :root{color-scheme:light dark}
-.look-a{
+html,.look-a{
   --bg:#FAF6EE;--card:#FFFFFF;--ink:#2A241D;--dim:#6B6157;--line:rgba(42,36,29,.11);--track:#EFE7D8;
   --gold:#C8A265;--gold-ink:#86672F;--accent:#C8A265;--focus:#9A7B46;--ring:#C8A265;
   --cov:#5E9A66;--cov-bg:#E5EFE2;--cov-fg:#3F6B46;
@@ -401,7 +401,7 @@ ol,ul{padding:0;list-style:none}
 
 /* Dark: roasted-wood brown with the same gold, for phones set to dark */
 @media (prefers-color-scheme:dark){
-  .look-a{
+  html,.look-a{
     --bg:#1A1511;--card:#251E18;--ink:#F4EADB;--dim:#BDAE9C;--line:rgba(244,234,219,.13);--track:#3D3227;
     --gold:#D3AE6E;--gold-ink:#E2C083;--accent:#D3AE6E;--focus:#E2C083;--ring:#D3AE6E;
     --cov:#79B782;--cov-bg:#233526;--cov-fg:#A6D6AC;
@@ -423,3 +423,19 @@ ol,ul{padding:0;list-style:none}
 }
 /* Google draws its button on white when the frame is dark */
 .gwrap{color-scheme:light}
+
+/* Opened from the Apps page: the app's icon there grows over the screen in this app's colour, then the app
+   appears. The same block is in every app; the other half is apps/open.js. index.html opts in with an inline
+   style, because Chrome drops the movement when it has to wait for that rule. */
+:root { view-transition-name: app; }
+::view-transition-old(root) { animation: none; }
+::view-transition-group(app-tile), ::view-transition-group(app-icon) { animation: app-middle .5s cubic-bezier(.4, 0, .1, 1) both; }
+::view-transition-group(app-tile) { background: var(--bg); border-radius: 23%; }
+::view-transition-image-pair(app-icon) { animation: app-small .5s cubic-bezier(.4, 0, .1, 1) both; }
+::view-transition-old(app-icon) { animation: app-show .2s .2s linear reverse both; }
+::view-transition-old(app) { display: none; }
+::view-transition-new(app) { animation: none; }
+::view-transition-new(app):only-child { animation: app-show .2s .3s linear both; }
+@keyframes app-middle { to { transform: translate(calc(50vw - 50%), calc(50vh - 50%)); } }
+@keyframes app-small { from { transform: scale(calc(1 / 2.4)); } }
+@keyframes app-show { from { opacity: 0; } }

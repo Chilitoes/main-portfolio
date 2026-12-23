@@ -87,11 +87,11 @@
         const state = x.passed ? 'done' : cur && cur.g === x.g ? 'current' : x.open ? 'open' : 'locked';
         const label = `${t('unitN', { n: x.i + 1 })} ${x.u.gp} · ${t('node_' + state)}`;
         return el('li', {}, el('a', { class: 'cunit ' + state, href: `#/unit/${lv}/${x.i}`, 'aria-label': label, 'data-unit': `${lv}-${x.i}`, 'aria-current': state === 'current' ? 'step' : null },
-          el('span', { class: 'cu-mark', 'aria-hidden': 'true' }, state === 'done' ? J.glyph('check', 20) : state === 'locked' ? J.glyph('lock', 18) : String(x.i + 1)),
+          el('span', { class: 'cu-mark' }, J.lantern(`${lv}-${x.i}`, x.passed, state === 'locked' ? J.glyph('lock', 16) : String(x.i + 1))),
           el('span', { class: 'cu-main' }, el('b', { lang: 'ja', text: x.u.gp }), el('span', { class: 'fine', lang: 'ja', text: x.u.lead })),
           state === 'locked' ? null : el('span', { class: 'cu-parts', 'aria-hidden': 'true' }, PARTS.map((p) => el('i', { class: x.bits & BIT[p] ? 'on' : '' })))));
       }));
-      const here = lv === (cur ? cur.lv : S.level());
+      const here = lv === (cur ? cur.lv : S.level()) || !!J.finished && J.finished.startsWith(lv + '-');
       J.append(node, el('details', { class: 'cmap-level', open: here, 'data-level': lv },
         el('summary', {}, el('b', { text: J.lvName(lv) }), el('span', { class: 'fine', text: t('unitsPassed', { k: passed, n: mine.length }) })),
         list));
@@ -336,6 +336,7 @@
       onFinish: (r, n) => {
         const pct = n ? Math.round((100 * r) / n) : 0;
         if (!n || r / n < PASS_SHARE) return t('checkFailNote', { p: pct, need: Math.round(PASS_SHARE * 100) });
+        if (!(bitsOf(lv, st.i) & PASSED)) J.finished = `${lv}-${st.i}`;      // its lantern on the map is lit once
         addBits(lv, st.i, PASSED);
         // The last unit of a level moves the learner on to the next level.
         if (st.i === list.length - 1) {
