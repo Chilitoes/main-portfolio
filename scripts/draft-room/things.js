@@ -2,6 +2,7 @@
 // Places are the ones of room9.py: three.js x = Blender x, y = height, z = -depth.
 import * as THREE from 'three';
 import { GEAR } from './gear.js';
+import { makeDark, RED } from './darkroom.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, S = (value) => ({ value });
 export const SLIDES = ['Japan/DSC_0516', 'China/IMG_6010', 'Taiwan/DSCF4224', 'Japan/_U5A6285', 'Hong Kong/_U5A9674', 'China/_U5A0134'], LIGHTS = [1, 4, 7, 5, 6, 9];
 const ALBUM = ['Hong Kong/_U5A9384', 'Hong Kong/_U5A9619', 'Hong Kong/_U5A9674', 'Hong Kong/_U5A9924', 'China/_U5A0085', 'China/_U5A0134', 'Japan/_U5A5558', 'Japan/_U5A5671', 'Japan/_U5A6191', 'Japan/_U5A6285', 'Japan/_U5A6414', 'Japan/IMG_0544 2', 'Japan/_U5A6727', 'Korea/IMG_6327'];
@@ -17,12 +18,13 @@ export function makeThings(o) {   // o: R, scene, ready, src, image, tex, note, 
   // things that move cannot carry baked light: a soft room light, and the glow of the big picture
   const prop = (q = {}) => new THREE.ShaderMaterial({ side: q.side || THREE.FrontSide, uniforms: { ...U, map: S(q.map || null), tint: S(new THREE.Color(...(q.tint || [1, 1, 1]))), hv: S(0), wa: S(new THREE.Vector3(...(q.warm || [.20, .15, .10]))) }, defines: { ...(q.map && { MAP: 1 }), GL: (q.gloss || 0).toFixed(2) },
     vertexShader: 'varying vec3 vP,vN;varying vec2 vU;\n#ifdef USE_INSTANCING\n#define IM instanceMatrix\n#else\n#define IM mat4(1.)\n#endif\nvoid main(){mat4 m=modelMatrix*IM;vec4 w=m*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(m)*normal);vU=uv;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `${ready.common} uniform sampler2D map;uniform vec3 tint,wa;uniform float hv;varying vec3 vP,vN;varying vec2 vU;void main(){vec3 al=tint;
+    fragmentShader: `${ready.common} ${RED} uniform sampler2D map;uniform vec3 tint,wa;uniform float hv;varying vec3 vP,vN;varying vec2 vU;void main(){vec3 al=tint;
       #ifdef MAP
       al*=texture2D(map,vU).rgb;
       #endif
       vec3 N=normalize(gl_FrontFacing?vN:-vN),V=normalize(vP-cameraPosition),D=PC-vP;float r=length(D);D/=r;vec3 g=pad(vec2(.5),7.);vec3 c=al*(wa*(.55+.45*N.y)*2.+g*(.12+1.1*max(0.,dot(N,D)))*clamp(26./(r*r),0.,1.6)*.55)*(1.+.35*hv);
       if(GL>0.){vec3 Q=reflect(V,N);float f=.04+.96*pow(1.-clamp(-dot(V,N),0.,1.),5.);c+=GL*f*(wa*6.*smoothstep(.75,.98,Q.y)+g*2.*smoothstep(.55,.95,dot(Q,D)));}
+      c*=dm; if(rd>0.){vec3 K=RL-vec3(0.,.1,0.)-vP;float q=dot(K,K);c+=al*RED*rd*(.10+max(0.,dot(N,K/sqrt(q))))*.16/(.25+q);}
       gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
   parts.brass.material = prop({ tint: [.62, .45, .23], gloss: 2.6, warm: [.30, .23, .16] });
   const zone = (w, h, d, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.set(x, y, z); m.rotation.y = ry; m.updateMatrixWorld(true); return m; };   // never drawn, only clicked
@@ -109,6 +111,9 @@ export function makeThings(o) {   // o: R, scene, ready, src, image, tex, note, 
     const go = () => o.shot({ p: V3(3.6, 1.62, -11.7), to: V3(-.25, 2.0, -15.4) });
     spots.push({ id: 'tripod', name: 'Take a picture', dot: V3(3.6, 1.80, -11.7), hit: [zone(.42, .42, .50, 3.6, 1.55, -11.75), zone(.55, 1.35, .55, 3.6, .66, -11.7)], pose: () => pose(V3(3.6, 1.55, -11.7), V3(.60, .10, .80), 1.0, .72), tap: go, card: () => ({ t: 'Take a picture', p: 'The camera is pointed at the big picture. Change the slide first, if you like.', b: [['Press the shutter', go], ['Next slide', () => o.slide.go(1)]] }) }); return G; }).catch((e) => { console.warn('gear', e); });
 
+  // ───────── the darkroom bench under the prints
+  const DK = { api: { on: null }, info: () => null }, dark = o.dark().then(async ([g, q, r]) => { await calm(); const d = makeDark({ ...o, pose }, g, q, r); Object.assign(DK, { info: d.info }); d.api.on = () => DK.api.on && DK.api.on(); steps.push(d.step); spots.push(d.spot); }).catch((e) => { console.warn('darkroom', e); });
+
   const step = (dt) => { for (const f of steps) f(dt); };
-  return { spots, step, AL, all: Promise.all([globe, line, gear]) };
+  return { spots, step, AL, DK, all: Promise.all([globe, line, gear, dark]) };
 }

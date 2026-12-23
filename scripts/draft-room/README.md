@@ -85,4 +85,9 @@ Eleventh round (2026-12-23): sit on the bench and go through all the photographs
 - `bench` in `things.js` and `DECK` in `app.src.js`: every photograph of `photos.json`, by country, landscape before portrait, starting with the one on the wall. A photograph is laid on a 3:2 canvas; the room is lit by the baked light of the most similar slide in the colours of this one (`QA`, `QB`). `lensF` frames the photograph above the card; the head never moves while photographs change.
 - `room9.py`: the bench stands closer to the middle of the room (depth 9.15), from there the whole picture fits. Compress: `gltfpack -cc -km -kv -vtf -vp 16 -vn 12`.
 - `fit` / `free_` in `app.src.js`: how close you can walk to each wall, so that no picture is cut off by the edge of the screen.
-- Tests: `seat10.js <url> [0|1|2]`, `act9.js` (eight things now; its last page check needs the built site).
+- Tests: `seat10.js <url> [0|1|2]`, `act9.js` (nine things now; its last page check needs the built site).
+
+Twelfth round (2026-12-24): the darkroom bench. A blank sheet goes into the first tray and one of the photographs develops on it under red light; then the white light comes on.
+- `darkroom.py` (Blender: `blender -b -P darkroom.py`, then `darkenc.py`): bench, trays, tongs, enlarger, lamp, bottles, clock, and two baked lights: quiet (`room/ldk.webp`) and red (`room/ldr.webp`); model `room/dark.glb`. Baked again: copy the new `UV` numbers from `dark.json` into `darkroom.js`.
+- `darkroom.js`: photo list (`DARK`: landscapes, nobody in front), red light (`RED`), liquid, paper, developing (`TIME`). `things.js` darkens the rest of the room (`dm`) and adds the red (`rd`). It loads after the room, only when the room is open; nothing moves while nobody uses it.
+- Test: `dark.js <base url> d|m <folder> [quick]`. Run the room tests one or two at a time: four browsers on one graphics card give false errors.
