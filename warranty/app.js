@@ -445,7 +445,9 @@
     return method === 'GET' ? 'Couldn’t load that. Try again.' : 'Couldn’t save. Try again.';
   }
 
-  async function api(method, path, body, signal) {
+  let scanWait = Promise.resolve(); // the last receipt scan sent: the server reads one per person at a time
+
+  async function api(method, path, body) {
     const headers = {};
     if (state.token) headers.Authorization = 'Bearer ' + state.token;
     let payload;
@@ -457,7 +459,7 @@
     }
     let res;
     try {
-      res = await fetch(API + path, { method, headers, body: payload, signal });
+      res = await fetch(API + path, { method, headers, body: payload });
     } catch {
       const err = new Error(method === 'GET'
         ? 'Couldn’t reach Warranty. Check your connection and try again.'
@@ -1347,7 +1349,8 @@
     const scanInput = el('input', { type: 'file', accept: 'image/*', class: 'sr-only', id: 'f-scan', tabindex: '-1', 'aria-hidden': 'true' });
     const touched = new Set();
     let scanPhoto = null;   // the pending photo that came from the scan
-    let scanRun = null;     // AbortController of the scan in progress
+    let scanRun = null;     // the scan whose answer is still wanted
+    let scannedCurrency = false;
 
     const scanFields = {
       name: nameInput, brand: brandInput, model: modelInput, serialNumber: serialInput,
@@ -1393,12 +1396,23 @@
           unmark(input);
         }
       }
-      if (f.price && f.currency && CURRENCIES.includes(f.currency) && !touched.has('currency') && !touched.has('price')) currencySelect.value = f.currency;
+      if (f.price && f.currency && CURRENCIES.includes(f.currency) && !touched.has('currency') && !touched.has('price')) {
+        currencySelect.value = f.currency;
+        scannedCurrency = true;
+      } else if (scannedCurrency && !touched.has('currency') && !touched.has('price')) {
+        currencySelect.value = draft.currency;
+        scannedCurrency = false;
+      }
       if (f.itemType && !touched.has('type')) {
         activeTypeChip = ITEM_TYPES.includes(f.itemType) ? f.itemType : 'Other';
         customTypeInput.style.display = activeTypeChip === 'Other' ? 'block' : 'none';
         renderTypeChips();
         mark(typeChips);
+      } else if (!touched.has('type') && typeChips.closest('.field.scanned')) {
+        activeTypeChip = draft.itemType;
+        customTypeInput.style.display = 'none';
+        renderTypeChips();
+        unmark(typeChips);
       }
       if (f.warrantyMonths && !touched.has('warranty')) {
         const m = String(f.warrantyMonths);
@@ -1429,7 +1443,7 @@
       if (file && draft.pendingPhotos.length < 10) {
         scanPhoto = { file, kind: 'receipt', previewUrl: URL.createObjectURL(file) };
         draft.pendingPhotos.unshift(scanPhoto);
-      }
+      } else if (file) toast('Up to 10 photos at a time, so this receipt photo won’t be kept.');
       renderPendingPhotos();
     }
 
@@ -1451,9 +1465,10 @@
       );
     }
 
+    const kept = () => (scanPhoto ? ' The photo will be kept with this item.' : '');
+
     async function runScan(file) {
-      if (scanRun) scanRun.abort();
-      const run = new AbortController();
+      const run = {};
       scanRun = run;
       setScanPhoto(file);
       drawScan('busy', 'Reading your receipt…', 'This usually takes a few seconds.');
@@ -1464,14 +1479,18 @@
       try {
         const fd = new FormData();
         fd.append('file', file);
-        const res = await api('POST', '/scan', fd, run.signal);
+        await scanWait;           // an earlier scan nobody waits for any more
+        if (!current()) return;
+        const sent = api('POST', '/scan', fd);
+        scanWait = sent.then(() => {}, () => {});
+        const res = await sent;
         if (!current()) return;
         const f = res.fields || {};
         const filled = applyScan(f);
         const missing = [['shop', 'shop'], ['purchaseDate', 'purchase date'], ['price', 'price'], ['warrantyMonths', 'warranty length']]
           .filter(([k]) => !f[k] && !touched.has(k === 'warrantyMonths' ? 'warranty' : k)).map(([, label]) => label);
         if (!filled) {
-          drawScan('error', 'Couldn’t read much from that', 'Try again in good light with the whole receipt in view, or fill in the details below. The photo will be kept with this item.');
+          drawScan('error', 'Couldn’t read much from that', 'Try again in good light with the whole receipt in view, or fill in the details below.' + kept());
         } else {
           drawScan('done', 'Filled in from your receipt', `Check the highlighted details before you save.${missing.length ? ` Not found: ${missing.join(', ')}.` : ''}${!f.purchaseDate && !touched.has('purchaseDate') ? ' The purchase date is still set to today.' : ''}`);
         }
@@ -1480,7 +1499,7 @@
         const badPhoto = e.status === 400 || e.status === 413;
         if (badPhoto) setScanPhoto(null);
         const msg = e.network ? 'Couldn’t reach Warranty. Check your connection and try again.' : e.message;
-        drawScan('error', 'Couldn’t scan that', badPhoto ? msg : `${msg} The photo will be kept with this item.`);
+        drawScan('error', 'Couldn’t scan that', msg + kept());
       } finally {
         clearTimeout(slow);
         if (scanRun === run) scanRun = null;
@@ -1489,8 +1508,12 @@
     scanInput.addEventListener('change', () => {
       const f = scanInput.files && scanInput.files[0];
       scanInput.value = '';
-      if (f) runScan(f);
+      if (f && !state.busy) runScan(f);
     });
+    window.addEventListener('hashchange', () => { // leaving the form
+      scanRun = null;
+      for (const p of draft.pendingPhotos) URL.revokeObjectURL(p.previewUrl);
+    }, { once: true });
     if (!isEdit) {
       drawScan('idle', 'Have the receipt?', 'Take a photo and we’ll fill in what we can. You check it before saving.');
       ensureConfig().then((c) => { if (c && c.receiptScan) scanCard.hidden = false; }).catch(() => {});
@@ -1602,7 +1625,10 @@
         notes: notesInput.value.trim(),
       };
 
-      if (scanRun) { scanRun.abort(); scanRun = null; }
+      if (scanRun) { // saving goes ahead without the scan; seen only if the save fails
+        scanRun = null;
+        drawScan('stopped', 'Scan stopped', `You saved before it finished.${kept()}`);
+      }
       state.busy = true;
       saveBtn.disabled = true;
       cancelBtn.disabled = true;
