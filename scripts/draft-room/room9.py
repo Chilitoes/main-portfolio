@@ -74,8 +74,8 @@ lathe(HX,HY,HZ,[(.028,.185),(.080,.157),(.124,.110),(.152,.05),(.160,0),(.165,0)
 QX,QY=1.55,6.3; box(QX,QY,.46,.46,.46,.92,'seat'); box(QX,QY,.925,.50,.50,.03,'desk'); box(QX,QY,1.015,.30,.36,.11,'steel'); box(QX,QY,.952,.26,.32,.022,'ring')
 for a in(-1,1): box(QX+a*.151,QY-.05,1.015,.004,.18,.06,'ring')
 lathe(QX,QY+.17,1.02,[(.040,0),(.040,.05),(.046,.055),(.046,.10),(.038,.105),(.036,.08),(0,.08)],'ring',axis='y',n=32); lathe(QX,QY,1.07,[(.13,0),(.13,.012),(0,.012)],'ring',n=40)
-# bench in front of the picture
-bx,by=0,12.55; box(bx,by,.415,2.1,.52,.07,'desk')
+# bench: far enough back to see the whole picture from it (things.js, app.src.js: BENCH)
+bx,by=0,9.15; box(bx,by,.415,2.1,.52,.07,'desk')
 for a in(-1,1): box(bx+a*.80,by,.19,.05,.44,.38,'dark')
 # stand of the globe
 GX,GY,GZ,GR=-4.0,12.0,1.02,.33

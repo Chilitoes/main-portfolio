@@ -80,3 +80,9 @@ Tenth round (2026-12-22): Home from another page opens the room, not the whole o
 - Links to home say `/#room` (chrome.jsx, core.jsx). The small script at the top of index.html sets `window.__room`; links to `/` from other pages (personal, apps) count once this page was seen in the tab. A first visit still plays the opening; a reload in the room stays in the room.
 - `direct` in app.src.js: only the room and its things load. The flight, the camera part, the album part and the pixels load when somebody scrolls back up (`scrolledUp`).
 - Looking around: `GAIN` (drag), the wheel factor in the `wheel` handler and `WALK` (walking speed). Test: `home10.js <base url> d|m`.
+
+Eleventh round (2026-12-23): sit on the bench and go through all the photographs; limits for walking.
+- `bench` in `things.js` and `DECK` in `app.src.js`: every photograph of `photos.json`, by country, landscape before portrait, starting with the one on the wall. A photograph is laid on a 3:2 canvas; the room is lit by the baked light of the most similar slide in the colours of this one (`QA`, `QB`). `lensF` frames the photograph above the card; the head never moves while photographs change.
+- `room9.py`: the bench stands closer to the middle of the room (depth 9.15), from there the whole picture fits. Compress: `gltfpack -cc -km -kv -vtf -vp 16 -vn 12`.
+- `fit` / `free_` in `app.src.js`: how close you can walk to each wall, so that no picture is cut off by the edge of the screen.
+- Tests: `seat10.js <url> [0|1|2]`, `act9.js` (eight things now; its last page check needs the built site).

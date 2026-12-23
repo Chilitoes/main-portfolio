@@ -1,4 +1,4 @@
-// What you can use in the room: the album (its pages turn), the slide projector (changes the big picture), the globe, the lamp, the prints on the line, the camera on the tripod, the shelf.
+// What you can use in the room: the bench (sit down and go through all the photographs), the album (its pages turn), the slide projector (changes the big picture), the globe, the lamp, the prints on the line, the camera on the tripod, the shelf.
 // Places are the ones of room9.py: three.js x = Blender x, y = height, z = -depth.
 import * as THREE from 'three';
 import { GEAR } from './gear.js';
@@ -63,12 +63,19 @@ export function makeThings(o) {   // o: R, scene, ready, src, image, tex, note, 
       card: () => { const c = api.caps(); return { t: sp ? c.map(title).join('  /  ') || 'The end' : 'Winter, on the road', p: `Pages ${sp * 2 + 1} and ${sp * 2 + 2} of ${n}. ${o.phone ? 'Swipe or tap a page to turn it.' : 'Drag or click a page to turn it.'}`, b: [['Previous page', () => api.flip(-1), sp === 0], ['Next page', () => api.flip(1), sp === last], ...c.map((f) => [`Open “${title(f)}”`, () => o.open(f, size(f), () => null), false, true])] }; }, album: api });
     get(0); get(1); get(2); get(3); return api; })();
 
+  // ───────── the bench: sit down, and all the photographs come by on the wall
+  { const EY = 1.22, Z = -9.15, d = 15.48 + Z, PH = 3.75, PW = 5.625, dk = o.deck, asp = () => { const q = dk.now; return o.asp() < 1 ? q.w / q.h : 1.5; };
+    // the photograph takes the part of the screen above the card
+    const lens = () => { const a = asp(), w = Math.min(PW, PH * a), h = Math.min(PH, PW / a); return Math.max(.40, h / (d * 2 * (o.asp() < 1 ? .50 : .60)), w / (d * 2 * o.asp() * .95)); };
+    spots.push({ id: 'bench', name: 'Sit on the bench', dot: V3(0, .62, Z), hit: [zone(2.24, .56, .68, 0, .29, Z)], deck: dk, lens, enter: () => dk.begin(), pose: () => ({ p: V3(0, EY, Z), yaw: 0, pit: Math.atan((2.55 - EY) / d) - Math.atan((o.asp() < 1 ? .22 : .20) * Math.min(.75, lens())) }),
+      card: () => { const p = dk.now, n = note(p.f); return { t: n ? n.t : title(p.f), p: `${n ? `${n.p}. ${n.d}. ` : title(p.f) === p.c ? '' : `${p.c}. `}${dk.at + 1} of ${dk.list.length}`, end: 'Stand up', b: [['Previous photo', () => dk.step(-1)], ['Next photo', () => dk.step(1)], [`Go to ${dk.nextC}`, () => dk.skip(), false, true]] }; } }); }
+
   // ───────── the slide projector
   { const g = new THREE.Group(), blk = prop({ tint: [.05, .05, .052], gloss: 1.5 }), N = 40, sl = new THREE.InstancedMesh(new THREE.BoxGeometry(.034, .030, .0035), prop({ tint: [.62, .60, .56] }), N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0), hub = new THREE.Mesh(new THREE.CylinderGeometry(.088, .088, .030, 48), blk), rim = new THREE.Mesh(new THREE.CylinderGeometry(.132, .132, .014, 64), blk), knob = new THREE.Mesh(new THREE.CylinderGeometry(.020, .024, .020, 32), prop({ tint: [.55, .40, .22], gloss: 2 }));
     for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; m.compose(V3(Math.cos(a) * .110, .021, Math.sin(a) * .110), q.setFromAxisAngle(up, -a), V3(1, i % 9 === 4 ? .75 : 1, 1)); sl.setMatrixAt(i, m); } hub.position.y = .018; rim.position.y = .007; knob.position.y = .043; g.add(hub, rim, knob, sl); g.position.set(1.55, 1.083, -6.3); scene.add(g); sl.computeBoundingSphere();
     let want = 0, is = 0; steps.push((dt) => { if (Math.abs(want - is) > 1e-4) { is += (want - is) * (1 - Math.exp(-dt / 110)); g.rotation.y = is; } });
     const next = (d) => { want += d * Math.PI * 2 / N; o.slide.go(d); }, at = V3(0, 2.0, -15.4);
-    spots.push({ id: 'projector', name: 'Slide projector', dot: V3(1.55, 1.24, -6.3), hit: [zone(.52, .34, .52, 1.55, 1.05, -6.3), zone(.50, .92, .50, 1.55, .46, -6.3)], tap: () => next(1), pose: () => (o.asp() < 1 ? { p: V3(1.0, 1.74, -4.4), yaw: .055, pit: -.02 } : { p: V3(.72, 1.72, -5.35), yaw: .06, pit: .0 }), enter: () => {},
+    spots.push({ id: 'projector', name: 'Slide projector', dot: V3(1.55, 1.24, -6.3), hit: [zone(.52, .34, .52, 1.55, 1.05, -6.3), zone(.50, .92, .50, 1.55, .46, -6.3)], tap: () => next(1), pose: () => (o.asp() < 1 ? { p: V3(1.0, 1.74, -4.4), yaw: .055, pit: -.02 } : { p: V3(.72, 1.72, -5.35), yaw: .06, pit: .0 }), enter: () => o.slide.home(),
       card: () => { const f = SLIDES[o.slide.at], q2 = note(f); return { t: q2.t, p: `${q2.p}. ${q2.d}. ${q2.c}, ${q2.s.join(', ')}.`, b: [['Previous slide', () => next(-1)], ['Next slide', () => next(1)], ['Open photo', () => o.open(f, 1.5, o.slide.rect), false, true]] }; } }); }
 
   // ───────── the lamp
