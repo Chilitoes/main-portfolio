@@ -423,7 +423,8 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
 .zoom-bar.in-map .btn:last-child { font-size: 14px; }
 .mine { padding: 10px; border-top: 1px solid var(--rule-strong); background: var(--paper); }
 .pref-detail .mine { padding: 0; border: 0; background: none; }
-.map3d-box .okinawa-chip { position: absolute; left: 10px; top: 10px; z-index: 3; background: var(--paper); }
+.map3d-box .okinawa-chip { position: absolute; left: 10px; top: 10px; z-index: 3; }
+.map3d-box .okinawa-chip:not(.visited, .want) { background: var(--paper); }
 .mine-by { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .mine-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .mine-row button { flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 2px; }
@@ -440,6 +441,7 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
 .map3d-names .n-s { color: #7E2219; } .map3d-names .n-s i { border-radius: 0; background: #B02E26; transform: rotate(45deg) scale(.8); }
 @media (max-width: 719px) { .map3d-names span { font-size: 12px; } .map3d-names .n-k { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .map3d-names span { transition: none; } }
+
 /* Google draws its button on white when the frame is dark */
 .google-slot { color-scheme: light; }
 
@@ -451,7 +453,7 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
     --stamp: #EF6654; --stamp-deep: #F4877A; --stamp-tint: #3B2320;
     --want: #93BEE8; --want-fill: #5C8DBB; --want-tint: #1E2E3E;
     --on: #17120F;
-    --land: #383A3F; --land-hover: #4A4C52; --land-line: #8D877B;
+    --land: #4C4C4A; --land-hover: #5C5C59; --land-line: #8D877B;
     --visited: #DB5546; --visited-line: #FFC9C2; --want-line: #C6E0F8; --sky: #131C25;
   }
   ::placeholder { color: var(--dim); opacity: 1; }
