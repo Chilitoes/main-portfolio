@@ -1,0 +1,372 @@
+<!doctype html>
+<html data-live="/apps/"  lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <meta name="robots" content="noindex, nofollow">
+<title>Draft · Apps · Alston Shi</title>
+<script src="/draft/draft.js?v=2"></script>
+  <meta name="description" content="Small apps by Alston Shi, photographer and developer in Singapore: Kerbside for live bus arrivals, ChartDesk for stock charts, Crate for vinyl collections, Warranty for home appliances and Clock for work hours.">
+  <meta name="theme-color" content="#f6f6f4">
+  <link rel="icon" href="/personal/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="expect" href="#archive" blocking="render">
+  <script src="open.js?v=1"></script>
+  <script>
+    // The intro plays once per visit, and never for people who prefer less motion.
+    try {
+      if (sessionStorage.getItem('apps-intro-seen') || matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro-seen');
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="intro" class="intro" aria-hidden="true">
+    <div class="i-half i-top"><p class="i-word"><span style="--l:0">A</span><span style="--l:1">l</span><span style="--l:2">s</span><span style="--l:3">t</span><span style="--l:4">o</span><span style="--l:5">n</span><span style="--l:6">&nbsp;</span><span style="--l:7">S</span><span style="--l:8">h</span><span style="--l:9">i</span></p></div>
+    <div class="i-half i-bot"><p class="i-apps">Apps</p></div>
+    <span class="i-line"></span>
+  </div>
+
+  <header class="top">
+    <a class="brand" href="/">Alston Shi</a>
+    <nav class="links" aria-label="Portfolios">
+      <a href="/">Photography</a>
+      <a href="/personal/">Software &amp; UX</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-text">
+        <h1><span class="line"><span class="rise" style="--d: 1">Small apps for</span></span>
+          <span class="line"><span class="rise soft" style="--d: 2">everyday things.</span></span></h1>
+        <p class="lead rise" style="--d: 3">Live Singapore bus arrivals, unlimited stock charts, a 3D vinyl crate, warranties and work hours: free web apps by Alston Shi that open in any browser.</p>
+        <div class="hero-apps rise" style="--d: 4" aria-label="Launch or jump to an app">
+          <div class="hero-app" style="--tint: #c8102e">
+            <a class="hero-app-main" href="#kerbside">
+              <img src="/bus/icons/icon-192.png?v=2" srcset="/bus/icons/icon-192.png?v=2 192w, /bus/icons/icon-512.png?v=2 512w" sizes="130px" width="40" height="40" alt="">
+              <span><strong>Kerbside</strong><small>Bus, MRT &amp; parking</small></span>
+            </a>
+            <a class="hero-app-go" href="/draft/kerbside/" aria-label="Open Kerbside">Open <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-app" style="--tint: #2962ff">
+            <a class="hero-app-main" href="#chartdesk">
+              <img src="/trade/icon-192.png" srcset="/trade/icon-192.png 192w, /trade/icon-512.png 512w" sizes="130px" width="40" height="40" alt="">
+              <span><strong>ChartDesk</strong><small>Stocks &amp; crypto</small></span>
+            </a>
+            <a class="hero-app-go" href="/draft/chartdesk/" aria-label="Open ChartDesk">Open <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-app" style="--tint: #c93f0e">
+            <a class="hero-app-main" href="#crate">
+              <img src="/vinyl/icon-192.png" srcset="/vinyl/icon-192.png 192w, /vinyl/icon-512.png 512w" sizes="130px" width="40" height="40" alt="">
+              <span><strong>Crate</strong><small>3D vinyl collection</small></span>
+            </a>
+            <a class="hero-app-go" href="/draft/records/" aria-label="Open Crate">Open <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-app" style="--tint: #8a6420">
+            <a class="hero-app-main" href="#warranty">
+              <img src="/apps/media/warranty-icon.svg" width="40" height="40" alt="">
+              <span><strong>Warranty</strong><small>Cover &amp; servicing</small></span>
+            </a>
+            <a class="hero-app-go" href="/draft/warranty/" aria-label="Open Warranty">Open <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-app" style="--tint: #1f6b4f">
+            <a class="hero-app-main" href="#clock">
+              <img src="/clock/icons/icon-192.png" srcset="/clock/icons/icon-192.png 192w, /clock/icons/icon-512.png 512w" sizes="130px" width="40" height="40" alt="">
+              <span><strong>Clock</strong><small>Work hours</small></span>
+            </a>
+            <a class="hero-app-go" href="/draft/clock/" aria-label="Open Clock">Open <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-app" style="--tint: #b8322a">
+            <a class="hero-app-main" href="#hobbies">
+              <img src="/japan/icons/icon-192.png" srcset="/japan/icons/icon-192.png 192w, /japan/icons/icon-512.png 512w" sizes="130px" width="40" height="40" alt="">
+              <span><strong>Hobbies</strong><small>JLPT &amp; Japan 47</small></span>
+            </a>
+            <a class="hero-app-go" href="#hobbies" aria-label="See the hobby apps">See <span aria-hidden="true">↓</span></a>
+          </div>
+        </div>
+        <p class="scroll-cue rise" style="--d: 5"><span></span>Scroll to explore</p>
+      </div>
+      <figure class="hero-fan" aria-label="Previews of ChartDesk, Kerbside, and Crate">
+        <a class="fan-phone fan-left" href="#chartdesk" aria-label="Jump to ChartDesk">
+          <img src="/apps/media/trade.webp" width="786" height="1318" alt="ChartDesk stock chart preview" fetchpriority="high">
+        </a>
+        <a class="fan-phone fan-center" href="#kerbside" aria-label="Jump to Kerbside">
+          <img src="/apps/media/bus.webp?v=4" width="786" height="1318" alt="Kerbside 3D bus map preview" fetchpriority="high">
+        </a>
+        <a class="fan-phone fan-right" href="#crate" aria-label="Jump to Crate">
+          <img src="/apps/media/vinyl.webp" width="786" height="1318" alt="Crate 3D vinyl shelf preview" fetchpriority="high">
+        </a>
+      </figure>
+    </section>
+
+    <nav class="app-switcher" aria-label="Jump to app">
+      <a class="sw-link active" href="#kerbside" data-target="kerbside" style="--tint: #c8102e"><span class="sw-num">01</span> Kerbside</a>
+      <a class="sw-link" href="#chartdesk" data-target="chartdesk" style="--tint: #2962ff"><span class="sw-num">02</span> ChartDesk</a>
+      <a class="sw-link" href="#crate" data-target="crate" style="--tint: #c93f0e"><span class="sw-num">03</span> Crate</a>
+      <a class="sw-link" href="#warranty" data-target="warranty" style="--tint: #8a6420"><span class="sw-num">04</span> Warranty</a>
+      <a class="sw-link" href="#clock" data-target="clock" style="--tint: #1f6b4f"><span class="sw-num">05</span> Clock</a>
+      <a class="sw-link" href="#hobbies" data-target="hobbies" style="--tint: #b8322a">Hobbies</a>
+    </nav>
+
+    <ol class="apps">
+      <li id="kerbside" class="app" style="--tint: #c8102e">
+        <div class="app-head">
+          <img class="icon" src="/bus/icons/icon-192.png?v=2" srcset="/bus/icons/icon-192.png?v=2 192w, /bus/icons/icon-512.png?v=2 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">01 <span>Getting around</span></p>
+            <h2>Kerbside</h2>
+          </div>
+          <a class="open" href="/draft/kerbside/" aria-label="Open Kerbside">Open <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="tagline">Live arrivals for every stop in Singapore, sharpened by AI, with the buses themselves moving on a 3D map.</p>
+        <div class="story">
+          <figure class="stage">
+            <div class="phone" style="--screen: #f2f1ee"><video src="/apps/media/bus.mp4?v=3" poster="/apps/media/bus.webp?v=4" muted loop playsinline preload="none" aria-label="Kerbside: the live map, then a stop's arrivals, then the map flying to bus 124 and following it"></video></div>
+            <figcaption>Tap a bus and ride along in 3D</figcaption>
+          </figure>
+          <ol class="features">
+            <li class="feat">
+              <div class="feat-text"><h3>AI predicts when it'll really arrive</h3><p>Official LTA times, corrected by a model trained on live traffic and history.</p></div>
+              <div class="shot "><img src="/apps/media/bus-ai.webp" width="786" height="970" style="--w: 786; --r: 0.8103" alt="Arrivals at Opp Orchard Stn/ION, with an AI estimate under the official time" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Live cameras at the JB checkpoints</h3><p>See the Woodlands and Tuas queues before you leave, with the buses that go there.</p></div>
+              <div class="shot "><img src="/apps/media/bus-cp.webp" width="786" height="970" style="--w: 786; --r: 0.8103" alt="Woodlands Checkpoint traffic camera" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Free carpark lots, live, near you</h3><p>Every carpark around you, with how many lots are free right now.</p></div>
+              <div class="shot "><img src="/apps/media/bus-park.webp" width="786" height="1230" style="--w: 786; --r: 0.6390" alt="Carparks around Orchard with free lots" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Arrivals and the map side by side</h3><p>On a wide phone, the stop and the 3D map share the screen.</p></div>
+              <div class="shot duo"><img src="/apps/media/bus-duo.webp" width="1400" height="1077" style="--w: 1400; --r: 1.2999" alt="Kerbside on a wide phone: arrivals beside a 3D map" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Know if you'll make it before you run</h3><p>It times your walk against the bus and tells you when to leave.</p></div>
+              <div class="shot "><img src="/apps/media/bus-make-it.webp" width="691" height="1000" style="--w: 691; --r: 0.6910" alt="Can I make it? Leave in 1:44 to catch bus 12" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>See how punctual every bus really is</h3><p>Average delay and on-time rate for each route at your stop.</p></div>
+              <div class="shot "><img src="/apps/media/bus-punct.webp" width="786" height="940" style="--w: 786; --r: 0.8362" alt="Average delay and on-time rate by route" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Bus, MRT and parking on one map</h3><p>Switch between buses, MRT stations and carparks in one tap.</p></div>
+              <div class="shot "><img src="/apps/media/bus-modes.webp" width="786" height="500" style="--w: 786; --r: 1.5720" alt="The map switched to MRT stations" loading="lazy" decoding="async"></div>
+            </li>
+          </ol>
+        </div>
+      </li>
+
+      <li id="chartdesk" class="app" style="--tint: #2962ff">
+        <div class="app-head">
+          <img class="icon" src="/trade/icon-192.png" srcset="/trade/icon-192.png 192w, /trade/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">02 <span>Markets</span></p>
+            <h2>ChartDesk</h2>
+          </div>
+          <a class="open" href="/draft/chartdesk/" aria-label="Open ChartDesk">Open <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="tagline">The charting tools you'd usually pay for, free: as many indicators, alerts, watchlists and flags as you like.</p>
+        <div class="story">
+          <figure class="stage">
+            <div class="phone" style="--screen: #0b0f17"><video src="/apps/media/trade.mp4" poster="/apps/media/trade.webp" muted loop playsinline preload="none" aria-label="ChartDesk: adding RSI and stochastic to an Apple chart, then drawing a trend line"></video></div>
+            <figcaption>Stack indicators, draw your lines</figcaption>
+          </figure>
+          <ol class="features">
+            <li class="feat">
+              <div class="feat-text"><h3>Every indicator at once</h3><p>Moving averages, RSI and stochastic together, with no cap on how many.</p></div>
+              <div class="shot duo"><img src="/apps/media/trade-duo.webp" width="1400" height="1077" style="--w: 1400; --r: 1.2999" alt="ChartDesk on a wide phone with moving averages, RSI, stochastic and the watchlist" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Price alerts straight to your phone</h3><p>Set as many as you like; a notification arrives when the price gets there.</p></div>
+              <div class="shot "><img src="/apps/media/trade-alert.webp" width="786" height="766" style="--w: 786; --r: 1.0261" alt="Price alerts for Apple above 360 and below 330" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Unlimited watchlists with colour flags</h3><p>Seven flag colours, a note on any ticker, drag to reorder.</p></div>
+              <div class="shot "><img src="/apps/media/trade-watch.webp" width="564" height="902" style="--w: 564; --r: 0.6253" alt="A watchlist with tickers flagged in different colours" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Bring your TradingView watchlists</h3><p>Paste or import a TradingView export and you're set up in seconds.</p></div>
+              <div class="shot "><img src="/apps/media/trade-import.webp" width="786" height="820" style="--w: 786; --r: 0.9585" alt="Importing a watchlist by pasting TradingView symbols" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Room to think on a big screen</h3><p>Chart, drawing tools and watchlist side by side on a computer.</p></div>
+              <div class="shot win"><img src="/apps/media/trade-desk.webp" width="1600" height="1000" style="--w: 1600; --r: 1.6000" alt="ChartDesk on a computer" loading="lazy" decoding="async"></div>
+            </li>
+          </ol>
+        </div>
+      </li>
+
+      <li id="crate" class="app" style="--tint: #ff5a1f">
+        <div class="app-head">
+          <img class="icon" src="/vinyl/icon-192.png" srcset="/vinyl/icon-192.png 192w, /vinyl/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">03 <span>Collecting</span></p>
+            <h2>Crate</h2>
+          </div>
+          <a class="open" href="/draft/records/" aria-label="Open Crate">Open <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="tagline">Your vinyl collection in a crate you can flip through, in each record's real colours, and what it's worth today.</p>
+        <div class="story">
+          <figure class="stage">
+            <div class="phone" style="--screen: #f7f6f3"><video src="/apps/media/vinyl.mp4" poster="/apps/media/vinyl.webp" muted loop playsinline preload="none" aria-label="Crate: flipping through records in 3D and pulling one out"></video></div>
+            <figcaption>Flip through your crate in 3D</figcaption>
+          </figure>
+          <ol class="features">
+            <li class="feat">
+              <div class="feat-text"><h3>Every record in its real vinyl colour</h3><p>Splatters, splits and clear pressings, drawn from each release's details.</p></div>
+              <div class="shot "><img src="/apps/media/vinyl-colour.webp" width="600" height="600" style="--w: 600; --r: 1.0000" alt="Belle on split blue and pink vinyl" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Your whole crate at a glance</h3><p>A wide 3D shelf of every record on bigger screens.</p></div>
+              <div class="shot duo"><img src="/apps/media/vinyl-duo.webp" width="1400" height="1034" style="--w: 1400; --r: 1.3540" alt="Crate on a wide phone: a wide 3D row of records" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Pull one out and hear it</h3><p>Tap a sleeve to slide the record out and play the tracks.</p></div>
+              <div class="shot "><img src="/apps/media/vinyl-pull.webp" width="629" height="1000" style="--w: 629; --r: 0.6290" alt="Plastic Love pulled out of its sleeve, with its tracklist" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Prices, pressings and every track</h3><p>Today's lowest price, the exact pressing, and where to listen.</p></div>
+              <div class="shot "><img src="/apps/media/vinyl-detail.webp" width="640" height="1000" style="--w: 640; --r: 0.6400" alt="A record's page: lowest listing, pressing details and tracklist" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>See what your collection is worth</h3><p>Your crate's value from live prices, record by record.</p></div>
+              <div class="shot "><img src="/apps/media/vinyl-list.webp" width="666" height="1000" style="--w: 666; --r: 0.6660" alt="A list of records with today's prices" loading="lazy" decoding="async"></div>
+            </li>
+          </ol>
+        </div>
+      </li>
+
+      <li id="warranty" class="app" style="--tint: #8a6420">
+        <div class="app-head">
+          <img class="icon" src="/apps/media/warranty-icon.svg" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">04 <span>Home</span></p>
+            <h2>Warranty</h2>
+          </div>
+          <a class="open" href="/draft/warranty/" aria-label="Open Warranty">Open <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="tagline">Every appliance at home in one private place: the receipt, when cover ends, and when it next needs a service.</p>
+        <div class="story">
+          <figure class="stage">
+            <div class="phone" style="--screen: #faf6ee"><video src="/apps/media/warranty.mp4" poster="/apps/media/warranty-poster.webp" muted loop playsinline preload="none" aria-label="Warranty: what is coming up, then an aircon’s receipt, cover and repair history"></video></div>
+            <figcaption>What’s covered, and for how long</figcaption>
+          </figure>
+          <ol class="features">
+            <li class="feat">
+              <div class="feat-text"><h3>Know before cover runs out</h3><p>See what’s ending soon in the app, and choose how many days ahead it reminds you.</p></div>
+              <div class="shot "><img src="/apps/media/warranty-remind.webp" width="786" height="964" style="--w: 786; --r: 0.8154" alt="A reminder that a washing machine’s warranty ends in 19 days" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>The receipt, right where you need it</h3><p>Keep photos of receipts and warranty cards with the appliance they belong to.</p></div>
+              <div class="shot "><img src="/apps/media/warranty-item.webp" width="786" height="872" style="--w: 786; --r: 0.9014" alt="An aircon’s page with its receipt photo and a Covered label" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Servicing that keeps itself on track</h3><p>Log a service as done and the next date moves along by itself.</p></div>
+              <div class="shot "><img src="/apps/media/warranty-service.webp" width="786" height="706" style="--w: 786; --r: 1.1133" alt="The next aircon service, due in 13 days and repeating every 3 months" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Every service, repair and claim</h3><p>Who came, what they did and what it cost, in one timeline.</p></div>
+              <div class="shot "><img src="/apps/media/warranty-history.webp" width="786" height="1184" style="--w: 786; --r: 0.6639" alt="A timeline of services and a repair with their costs" loading="lazy" decoding="async"></div>
+            </li>
+          </ol>
+        </div>
+      </li>
+
+      <li id="clock" class="app" style="--tint: #1f6b4f">
+        <div class="app-head">
+          <img class="icon" src="/clock/icons/icon-192.png" srcset="/clock/icons/icon-192.png 192w, /clock/icons/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
+          <div class="title">
+            <p class="num">05 <span>Work</span></p>
+            <h2>Clock</h2>
+          </div>
+          <a class="open" href="/draft/clock/" aria-label="Open Clock">Open <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="tagline">Clock in, take a break, clock out. Your paid hours add themselves up for the week.</p>
+        <div class="story">
+          <figure class="stage">
+            <div class="phone" style="--screen: #edf1ee"><video src="/apps/media/clock.mp4" poster="/apps/media/clock-poster.webp" muted loop playsinline preload="none" aria-label="Clock: clocking in, starting a break, then the week’s hours"></video></div>
+            <figcaption>Clock in with one tap</figcaption>
+          </figure>
+          <ol class="features">
+            <li class="feat">
+              <div class="feat-text"><h3>Your week, added up</h3><p>Paid hours for each day and the week’s total, with breaks already taken out.</p></div>
+              <div class="shot "><img src="/apps/media/clock-week.webp" width="786" height="948" style="--w: 786; --r: 0.8291" alt="A week of shifts with hours for each day and a total" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Forgot to clock out? Fix it</h3><p>Change the times or breaks, or add a shift you missed, with a short note.</p></div>
+              <div class="shot "><img src="/apps/media/clock-fix.webp" width="786" height="1440" style="--w: 786; --r: 0.5458" alt="Changing the times and breaks of a shift" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>Take your hours with you</h3><p>Download any dates as a file for Excel, Numbers or Google Sheets.</p></div>
+              <div class="shot "><img src="/apps/media/clock-csv.webp" width="786" height="614" style="--w: 786; --r: 1.2801" alt="Choosing dates and downloading hours as a CSV file" loading="lazy" decoding="async"></div>
+            </li>
+            <li class="feat">
+              <div class="feat-text"><h3>English or Japanese</h3><p>日本語でも使えます. Switch languages whenever you like.</p></div>
+              <div class="shot "><img src="/apps/media/clock-ja.webp" width="786" height="1120" style="--w: 786; --r: 0.7018" alt="Clock in Japanese" loading="lazy" decoding="async"></div>
+            </li>
+          </ol>
+        </div>
+      </li>
+
+      <li id="hobbies" class="group" style="--tint: #b8322a">
+        <p class="num">For fun</p>
+        <h2>Hobbies</h2>
+        <p class="tagline">Made for things I enjoy: learning languages and travelling in Japan.</p>
+        <div class="hobbies">
+          <article class="hobby" style="--tint: #a8380f">
+            <div class="hobby-shot"><img src="/apps/media/jlpt.webp" width="786" height="1640" alt="JLPT Practice: the N5 path with a daily goal" loading="lazy"></div>
+            <div class="hobby-body">
+              <img class="hobby-icon" src="/jlpt/icons/icon-192.png" srcset="/jlpt/icons/icon-192.png 192w, /jlpt/icons/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
+              <p class="num">Languages</p>
+              <h3>JLPT Practice</h3>
+              <p>Short lessons, review cards and timed mock tests for Japanese (N5 and N4), plus an English course for Japanese speakers. Unofficial, and still in beta.</p>
+              <a class="open" href="/draft/jlpt/" aria-label="Open JLPT Practice">Open <span aria-hidden="true">→</span></a>
+            </div>
+          </article>
+          <article class="hobby" style="--tint: #b8322a">
+            <div class="hobby-shot"><img src="/apps/media/japan.webp" width="786" height="1640" alt="Japan 47: a map of Japan with visited prefectures in red" loading="lazy"></div>
+            <div class="hobby-body">
+              <img class="hobby-icon" src="/japan/icons/icon-192.png" srcset="/japan/icons/icon-192.png 192w, /japan/icons/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
+              <p class="num">Travel</p>
+              <h3>Japan 47</h3>
+              <p>A map of all 47 prefectures to fill in as you go, with dated trips, private photos and stamps to collect.</p>
+              <a class="open" href="/draft/japan47/" aria-label="Open Japan 47">Open <span aria-hidden="true">→</span></a>
+            </div>
+          </article>
+        </div>
+      </li>
+
+      <li id="archive" class="group archive">
+        <h2>Archive</h2>
+        <div class="archived">
+          <span class="archived-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="4.6" height="16" rx="1.2"/><rect x="9.9" y="4" width="4.6" height="10" rx="1.2"/><rect x="15.8" y="4" width="4.6" height="13" rx="1.2"/></svg></span>
+          <div><h3>Board</h3><p>A shared kanban board. An early build, set aside for now.</p></div>
+        </div>
+      </li>
+
+      <li class="soon">
+        <p class="num"><span>Next</span></p>
+        <h2>More on the way</h2>
+        <p class="tagline">There's always something in the works. New apps show up here first.</p>
+      </li>
+    </ol>
+  </main>
+
+  <footer class="foot">
+    <span>© <span id="yr">2026</span> Alston Shi</span>
+    <nav class="links" aria-label="Portfolios">
+      <a href="/">Photography</a>
+      <a href="/personal/">Software &amp; UX</a>
+    </nav>
+  </footer>
+
+  <button class="mini" type="button" aria-label="Back to the video"><video muted loop playsinline preload="none"></video></button>
+
+  <script src="app.js?v=10"></script>
+</body>
+</html>
