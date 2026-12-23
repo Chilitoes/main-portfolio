@@ -42,7 +42,9 @@ RewriteRule ^redesign(/.*)?$ / [R=301,L]
 # old draft files can still be on the host; these rules keep them out of reach. Not permanent, so /draft can be used again.
 RewriteRule ^draft/japan(/.*)?$ /japan/ [R=302,L]
 RewriteRule ^draft/crate(/.*)?$ /vinyl/ [R=302,L]
-RewriteRule ^draft(/.*)?$ / [R=302,L]
+RewriteRule ^draft/?$ / [R=302,L]
+# Drafts being looked at now (2026-12-24): only these names open.
+RewriteRule ^draft/(?!(home|kerbside|records|apps|jlpt|japan47|warranty|clock|chartdesk)(/|$)|draft\.js$) / [R=302,L]
 
 # ─── Compression ────────────────────────────────────────────────────────
 <IfModule mod_deflate.c>
