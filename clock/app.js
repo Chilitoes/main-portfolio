@@ -121,7 +121,9 @@
     const parts = [
       ['circle', { cx: 48, cy: 48, r: 44, fill: '#E1EEE7' }],
       ['circle', { cx: 48, cy: 48, r: 34, fill: '#fff', stroke: 'currentColor', 'stroke-width': 3 }],
-      ['path', { d: 'M48 26v22l14 9', stroke: 'currentColor', 'stroke-width': 4, 'stroke-linecap': 'round', fill: 'none' }],
+      ['path', { id: 'hand-h', d: 'M48 48V33', stroke: 'currentColor', 'stroke-width': 4, 'stroke-linecap': 'round' }],
+      ['path', { id: 'hand-m', d: 'M48 48V25', stroke: 'currentColor', 'stroke-width': 4, 'stroke-linecap': 'round' }],
+      ['path', { id: 'hand-s', d: 'M48 48V21', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round' }],
       ['circle', { cx: 48, cy: 48, r: 3.5, fill: 'currentColor' }],
     ];
     for (let i = 0; i < 12; i++) {
@@ -364,6 +366,7 @@
     stopTicker();
     appRoot.replaceChildren(...(VIEWS[state.view] || VIEWS.loading)());
     if (state.view === 'home' && state.status && state.status.shift) startTicker();
+    if (state.view === 'signin') tickFace();
   }
 
   const VIEWS = {
@@ -498,6 +501,18 @@
       }
     };
     ticker = setInterval(tick, 1000);
+  }
+  // The clock on the sign-in card: this device's time, one step a second and no animation between steps.
+  // Reduced motion hides the second hand, so only the minute hand moves.
+  function tickFace() {
+    const now = new Date();
+    const [h, m, s] = [now.getHours(), now.getMinutes(), now.getSeconds()];
+    const turn = (id, deg) => document.getElementById(id).setAttribute('transform', `rotate(${deg} 48 48)`);
+    turn('hand-h', (h % 12) * 30 + m / 2);
+    turn('hand-m', m * 6);
+    turn('hand-s', s * 6);
+    document.getElementById('hand-s').toggleAttribute('hidden', window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!document.hidden) ticker = setTimeout(tickFace, 1000 - now.getMilliseconds());
   }
   function stopTicker() { clearInterval(ticker); ticker = null; }
 
@@ -1143,6 +1158,7 @@
 
   // Coming back to the tab (or another device clocking out) refreshes the clock.
   document.addEventListener('visibilitychange', () => {
+    if (state.view === 'signin') { stopTicker(); tickFace(); }
     if (!document.hidden && state.view === 'home' && !state.busy && !sheetRoot.firstChild) loadHome();
   });
 
