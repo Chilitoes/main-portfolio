@@ -445,7 +445,7 @@
     return method === 'GET' ? 'Couldn’t load that. Try again.' : 'Couldn’t save. Try again.';
   }
 
-  async function api(method, path, body) {
+  async function api(method, path, body, signal) {
     const headers = {};
     if (state.token) headers.Authorization = 'Bearer ' + state.token;
     let payload;
@@ -457,7 +457,7 @@
     }
     let res;
     try {
-      res = await fetch(API + path, { method, headers, body: payload });
+      res = await fetch(API + path, { method, headers, body: payload, signal });
     } catch {
       const err = new Error(method === 'GET'
         ? 'Couldn’t reach Warranty. Check your connection and try again.'
@@ -1030,7 +1030,7 @@
     return wrapChrome(frag, { active: 'home', pageClass: 'page-home has-items' });
   }
 
-  // ── 3. Add / Edit Item Form (Manual entry only, optional photos) ────────────
+  // ── 3. Add / Edit Item Form (by hand, or filled in from a receipt photo) ────
 
   function buildItemForm() {
     const isEdit = state.routeParams.mode === 'edit' && state.currentItem;
@@ -1299,6 +1299,11 @@
               onclick: () => {
                 try { URL.revokeObjectURL(p.previewUrl); } catch {}
                 draft.pendingPhotos.splice(idx, 1);
+                if (p === scanPhoto) {
+                  scanPhoto = null;
+                  const im = scanCard.querySelector('.scan-img');
+                  if (im) im.replaceWith(el('span', { class: 'scan-ic' }, icon('receipt')));
+                }
                 renderPendingPhotos();
               },
             }),
@@ -1332,12 +1337,162 @@
             icon('camera'),
             'Take or upload photos (JPEG, PNG, WebP, HEIC)',
           ),
-          el('p', { class: 'fhint', text: 'Photos are kept for safekeeping only. Location data is stripped automatically.' }),
+          el('p', { class: 'fhint', text: 'Photos are kept with this item. Location data is stripped automatically.' }),
           pendingListEl,
         );
 
+    // Scan a receipt: reads the photo on the server and suggests values. Only fields the person
+    // hasn't touched are filled, each is marked until they change it, and nothing is saved here.
+    const scanCard = el('section', { class: 'scan', 'aria-labelledby': 'scan-h', hidden: true });
+    const scanInput = el('input', { type: 'file', accept: 'image/*', class: 'sr-only', id: 'f-scan', tabindex: '-1', 'aria-hidden': 'true' });
+    const touched = new Set();
+    let scanPhoto = null;   // the pending photo that came from the scan
+    let scanRun = null;     // AbortController of the scan in progress
+
+    const scanFields = {
+      name: nameInput, brand: brandInput, model: modelInput, serialNumber: serialInput,
+      shop: shopInput, purchaseDate: purchaseInput, price: priceInput,
+    };
+    function unmark(input) {
+      const f = input.closest('.field');
+      if (!f || !f.classList.contains('scanned')) return;
+      f.classList.remove('scanned');
+      const tag = f.querySelector('.from-scan');
+      if (tag) tag.remove();
+    }
+    function mark(input) {
+      const f = input.closest('.field');
+      if (!f) return;
+      f.classList.add('scanned');
+      if (!f.querySelector('.from-scan')) f.querySelector('.flab').append(el('span', { class: 'from-scan', text: 'From receipt' }));
+    }
+    for (const [key, input] of Object.entries(scanFields)) {
+      const onEdit = () => { touched.add(key); unmark(input); };
+      input.addEventListener('input', onEdit);
+      input.addEventListener('change', onEdit);
+    }
+    currencySelect.addEventListener('change', () => touched.add('currency'));
+    typeChips.addEventListener('click', () => { touched.add('type'); unmark(typeChips); });
+    wChips.addEventListener('click', () => { touched.add('warranty'); unmark(wChips); });
+    for (const i of [wMonthsInput, wEndInput]) i.addEventListener('input', () => { touched.add('warranty'); unmark(wChips); });
+
+    function applyScan(f) {
+      let filled = 0;
+      for (const [key, input] of Object.entries(scanFields)) {
+        if (touched.has(key)) continue;
+        const v = f[key];
+        const has = v !== null && v !== undefined && v !== '';
+        // A second scan replaces what the first one filled in, also with nothing.
+        const wasScanned = Boolean(input.closest('.field.scanned'));
+        if (has) {
+          input.value = key === 'price' ? Number(v).toFixed(2) : String(v);
+          mark(input);
+          filled += 1;
+        } else if (wasScanned) {
+          input.value = key === 'purchaseDate' ? state.today : '';
+          unmark(input);
+        }
+      }
+      if (f.price && f.currency && CURRENCIES.includes(f.currency) && !touched.has('currency') && !touched.has('price')) currencySelect.value = f.currency;
+      if (f.itemType && !touched.has('type')) {
+        activeTypeChip = ITEM_TYPES.includes(f.itemType) ? f.itemType : 'Other';
+        customTypeInput.style.display = activeTypeChip === 'Other' ? 'block' : 'none';
+        renderTypeChips();
+        mark(typeChips);
+      }
+      if (f.warrantyMonths && !touched.has('warranty')) {
+        const m = String(f.warrantyMonths);
+        draft.warrantyPreset = ['12', '24', '36', '60'].includes(m) ? m : 'custom';
+        wMonthsInput.value = m;
+        wCustomRow.style.display = draft.warrantyPreset === 'custom' ? 'flex' : 'none';
+        renderWChips();
+        mark(wChips);
+        filled += 1;
+      } else if (!touched.has('warranty')) unmark(wChips);
+      if (!endEditedByHand) recomputeEndFromLength();
+      return filled;
+    }
+
+    function setScanPhoto(file) {
+      if (scanPhoto) {
+        const i = draft.pendingPhotos.indexOf(scanPhoto);
+        if (i >= 0) draft.pendingPhotos.splice(i, 1);
+        try { URL.revokeObjectURL(scanPhoto.previewUrl); } catch {}
+        scanPhoto = null;
+      }
+      if (file && draft.pendingPhotos.length < 10) {
+        scanPhoto = { file, kind: 'receipt', previewUrl: URL.createObjectURL(file) };
+        draft.pendingPhotos.unshift(scanPhoto);
+      }
+      renderPendingPhotos();
+    }
+
+    function drawScan(kind, title, text) {
+      const again = kind !== 'idle';
+      scanCard.className = `scan ${kind}`;
+      scanCard.replaceChildren(
+        scanInput,
+        el('div', { class: 'scan-top' },
+          scanPhoto && again
+            ? el('img', { class: 'scan-img', src: scanPhoto.previewUrl, alt: 'Your receipt' })
+            : el('span', { class: 'scan-ic' }, icon('receipt')),
+          el('div', { class: 'scan-txt', role: kind === 'error' ? 'alert' : 'status' },
+            el('h2', { id: 'scan-h', text: title }), el('p', { text }))),
+        kind === 'busy'
+          ? el('div', { class: 'scan-bar', 'aria-hidden': 'true' }, el('i'))
+          : el('button', { type: 'button', class: again ? 'ghost sm' : 'primary', onclick: () => scanInput.click() },
+              icon('camera'), again ? 'Scan another photo' : 'Scan a receipt'),
+      );
+    }
+
+    async function runScan(file) {
+      if (scanRun) scanRun.abort();
+      const run = new AbortController();
+      scanRun = run;
+      setScanPhoto(file);
+      drawScan('busy', 'Reading your receipt…', 'This usually takes a few seconds.');
+      const slow = setTimeout(() => {
+        if (scanRun === run) drawScan('busy', 'Still reading…', 'The first scan after a while takes a little longer.');
+      }, 8000);
+      const current = () => scanRun === run && formEl.isConnected;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await api('POST', '/scan', fd, run.signal);
+        if (!current()) return;
+        const f = res.fields || {};
+        const filled = applyScan(f);
+        const missing = [['shop', 'shop'], ['purchaseDate', 'purchase date'], ['price', 'price'], ['warrantyMonths', 'warranty length']]
+          .filter(([k]) => !f[k] && !touched.has(k === 'warrantyMonths' ? 'warranty' : k)).map(([, label]) => label);
+        if (!filled) {
+          drawScan('error', 'Couldn’t read much from that', 'Try again in good light with the whole receipt in view, or fill in the details below. The photo will be kept with this item.');
+        } else {
+          drawScan('done', 'Filled in from your receipt', `Check the highlighted details before you save.${missing.length ? ` Not found: ${missing.join(', ')}.` : ''}${!f.purchaseDate && !touched.has('purchaseDate') ? ' The purchase date is still set to today.' : ''}`);
+        }
+      } catch (e) {
+        if (!current()) return;
+        const badPhoto = e.status === 400 || e.status === 413;
+        if (badPhoto) setScanPhoto(null);
+        const msg = e.network ? 'Couldn’t reach Warranty. Check your connection and try again.' : e.message;
+        drawScan('error', 'Couldn’t scan that', badPhoto ? msg : `${msg} The photo will be kept with this item.`);
+      } finally {
+        clearTimeout(slow);
+        if (scanRun === run) scanRun = null;
+      }
+    }
+    scanInput.addEventListener('change', () => {
+      const f = scanInput.files && scanInput.files[0];
+      scanInput.value = '';
+      if (f) runScan(f);
+    });
+    if (!isEdit) {
+      drawScan('idle', 'Have the receipt?', 'Take a photo and we’ll fill in what we can. You check it before saving.');
+      ensureConfig().then((c) => { if (c && c.receiptScan) scanCard.hidden = false; }).catch(() => {});
+    }
+
     formEl.append(
       errSlot,
+      scanCard,
       el('h2', { class: 'fsec', text: 'The item' }),
       fieldBlock('Name', nameInput, { id: 'f-name' }),
       el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Type' })), typeChips, customTypeInput),
@@ -1441,6 +1596,7 @@
         notes: notesInput.value.trim(),
       };
 
+      if (scanRun) { scanRun.abort(); scanRun = null; }
       state.busy = true;
       saveBtn.disabled = true;
       cancelBtn.disabled = true;

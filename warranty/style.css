@@ -196,6 +196,25 @@ ol,ul{padding:0;list-style:none}
 .addmore:hover{background:#FCF9F3}
 .ext-panel{padding:14px;border-radius:14px;background:#fff;border:1px solid var(--line);margin-top:8px}
 
+/* Scan a receipt */
+.scan{margin:0 0 8px;padding:16px;border-radius:18px;background:#fff;border:1px solid var(--line);display:flex;flex-direction:column;gap:14px;position:relative}
+.scan[hidden]{display:none}
+.scan-top{display:flex;align-items:center;gap:14px}
+.scan-ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:#F6EEDD;color:var(--gold-ink);flex:none}
+.scan-ic .ic{width:27px;height:27px}
+.scan-img{width:60px;height:76px;object-fit:cover;border-radius:10px;flex:none;background:#F1E9DA}
+.scan-txt{flex:1;min-width:0}
+.look-a .scan h2{font-family:var(--serif);font-weight:600;font-size:23px;line-height:1.15;letter-spacing:-.01em}
+.scan p{margin-top:4px;font-size:15px;line-height:1.45;color:var(--dim)}
+.scan.done{background:#FFFCF5;border-color:rgba(200,162,101,.55)}
+.scan.error p{color:var(--danger-fg)}
+.scan-bar{height:6px;border-radius:99px;background:var(--track);overflow:hidden}
+.scan-bar i{display:block;width:38%;height:100%;border-radius:99px;background:var(--gold);animation:scanbar 1.4s ease-in-out infinite alternate}
+@keyframes scanbar{from{transform:translateX(0)}to{transform:translateX(163%)}}
+.from-scan{display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--soon-bg);color:var(--soon-fg)}
+.field.scanned .opt{display:none}
+.field.scanned input:not(.sr-only){background:#FFFAEE;border-color:var(--gold)}
+
 /* Pending photo list inside form */
 .pending-photos{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .pphoto{display:flex;align-items:center;gap:12px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:14px}
