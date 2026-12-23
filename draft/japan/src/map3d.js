@@ -503,6 +503,8 @@
     const a = aim(), o = { x: a.x, z: a.z, d: a.d * k };
     // The + button closes in on the chosen prefecture, never on the sea beside it.
     if (cx == null && k < 1 && sel >= 0 && ids[Math.round((o.z + 360) * ids.s) * ids.w + Math.round((o.x + 320) * ids.s)] !== sel + 1) { o.x += (mid[sel].x - 320 - o.x) * .5; o.z += (mid[sel].y - 360 - o.z) * .5; }
+    // The first step leans to the capital: that is where most places are.
+    const cap = cx == null && k < 1 && !free && shownDet && shownDet.names && shownDet.names.find((q) => q.b.classList.contains('n-k')); if (cap) { o.x += (cap.x - 320 - o.x) * .8; o.z += (cap.y - 360 - o.z) * .8; }
     if (cx != null) { const [gx, gy] = ground(cx, cy), f = 1 - k; o.x += (gx - 320 - o.x) * f; o.z += (gy - 360 - o.z) * f; }
     free = limits(o); canvas.style.touchAction = free.d < home('all').d * .93 ? 'none' : 'pan-y'; wake();
   };
