@@ -201,16 +201,20 @@ function _loadStopsCache() {
   return _stopsCacheArr;
 }
 
-async function ensureStopsCache(force = false) {
+let _stopsLoadP = null;   // one download at a time: the idle warm-up and the map pins can both ask for it
+function ensureStopsCache(force = false) {
+  return (_stopsLoadP ||= _fetchStopsCache(force).finally(() => { _stopsLoadP = null; }));
+}
+async function _fetchStopsCache(force) {
   const ts = parseInt(localStorage.getItem(STOPS_ALL_TS_KEY) || "0", 10);
   const haveFresh = localStorage.getItem(STOPS_ALL_KEY) && (Date.now() - ts < STOPS_CACHE_MAX_AGE);
   if (!force && haveFresh) return;
   try {
     const d = await api("/api/stops/all");
     if (d.stops?.length) {
+      _stopsCacheArr = d.stops;   // first, so it is usable even when storage is full or blocked
       localStorage.setItem(STOPS_ALL_KEY, JSON.stringify(d.stops));
       localStorage.setItem(STOPS_ALL_TS_KEY, String(Date.now()));
-      _stopsCacheArr = d.stops;
     }
   } catch { /* offline — keep whatever (if anything) we already had */ }
 }
@@ -3138,7 +3142,7 @@ async function loadStop(code) {
     S.stats = stats;
     $("stop-name").textContent = info?.description || "Bus stop";
     $("stop-road").textContent = info?.road_name || "";
-    // A stop opened from search may be nowhere near the pins on the map: fly there and pin its neighbours.
+    // A stop opened from search may be nowhere near the pins on the map: pin it and fly there.
     _arrGoToStop(code, info);
     renderArrivals(arrivals);
     show($("stats-details"));
@@ -5051,14 +5055,11 @@ function _initOneSheetDrag(sheet) {
   handle.addEventListener("pointercancel", end);
 }
 
-// Move the map to an open stop that has no pin yet, and pin its neighbours.
+// Pin an open stop that has no pin yet and move the map to it; _arrSyncPins adds its neighbours once the map stops.
 function _arrGoToStop(code, info) {
-  if (!info?.latitude || !_arrMap || _arrPinStore.has(code)) return;
-  _arrMap.panTo([info.latitude, info.longitude], { animate: true, duration: 0.5 });
-  api(`/api/stops/nearby?lat=${info.latitude}&lng=${info.longitude}&limit=20`)
-    .catch(() => localNearby(info.latitude, info.longitude, 20))
-    .then((d) => { _arrAddPins(d.results || [], true); if (S.stop === code) _arrHighlightPin(code); })
-    .catch(() => {});
+  if (!info?.latitude || !_arrMap || S._arrHighlightCode === code) return;
+  _arrAddPins([{ ...info, bus_stop_code: code }]);
+  _arrHighlightPin(code);
 }
 
 let _arrMapP = null;
@@ -5078,6 +5079,8 @@ function initArrMap() {
     _sgTiltBtn("view-arrivals", () => _arrMap);
     if (_arrUserLL) _arrShowMyLocation(_arrUserLL.lat, _arrUserLL.lng);
     _arrAddPins(_arrLastStops);
+    m.on("moveend", _arrPinsSoon);
+    _arrSyncPins();
     if (S.stop) { _arrHighlightPin(S.stop); _arrGoToStop(S.stop, S.stopInfo); }   // a stop opened before the map was ready
   });
 }
@@ -5164,45 +5167,66 @@ async function _loadArrStops(lat, lng, hasLoc = _arrHasLocation) {
   } catch {}
 }
 
-function _arrAddPins(stops, replace = false) {
+function _arrAddPins(stops) {
   if (!_arrMap) return;
-  // A stop opened far away replaces the previous area's pins, keeping the open stop and the
-  // "near me" pins that Back returns to, so old areas don't pile up off-screen.
-  if (replace) {
-    const keep = new Set([...stops, ..._arrLastStops].map((s) => s.bus_stop_code));
-    for (const [code, e] of _arrPinStore) {
-      if (keep.has(code) || code === S.stop || code === S._arrHighlightCode) continue;
-      e.marker?.remove();
-      _arrPinStore.delete(code);
-    }
-  }
-    stops.forEach((s) => {
-      if (!s.latitude || _arrPinStore.has(s.bus_stop_code)) return;
-      const label = s.description || s.bus_stop_code;
-      const marker = SGL.marker([s.latitude, s.longitude], {
-        icon: _stopPinIcon(label, true), title: label,
-      }).addTo(_arrMap);
-      // Bind on the marker, not the icon's inner DOM — setIcon() (highlight /
-      // clear-highlight) replaces the icon element, which would strip a DOM-
-      // level listener and leave every once-selected pin permanently dead.
-      marker.on("click", () => loadStop(s.bus_stop_code));
-      _arrPinStore.set(s.bus_stop_code, { marker, label, stop: s });
-    });
-    _evictArrPins();
+  stops.forEach((s) => {
+    if (!s.latitude || _arrPinStore.has(s.bus_stop_code)) return;
+    const label = s.description || s.bus_stop_code;
+    const marker = SGL.marker([s.latitude, s.longitude], {
+      icon: _stopPinIcon(label, true), title: label,
+    }).addTo(_arrMap);
+    // Bind on the marker, not the icon's inner DOM — setIcon() (highlight /
+    // clear-highlight) replaces the icon element, which would strip a DOM-
+    // level listener and leave every once-selected pin permanently dead.
+    marker.on("click", () => loadStop(s.bus_stop_code));
+    _arrPinStore.set(s.bus_stop_code, { marker, label, stop: s });
+  });
 }
 
-// Markers accumulate as the user pans / re-geolocates; cap the store so the map
-// can't grow unbounded. Evict the oldest pins (Map preserves insertion order),
-// never the currently-selected stop.
-const _ARR_PIN_CAP = 80;
-function _evictArrPins() {
-  if (_arrPinStore.size <= _ARR_PIN_CAP) return;
-  for (const code of _arrPinStore.keys()) {
-    if (_arrPinStore.size <= _ARR_PIN_CAP) break;
-    if (code === S.stop || code === S._arrHighlightCode) continue;
-    _arrPinStore.get(code)?.marker?.remove();
-    _arrPinStore.delete(code);
+// ── Pins for the area on screen ──
+// Once the map comes to rest, pin the stops in view from the list on the device (no request) and
+// drop the ones left behind. A pin that stays in view is never rebuilt, so it doesn't blink.
+const _ARR_PIN_CAP = 200, _ARR_PIN_MIN_ZOOM = 14;
+let _arrPinTmr = 0;
+// Not a debounce: following a bus ends a move on every frame, which would put the pins off forever.
+function _arrPinsSoon() {
+  _arrPinTmr ||= setTimeout(() => {
+    _arrPinTmr = 0;
+    const moving = _arrMap._gl ? _arrMap._gl.isMoving() : _arrMap.dragging.moving();
+    if (!moving) _arrSyncPins();   // moving again: the end of that move calls back here
+  }, 250);
+}
+function _arrSyncPins() {
+  if (!_arrMap || S.view !== "arrivals") return;
+  const all = _loadStopsCache();
+  if (!all.length) { ensureStopsCache().then(() => { if (_loadStopsCache().length) _arrSyncPins(); }); return; }
+  const area = _arrAreaStops(all);
+  // The "near me" pins and the open stop always stay.
+  const keep = new Set([...area, ..._arrLastStops].map((s) => s.bus_stop_code)).add(S.stop).add(S._arrHighlightCode);
+  for (const [code, e] of _arrPinStore) if (!keep.has(code)) { e.marker.remove(); _arrPinStore.delete(code); }
+  _arrAddPins(area);
+}
+// The stops in view, nearest the map's centre first. Zoomed out, only one stop per square of a fixed
+// grid: the same ones wherever the map is moved, and zooming in only ever adds to them.
+function _arrAreaStops(all) {
+  const z = _arrMap.getZoom();
+  if (z < _ARR_PIN_MIN_ZOOM) return [];
+  const cell = z >= 15.5 ? 0 : 90 / 2 ** Math.round(z);   // degrees, about 64 px
+  const b = _arrMap.getBounds(), c = _arrMap.getCenter(), taken = new Set(), out = [];
+  const w = b.getWest(), e = b.getEast(), so = b.getSouth(), n = b.getNorth();
+  const mx = (e - w) * 0.1, my = (n - so) * 0.1;   // a little past the edges, so a small pan finds its pins ready
+  for (const s of all) {
+    const la = s.latitude, ln = s.longitude;
+    if (la == null) continue;
+    if (cell) {
+      const k = `${Math.floor(la / cell)},${Math.floor(ln / cell)}`;
+      if (taken.has(k)) continue;
+      taken.add(k);
+    }
+    if (la < so - my || la > n + my || ln < w - mx || ln > e + mx) continue;   // after the grid, or a square at the edge would swap its stop
+    out.push([(la - c.lat) ** 2 + (ln - c.lng) ** 2, s]);
   }
+  return out.sort((x, y) => x[0] - y[0]).slice(0, _ARR_PIN_CAP).map((x) => x[1]);
 }
 
 function _renderArrNearbyList(stops, hasLoc = _arrHasLocation) {
@@ -5426,6 +5450,8 @@ class GLMap {
   }
   invalidateSize() { this._gl.resize(); return this; }
   getContainer() { return this._el; }
+  getBounds() { return this._gl.getBounds(); }
+  on(evt, fn) { this._gl.on(evt, fn); return this; }
   setTilt(on) { this._pitched = on; this._el.classList.toggle("sg-tilted", on); this._gl.easeTo({ pitch: on ? SG_PITCH : 0, bearing: on ? this._gl.getBearing() : 0, duration: 500 }); }
   _drawLine(l) {
     const m = this._gl;
