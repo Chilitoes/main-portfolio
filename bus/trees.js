@@ -222,10 +222,11 @@
   // between the leaves was worked out in Blender.
   const TREE_V = `attribute vec4 aCol; attribute vec4 aKind; varying vec3 vC, vN; varying float vA;
     void main() { mat3 m = mat3(instanceMatrix); vN = normalize(m * normal); vA = aCol.a; vC = aKind.x > .5 ? instanceColor : aCol.rgb; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
-  const TREE_F = `precision highp float; uniform float uNight; varying vec3 vC, vN; varying float vA;
-    void main() { vec3 n = normalize(vN), s = normalize(vec3(-.6, -.8, 1.4)); float d = clamp(dot(n, s) * .62 + .38, 0., 1.), h = n.z * .5 + .5;
-      vec3 day = mix(vec3(.46, .50, .55), vec3(.80, .84, .86), h) * vA + vec3(.62, .58, .42) * d * d * smoothstep(.1, .7, vA), nt = mix(vec3(.42, .42, .46), vec3(.74, .80, .92), h) * vA;
-      gl_FragColor = vec4(vC * mix(day, nt, uNight), 1.); }`;
+  const TREE_F = `precision highp float; uniform float uNight; uniform vec3 uSun, uAmb, uSunC; varying vec3 vC, vN; varying float vA;
+    void main() { vec3 n = normalize(vN), s = uSun; float d = clamp(dot(n, s) * .62 + .38, 0., 1.), h = n.z * .5 + .5;
+      vec3 day = mix(vec3(.46, .50, .55), vec3(.80, .84, .86), h) * vA * uAmb + vec3(.62, .58, .42) * uSunC * d * d * smoothstep(.1, .7, vA), nt = mix(vec3(.42, .42, .46), vec3(.74, .80, .92), h) * vA;
+      vec3 dim = mix(vec3(dot(vC, vec3(.35, .5, .15))), vC, .68) * .66;   // greens lose colour at night
+      gl_FragColor = vec4(mix(vC * day, dim * nt, uNight), 1.); }`;
   let _shadeTex = null;
   function shadeTexture(THREE) {
     if (_shadeTex) return _shadeTex;
@@ -250,6 +251,17 @@
     const T = { THREE: null, scene: null, camera: null, renderer: null, mesh: null, geo: null, mat: null, dark: null };
     let pending = null;
 
+    // the light of this hour (sky.js): leaves, shade, street lamps
+    function relight() {
+      const V = SgSky.view(), n = V.night, on = Math.max(0, Math.min(1, (n - .12) / .4)), set = (c, a, b, k) => c.setHex(a).lerp(new T.THREE.Color(b), k);
+      if (T.leaf) { const u = T.leaf.uniforms; u.uNight.value = n; u.uSun.value.set(...V.sun); u.uAmb.value = V.amb.map((v, i) => v / [.655, .69, .745][i]); u.uSunC.value = V.sunC.map((v, i) => v / [.62, .555, .43][i]); }
+      if (T.shadeMat) { T.shadeMat.opacity = Math.max(0, 1 - n * 1.6); if (T.shade) T.shade.visible = n < .6; }
+      if (T.lampMat) { set(T.lampMat.color, 0x8b9199, 0x5a6069, n); set(T.headMat.color, 0xdfe3e8, 0xffe6a8, on); T.glowMat.opacity = on; }
+      if (T.glows) T.glows.visible = on > 0;
+      map.triggerRepaint();
+    }
+    SgSky.sub(relight);
+
     async function rebuild() {
       if (map.getZoom() < MIN_ZOOM) { T.off = true; map.triggerRepaint(); return; }
       T.off = false;
@@ -263,7 +275,7 @@
         T.camera = new THREE.Camera();
         T.K = window.Kerb3D && !window.Kerb3D.old ? await window.Kerb3D.load(THREE).catch(() => null) : null;
         if (T.K) {
-          T.leaf = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { uNight: { value: 0 } } });
+          T.leaf = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { uNight: { value: 0 }, uSun: { value: new THREE.Vector3(-.6, -.8, 1.4).normalize() }, uAmb: { value: [1, 1, 1] }, uSunC: { value: [1, 1, 1] } } });
           T.shadeGeo = new THREE.PlaneGeometry(10.5, 9); T.shadeGeo.translate(0.9, 1.2, 0.05);
           T.shadeMat = new THREE.MeshBasicMaterial({ map: shadeTexture(THREE), transparent: true, depthWrite: false });
         }
@@ -300,9 +312,8 @@
         // Near the middle of the map the full trees, further off (and zoomed out) the simple ones.
         const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), near = map.getZoom() > 16.3 ? 230 : 0, kinds = [[], [], [], [], [], []];
         for (const t of trees) kinds[(t.c < 0.55 ? 0 : t.c < 0.85 ? 1 : 2) + (Math.hypot(t.x - cx, t.y - cy) < near ? 0 : 3)].push(t);
-        T.leaf.uniforms.uNight.value = dark ? 1 : 0;
-        if (!dark) T.mesh = plant(T.shadeGeo, T.shadeMat, trees, null, false);
-        kinds.forEach((list, i) => { if (!list.length && i) return; T.mesh = plant(T.K.geo[`tree${i % 3}${i < 3 ? "" : "lo"}`], T.leaf, list, (t) => { const h = (t.c * 7.3) % 1; return col.setHSL(0.255 + 0.07 * h, dark ? 0.30 : 0.44, (dark ? 0.21 : 0.33) + 0.09 * ((t.c * 13.7) % 1)); }); });
+        T.mesh = T.shade = plant(T.shadeGeo, T.shadeMat, trees, null, false);
+        kinds.forEach((list, i) => { if (!list.length && i) return; T.mesh = plant(T.K.geo[`tree${i % 3}${i < 3 ? "" : "lo"}`], T.leaf, list, (t) => { const h = (t.c * 7.3) % 1; return col.setHSL(0.255 + 0.07 * h, 0.44, 0.33 + 0.09 * ((t.c * 13.7) % 1)); }); });
         T.count = trees.length;
       } else {
         // canopy greens vary a little; the brown trunk is tinted the same way (barely visible)
@@ -316,15 +327,13 @@
       T.lamps = new THREE.InstancedMesh(lampK || T.lampGeo.body, T.lampMat, n);
       T.heads = new THREE.InstancedMesh(T.lampGeo.head, T.headMat, n);
       T.glows = new THREE.InstancedMesh(T.lampGeo.glow, T.glowMat, n);
-      T.lampMat.color.setHex(dark ? 0x5a6069 : 0x8b9199);
-      T.headMat.color.setHex(dark ? 0xffe6a8 : 0xdfe3e8);
       L.forEach((l, i) => {
         q.setFromAxisAngle(z, l.r);
         m.compose(new THREE.Vector3(l.x, l.y, 0), q, new THREE.Vector3(1, 1, 1));
         T.lamps.setMatrixAt(i, m); T.heads.setMatrixAt(i, m); T.glows.setMatrixAt(i, m);
       });
       for (const k of ["lamps", "heads", "glows"]) { T[k].count = L.length; T[k].instanceMatrix.needsUpdate = true; T.scene.add(T[k]); }
-      T.glows.visible = !!dark;
+      relight();
       map.triggerRepaint();
     }
 

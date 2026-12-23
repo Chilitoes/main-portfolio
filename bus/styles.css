@@ -1625,6 +1625,8 @@ th.num, td.num { text-align: right; }
   padding: .82rem 1rem; gap: .75rem; width: 100%;
 }
 .stg-row-sep { border-top: 1px solid var(--line); }
+.stg-row-hint { display: block; flex-basis: 100%; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ink-3); }
+.stg-row .theme-seg { flex: none; }
 .stg-row-btn { background: none; border: none; cursor: pointer; text-align: left; }
 .stg-row-btn:active { background: var(--surface-2); }
 .stg-row-label {
@@ -3390,3 +3392,6 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 
 /* Breathing room between guest empty state card and Log in button */
 #saved-auth-prompt .bigbtn { margin-top: 1rem; }
+
+/* Light theme over a night map (sky.js): the see-through panels turn nearly solid, so their text stays readable. */
+html[data-sky="dusk"] { --glass: rgba(247, 247, 250, .88); --glass-strong: rgba(255, 255, 255, .93); }

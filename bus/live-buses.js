@@ -763,7 +763,7 @@
         const k = Math.min(12, Math.max(2.4, Math.pow(2, 17.6 - map.getZoom())));
         const K = T.K, zoom = map.getZoom(), now = Date.now(); let w0 = 1;
         if (K) {
-          K.G.uNight.value = _arrMap._dark ? 1 : 0;
+          K.G.sky(SgSky.view());
           // Where the camera is, for reflections: the point the picture shrinks to.
           const e = new THREE.Vector4(0, 0, 1, 0).applyMatrix4(new THREE.Matrix4().copy(T.camera.projectionMatrix).invert());
           K.G.uEye.value.set(e.x / e.w, e.y / e.w, e.z / e.w);

@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.4.2";
+const APP_VERSION = "1.5.0";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -372,7 +372,7 @@ function _updateSettingsUI() {
   const lbl = $("stg-account-label");
   if (lbl) lbl.textContent = loggedIn ? displayName() : "Sign in";
   const cur = document.documentElement.getAttribute("data-theme") || "dark";
-  document.querySelectorAll(".theme-seg-btn").forEach((b) =>
+  document.querySelectorAll("[data-theme-opt]").forEach((b) =>
     b.classList.toggle("active", b.dataset.themeOpt === cur));
   const ver = $("stg-version-val");
   if (ver) ver.textContent = APP_VERSION;
@@ -525,7 +525,7 @@ function closeSheet() {
 $("account-btn").addEventListener("click", openSheet);   // hidden stub
 $("sheet-backdrop").addEventListener("click", closeSheet);
 $("stg-account-row").addEventListener("click", openSheet);
-document.querySelectorAll(".theme-seg-btn").forEach((b) => {
+document.querySelectorAll("[data-theme-opt]").forEach((b) => {
   b.addEventListener("click", () => {
     applyTheme(b.dataset.themeOpt);
     if (S.stats) renderCharts(S.stats);
@@ -5437,6 +5437,7 @@ class GLMap {
     this._gl.once("load", loaded);
     setTimeout(loaded, 20000);
     _sgGLMaps.add(this);
+    if (window.SgSky) { const back = () => SgSky.back(el, this._gl.getBearing()); this._gl.on("rotate", back); back(); }
   }
   setView(ll, z) { this._gl.jumpTo({ center: _toLngLat(ll), zoom: (z ?? this.getZoom()) - 1 }); return this; }
   getZoom() { return this._gl.getZoom() + 1; }
@@ -5502,8 +5503,8 @@ function _sgCreateMap(el, center, zoom) {
   const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("map timeout")), 8000));
   return Promise.race([_loadVectorMaps(), timeout]).then((base) => {
     _sgMode = "gl";
-    const m = new GLMap(el, center, zoom, _sgTuneStyle(base, _isDark(), { buildings3d: true }));
-    m._styleBase = base; m._dark = _isDark();
+    const m = new GLMap(el, center, zoom, _sgTuneStyle(base, _mapDark(), { buildings3d: true }));
+    m._styleBase = base; m._dark = _mapDark();
     return m;
   }).catch((e) => { console.warn("3D map unavailable, using flat map:", e?.message); _sgMode = "leaflet"; return leaflet(); });
 }
@@ -5586,6 +5587,13 @@ function _isDark() {
   return t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
+// The 3D map also turns dark after sunset (sky.js), whatever the theme is.
+function _mapDark() { return _isDark() || !!window.SgSky?.nightMap(); }
+window.SgSky?.sub(() => {
+  _syncTileTheme();
+  _sgGLMaps.forEach((m) => { SgSky.back(m._el, m._gl.getBearing()); window.City3D?.state(m._gl)?.dusk?.(); m._gl.triggerRepaint(); });
+});
+
 // ── Base maps ─────────────────────────────────────────────
 // Arrivals + stop-picker maps: OpenFreeMap vector tiles (free, no API key,
 // OpenStreetMap data) drawn by MapLibre GL inside Leaflet, with the stock
@@ -5662,7 +5670,9 @@ function _sgAddBase(map, vector) {
 }
 
 function _syncTileTheme() {
-  const dark0 = _isDark();
+  const dark0 = _mapDark();
+  _sgGLMaps.forEach((m) => window.SgSky?.back(m._el, m._gl.getBearing()));
+  window.SgSky?.panels();
   _sgGLMaps.forEach((m) => {
     if (m._dark === dark0) return;
     m._dark = dark0;

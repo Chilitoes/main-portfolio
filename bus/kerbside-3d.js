@@ -12,7 +12,9 @@
    their own simple shapes. */
 (() => {
   const URL_ = "buses3d.bin.gz?v=1.4.0";
-  const G = { uNight: { value: 0 }, uEye: { value: null }, uSun: { value: null }, uGhost: { value: 1 } };
+  const G = { uNight: { value: 0 }, uEye: { value: null }, uSun: { value: null }, uGhost: { value: 1 }, uAmb: { value: [1, 1, 1] }, uSunC: { value: [1, 1, 1] }, uSkyH: { value: [.90, .94, .96] }, uSkyZ: { value: [.42, .64, .88] }, uGlow: { value: [0, 0, 0] }, uSunAz: { value: [-1, 0] } };
+  // take over the light of this hour (sky.js)
+  G.sky = (V) => { G.uNight.value = V.night; G.uSun.value?.set(...V.sun); G.uAmb.value = V.amb.map((v, i) => v / [.655, .69, .745][i]); G.uSunC.value = V.sunC.map((v, i) => v / [.62, .555, .43][i]); G.uSkyH.value = V.h; G.uSkyZ.value = V.z; G.uGlow.value = V.glow; G.uSunAz.value = V.az; };
   const VERT = `
     attribute vec4 aCol; attribute vec4 aKind;
     uniform float uDoor, uBend, uSteer, uRoll, uHitch; uniform vec3 uAxle;
@@ -37,22 +39,23 @@
     }`;
   const FRAG = `
     precision highp float;
-    uniform float uNight, uBrake, uAlpha, uGhost; uniform vec2 uInd; uniform vec3 uEye, uSun;
+    uniform float uNight, uBrake, uAlpha, uGhost; uniform vec2 uInd; uniform vec3 uEye, uSun, uAmb, uSunC, uSkyH, uSkyZ, uGlow; uniform vec2 uSunAz;
     varying vec3 vN, vP; varying vec4 vC; varying float vK, vSide;
     vec3 sky(vec3 r) {
-      vec3 day = r.z > 0. ? mix(vec3(.93, .95, .96), vec3(.52, .70, .90), pow(r.z, .55)) : mix(vec3(.80, .81, .80), vec3(.36, .38, .39), min(1., -r.z * 2.2));
+      vec3 day = r.z > 0. ? mix(uSkyH + vec3(.03, .01, 0.), uSkyZ + vec3(.10, .06, .02), pow(r.z, .55)) : mix(vec3(.80, .81, .80), vec3(.36, .38, .39), min(1., -r.z * 2.2)) * uAmb;
       vec3 nt = r.z > 0. ? mix(vec3(.30, .27, .26), vec3(.06, .08, .13), pow(r.z, .4)) : vec3(.10, .10, .11);
-      return mix(day, nt, uNight);
+      float w = max(dot(r.xy, uSunAz) / max(length(r.xy), .001), 0.);
+      return mix(day, nt, uNight) + (r.z > 0. ? uGlow * w * w * (1. - r.z * .8) : vec3(0.));
     }
     void main() {
       float K = floor(vK + .5); vec3 V = normalize(uEye - vP), n = normalize(vN); bool in_ = !gl_FrontFacing; if (in_) n = -n;
       float ao = vC.a; vec3 c = vC.rgb;
       if (in_ && K < 1.5) { c = vec3(.66, .70, .70); K = 6.; }
       float d = max(0., dot(n, uSun)), h = n.z * .5 + .5;
-      vec3 amb = mix(mix(vec3(.50, .50, .50), vec3(.74, .77, .80), h), mix(vec3(.24, .24, .27), vec3(.36, .40, .50), h), uNight);
-      vec3 sun = mix(vec3(.52, .50, .45), vec3(.05, .06, .08), uNight);
+      vec3 amb = mix(mix(vec3(.50, .50, .50), vec3(.74, .77, .80), h) * uAmb, mix(vec3(.24, .24, .27), vec3(.36, .40, .50), h), uNight);
+      vec3 sun = mix(vec3(.52, .50, .45) * uSunC, vec3(.05, .06, .08), uNight);
       vec3 o = c * (amb * ao + sun * d * smoothstep(.15, .65, ao)); float a = 1.;
-      vec3 r = reflect(-V, n); float f = pow(1. - max(0., dot(n, V)), 5.), sp = pow(max(0., dot(r, uSun)), 90.) * (1. - uNight);
+      vec3 r = reflect(-V, n); float f = pow(1. - max(0., dot(n, V)), 5.), sp = pow(max(0., dot(r, uSun)), 90.) * (1. - uNight) * min(1., uSunC.r);
       if (K == 1.) o = mix(o, sky(r), (.05 + .5 * f) * ao) + sp * .55 * ao;                         // paint
       else if (K == 8.) o = mix(o, sky(r) * c * 1.25, .45 * ao) + sp * .5;                          // metal
       else if (K == 2.) { float m = .16 + .84 * f; o = mix(c * mix(.55, .30, uNight), sky(r), m) + sp * .8; a = mix(mix(.40, .20, uNight), 1., min(1., f * 1.3 + .05)); }   // glass
@@ -163,7 +166,7 @@
   // design: 1, 2 or 3; seed 0..1: which people are on it.
   function bus(type, svc, low, design = 1, seed = 0) {
     const { THREE, geo, head } = T, key = type + (design > 1 ? design : ""), m = head[key], g = new THREE.Group();
-    const u = { uDoor: { value: 0 }, uBend: { value: 0 }, uSteer: { value: 0 }, uRoll: { value: 0 }, uHitch: { value: m.hitch }, uAxle: { value: new THREE.Vector3(m.axles[0], m.axles[1], m.axles[2] || 0) }, uBrake: { value: 0 }, uInd: { value: new THREE.Vector2() }, uAlpha: { value: 1 }, uNight: G.uNight, uEye: G.uEye, uSun: G.uSun, uGhost: G.uGhost };
+    const u = { uDoor: { value: 0 }, uBend: { value: 0 }, uSteer: { value: 0 }, uRoll: { value: 0 }, uHitch: { value: m.hitch }, uAxle: { value: new THREE.Vector3(m.axles[0], m.axles[1], m.axles[2] || 0) }, uBrake: { value: 0 }, uInd: { value: new THREE.Vector2() }, uAlpha: { value: 1 }, uNight: G.uNight, uEye: G.uEye, uSun: G.uSun, uGhost: G.uGhost, uAmb: G.uAmb, uSunC: G.uSunC, uSkyH: G.uSkyH, uSkyZ: G.uSkyZ, uGlow: G.uGlow, uSunAz: G.uSunAz };
     const mk = (o) => { const q = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, toneMapped: false, ...o }); q.uniforms = u; return q; };
     const mats = [mk({}), mk({ transparent: true, depthWrite: false, side: THREE.FrontSide })];
     const hi = new THREE.Mesh(geo[key], mats), lo = new THREE.Mesh(geo[key + "lo"], mats); hi.visible = !low; lo.visible = !!low;
@@ -174,7 +177,7 @@
     const plate = (w, h, x, y, z, ry, tilt = 0) => { const p = new THREE.PlaneGeometry(w, h); p.rotateX(Math.PI / 2); p.rotateZ(ry); if (tilt) p.rotateY(tilt); const q = new THREE.Mesh(p, sm); q.position.set(x, y, z); return q; };
     g.add(plate(sw, sh, sx, 0, sz, Math.PI / 2, m.tilt || 0)); const side = plate(.62, .15, m.side[0], m.side[1], m.side[2], Math.PI); g.add(side);
     const rear = plate(.7, .17, m.rear[0] - (bend ? m.hitch : 0), .62, m.rear[1], -Math.PI / 2); (bend ? tail : g).add(rear);
-    const lights = beam(THREE); lights.position.set(m.x1 + .1, 0, .05); lights.visible = G.uNight.value > .5; g.add(lights);
+    const lights = beam(THREE); lights.position.set(m.x1 + .1, 0, .05); lights.visible = G.uNight.value > .3; g.add(lights);
     g.userData = { type, key, design, seed, people: null, n: -1, nAt: 0, svc, u, hi, lo, tail, lights, mats, plates: [side, rear], shadows };
     return g;
   }
@@ -192,7 +195,7 @@
   function pose(g, s) {
     const { u, hi, lo, tail, lights, shadows, plates } = g.userData;
     u.uDoor.value = s.door; u.uBend.value = s.bend || 0; u.uSteer.value = s.steer; u.uRoll.value = s.roll; u.uBrake.value = s.brake; u.uInd.value.set(s.left, s.right); u.uAlpha.value = s.alpha;
-    tail.rotation.z = s.bend || 0; hi.visible = !s.low; lo.visible = !!s.low; lights.visible = G.uNight.value > .5; plates.forEach((p) => { p.visible = !s.low; });
+    tail.rotation.z = s.bend || 0; hi.visible = !s.low; lo.visible = !!s.low; lights.visible = G.uNight.value > .3; plates.forEach((p) => { p.visible = !s.low; });
     fill(g, s.load, s.crowd === false);
     const fade = s.alpha < 1; if (g.userData.mats[0].transparent !== fade) { g.userData.mats[0].transparent = fade; g.userData.mats[0].needsUpdate = true; } shadows.forEach((q) => { q.material.opacity = s.alpha * (G.uNight.value > .5 ? .8 : 1); });
   }
@@ -200,7 +203,7 @@
 
   // Things that stand still (bus stop): the same surfaces, nothing moves.
   function solid(THREE) {
-    const u = { uDoor: { value: 0 }, uBend: { value: 0 }, uSteer: { value: 0 }, uRoll: { value: 0 }, uHitch: { value: 0 }, uAxle: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uInd: { value: new THREE.Vector2() }, uAlpha: { value: 1 }, uNight: G.uNight, uEye: G.uEye, uSun: G.uSun, uGhost: G.uGhost };
+    const u = { uDoor: { value: 0 }, uBend: { value: 0 }, uSteer: { value: 0 }, uRoll: { value: 0 }, uHitch: { value: 0 }, uAxle: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uInd: { value: new THREE.Vector2() }, uAlpha: { value: 1 }, uNight: G.uNight, uEye: G.uEye, uSun: G.uSun, uGhost: G.uGhost, uAmb: G.uAmb, uSunC: G.uSunC, uSkyH: G.uSkyH, uSkyZ: G.uSkyZ, uGlow: G.uGlow, uSunAz: G.uSunAz };
     return [{}, { transparent: true, depthWrite: false }].map((o) => { const q = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, toneMapped: false, ...o }); q.uniforms = u; return q; });
   }
 
