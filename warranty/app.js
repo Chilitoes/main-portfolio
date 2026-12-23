@@ -1408,7 +1408,13 @@
         renderWChips();
         mark(wChips);
         filled += 1;
-      } else if (!touched.has('warranty')) unmark(wChips);
+      } else if (!touched.has('warranty') && wChips.closest('.field.scanned')) {
+        draft.warrantyPreset = '24';
+        wMonthsInput.value = '24';
+        wCustomRow.style.display = 'none';
+        renderWChips();
+        unmark(wChips);
+      }
       if (!endEditedByHand) recomputeEndFromLength();
       return filled;
     }
