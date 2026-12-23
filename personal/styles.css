@@ -142,6 +142,21 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
 .built li { position: relative; padding-left: 18px; line-height: 1.45; }
 .built li::before { content: ''; position: absolute; left: 0; top: .55em; width: 7px; height: 7px; border-radius: 2px; background: var(--tint); }
 .app-links { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 4px; }
+.app-icon.drawn { display: grid; place-items: center; flex: none; background: #2a241c; color: #d0a95f; }
+.app-icon.drawn svg { width: 24px; height: 24px; stroke-width: 1.7; }
+.app-icon.board { background: var(--chip); color: var(--ink-2); }
+
+/* Wide cards (picture beside the text), two in a row: the smaller apps and the hobby apps. */
+.apps.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+.apps.wide .app { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1fr); }
+.apps.wide .app-shot { height: auto; min-height: 100%; padding: 28px 16px 0; }
+.apps.wide .app-shot img { width: 100%; max-width: 200px; align-self: flex-end; }
+.group-title { font: 650 clamp(24px, 2.6vw, 32px)/1.1 var(--sans); letter-spacing: -.035em; margin-top: clamp(44px, 6vw, 68px); }
+.group-sub { margin-top: 8px; color: var(--ink-2); }
+.archived { display: flex; align-items: center; gap: 16px; margin-top: 18px; padding: 18px 22px; border-radius: 18px; background: rgba(255, 255, 255, .55); border: 1px solid var(--line); }
+.archived > div { flex: 1; min-width: 0; }
+.archived h4 { font: 600 17px/1.25 var(--sans); letter-spacing: -.02em; }
+.archived p { margin-top: 3px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 
 .infra { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; margin-top: 20px;
   padding: clamp(24px, 4vw, 40px); border-radius: var(--radius); background: var(--ink); color: #f2f2f0; box-shadow: var(--shadow-lg); }
@@ -267,10 +282,12 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
 @media (max-width: 1080px) {
   .hosts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .projects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .apps { grid-template-columns: minmax(0, 1fr); }
+  .apps, .apps.wide { grid-template-columns: minmax(0, 1fr); }
   .app { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
   .app-shot { height: auto; min-height: 100%; padding-top: 36px; }
   .app-shot img { width: 70%; max-width: 260px; align-self: flex-end; }
+  .apps.wide .app { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+  .apps.wide .app-shot img { width: 70%; max-width: 260px; }
 }
 @media (max-width: 860px) {
   .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-top: 20px; gap: 28px; }
@@ -290,9 +307,11 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
 }
 @media (max-width: 640px) {
   .hosts { grid-template-columns: minmax(0, 1fr); }
-  .app { display: flex; flex-direction: column; }
-  .app-shot { height: 250px; min-height: 0; padding-top: 24px; }
-  .app-shot img { width: 56%; align-self: flex-start; }
+  .app, .apps.wide .app { display: flex; flex-direction: column; }
+  .app-shot, .apps.wide .app-shot { height: 250px; min-height: 0; padding: 24px 0 0; }
+  .app-shot img, .apps.wide .app-shot img { width: 56%; align-self: flex-start; }
+  .archived { flex-wrap: wrap; align-items: flex-start; }
+  .archived .chips { flex-basis: 100%; }
   .projects { grid-template-columns: minmax(0, 1fr); }
   .skills { grid-template-columns: minmax(0, 1fr); }
   .job { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 20px; }
