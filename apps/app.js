@@ -124,7 +124,8 @@
   }
   videos.forEach((v) => v.parentElement.addEventListener('click', () => (v.paused ? v.play().catch(() => {}) : v.pause())));
 
-  // ---------- sticky 3-app switcher: highlight whichever app is in view ----------
+  // ---------- sticky app switcher: highlight whichever app is in view ----------
+  const bar = document.querySelector('.app-switcher');
   const swLinks = [...document.querySelectorAll('.app-switcher .sw-link')];
   const appSections = swLinks.map((a) => document.getElementById(a.dataset.target)).filter(Boolean);
   if (swLinks.length && 'IntersectionObserver' in window) {
@@ -133,6 +134,8 @@
       a.classList.toggle('active', on);
       if (on) a.setAttribute('aria-current', 'location');
       else a.removeAttribute('aria-current');
+      // On phones the bar scrolls sideways: bring the current app's name into view.
+      if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.offsetLeft - (bar.clientWidth - a.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
     });
     const swObs = new IntersectionObserver((es) => {
       es.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
