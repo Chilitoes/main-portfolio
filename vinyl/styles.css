@@ -838,3 +838,17 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 /* The window's light on the grooves: two narrow fans opposite each other, as on a real record. It stays still while the record turns. */
 .d3-disc .sheen { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 296deg, transparent 0, rgba(255,248,236,.05) 3%, rgba(255,248,236,.34) 7.5%, rgba(255,248,236,.10) 11%, transparent 17% 48%, rgba(255,248,236,.04) 51%, rgba(255,248,236,.20) 56%, rgba(255,248,236,.05) 60%, transparent 66%); -webkit-mask: radial-gradient(closest-side, transparent 0 35.4%, #000 36% 98%, transparent 99%); mask: radial-gradient(closest-side, transparent 0 35.4%, #000 36% 98%, transparent 99%); }
 .d3-open { overflow: hidden; }
+
+/* Side B: turn the record over (dig3d.js, dig.js) */
+.pull-tracks-h { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin: -10px 0 2px; padding: 8px 0 4px; position: sticky; top: -10px; z-index: 1; background: var(--panel); }
+.side-flip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; position: relative; }
+.side-flip::after { content: ''; position: absolute; inset: -7px 0; }
+.side-flip[hidden] { display: none; }
+.side-flip:active { transform: scale(.96); }
+.trk .tt, .trk .pos, .trk .dur { transition: opacity .3s; }
+.trk.off .tt, .trk.off .pos, .trk.off .dur { opacity: .72; }
+.d3-disc .side-l { position: absolute; left: 0; right: 0; bottom: 13%; text-align: center; font: 700 calc(var(--sw, 260px) * .021)/1 Archivo, "Helvetica Neue", Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.9), 0 0 1px rgba(0,0,0,.9); }
+.d3-rim { position: absolute; left: 0; top: 0; width: var(--sw, 260px); height: var(--sw, 260px); transform-origin: 0 0; z-index: 1251; pointer-events: none; }
+.d3-rim::before { content: ''; position: absolute; left: 0; right: 0; top: 49.55%; height: .9%; border-radius: 99px; background: linear-gradient(90deg, #0b0b0b, #6a665f 24%, #1b1a19 48%, #24211f 80%, #0b0b0b); }
+.d3-lamps .dig-scroller.is-3d .shade, .d3-lamps .d3-pull .shade { background: #2b1200; }
+.d3-lamps .dig-frame.is-3d .dig-hint, .d3-lamps .dig-frame.is-3d .dig-count { color: #fff; text-shadow: 0 1px 3px rgba(40,18,4,.75); }

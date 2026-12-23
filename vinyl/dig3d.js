@@ -6,7 +6,7 @@
  * travels to the turntable. Anything missing (WebGL 2, files): Dig stays as it was.
  */
 const Dig3D = (() => {
-  const V = '2';
+  const V = '3';
   const SLEEVE = 31.5, DISC = 30;            // cm
   const PLATTER = [107, 10.36, 0.5], PIVOT = [127.5, 13.2, -10.5], ARM = 24.6; // from scripts/crate-3d/model.py
   const REACH = Math.hypot(PLATTER[0] - PIVOT[0], PLATTER[2] - PIVOT[2]);
@@ -15,7 +15,11 @@ const Dig3D = (() => {
   const part = (t, a, b) => clamp((t - a) / (b - a));
   const soft = (x) => x * x * x * (x * (x * 6 - 15) + 10);         // slow start, slow end
   const out = (x) => 1 - (1 - x) ** 3;
-  let T, load = null, S = null;
+  let T, load = null, S = null, hour = null;
+  // The room by the clock on this device: h -> how much evening (lamps on) and the colour of the daylight.
+  const DAY = [0.965, 1, 1.075], LAMPS = [1.62, 1.50, 1.40], CLOCK = [[0, 1, LAMPS], [6.2, 1, LAMPS], [7.2, 0, [1.02, 0.95, 0.93]], [9.5, 0, DAY], [16.3, 0, DAY], [17.8, 0, [1.12, 0.98, 0.84]], [18.6, 0, [1.06, 0.84, 0.66]], [19.4, 1, LAMPS], [24, 1, LAMPS]];
+  const mood = (h) => { let i = 1; while (h > CLOCK[i][0]) i++; const [a, x, p] = CLOCK[i - 1], [b, y, q] = CLOCK[i], t = (h - a) / (b - a || 1); return { eve: x + (y - x) * t, tint: p.map((v, k) => v + (q[k] - v) * t) }; };
+  const nowMood = () => { const d = new Date(); return mood(hour == null ? d.getHours() + d.getMinutes() / 60 : hour); };
 
   const url = (f) => new URL(`crate3d/${f}?v=${V}`, document.baseURI).href;
   const script = (src) => new Promise((ok, no) => { if (window.THREE) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
@@ -29,18 +33,19 @@ const Dig3D = (() => {
   const FRAG = `
     precision highp float; precision highp int;
     in vec2 vW, vL; in vec3 vN, vP; in float vT; flat in int vM; out vec4 o;
-    uniform sampler2D tL, tO, tW, tR; uniform vec3 uWall, uTint, uCam; uniform float uLive;
+    uniform sampler2D tL, tO, tW, tR, tLe, tRe; uniform vec3 uWall, uTint, uCam; uniform float uLive, uEve;   // tLe, tRe, uEve: the same room in the evening
     vec3 toS(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     // The room as the turntable sees it, from sharp (0) to very soft (3).
-    vec3 level(vec2 q, float k) { vec3 c = texture(tR, vec2(q.x, (clamp(q.y, .004, .996) + k) / 4.)).rgb; return c * c * 14.; }
+    vec3 level(vec2 q, float k) { vec2 u = vec2(q.x, (clamp(q.y, .004, .996) + k) / 4.); vec3 c = texture(tR, u).rgb, e = texture(tRe, u).rgb; return mix(c * c * 14., e * e * 8., uEve); }
     vec3 room(vec3 r, float rough) {
       vec2 q = vec2(.5 + atan(r.x, -r.z) / 6.2831853, acos(clamp(r.y, -1., 1.)) / 3.1415927); float k = clamp(rough * 5., 0., 3.), a = min(floor(k), 2.);
       return mix(level(q, a), level(q, a + 1.), k - a);
     }
     void main() {
       vec3 n = normalize(vN), v = normalize(uCam - vP); if (dot(n, v) < 0.) n = normalize(n - v * dot(n, v) * 1.02);
-      vec3 l = texture(tL, vL).rgb; l = l * l * 2.6;
+      vec3 l = texture(tL, vL).rgb, le = texture(tLe, vL).rgb; l = mix(l * l * 2.6, le * le * 1.5, uEve);
       if (uLive > .5) l = vec3(.36 + .26 * n.y) + vec3(1., .93, .84) * max(dot(n, normalize(vec3(-.62, .58, .5))), 0.) * .85;
+      if (uLive > .5) l = mix(l, vec3(.20, .135, .085) * (1. + .5 * n.y) + vec3(.80, .52, .30) * max(dot(n, normalize(vec3(-.74, .66, -.05))), 0.) + vec3(.22, .16, .10) * max(dot(n, normalize(vec3(-.3, .6, .75))), 0.), uEve);
       vec3 a; vec3 f0 = vec3(.04); float rough = .45, spec = 1.;
       if (vM == 0 || vM == 9) { a = texture(tO, vW).rgb * vT; spec = .55 + .6 * a.r; rough = vM == 9 ? .6 : .42; }
       else if (vM == 1) { a = texture(tW, vW).rgb * vT * vec3(1.10, .97, .88); spec = .6 + 2. * a.r; rough = .34; }
@@ -51,7 +56,7 @@ const Dig3D = (() => {
       else if (vM == 6) { a = vec3(.014); rough = .22; }
       else if (vM == 7) { a = vec3(.85, .10, .02); rough = .35; }
       else if (vM == 8) { a = vec3(.02); f0 = vec3(.13, .13, .14); rough = .30; }
-      else if (vM == 10) { a = vec3(.60, .59, .56); spec = 0.; l = vec3(1.); }
+      else if (vM == 10) { a = vec3(.60, .59, .56); spec = 0.; l = mix(vec3(1.), vec3(.62, .46, .32), uEve); }
       else { a = vec3(.03); f0 = vec3(.82, .82, .81); rough = .16; }
       vec3 x = a * l;
       if (spec > 0.) {
@@ -77,12 +82,15 @@ const Dig3D = (() => {
     return geo;
   }
 
+  const evening = () => Promise.all([picture('light-eve.webp'), picture('room-eve.webp')]);
+
   async function start() {
     if (!window.WebGL2RenderingContext || typeof DecompressionStream === 'undefined') throw new Error('old browser');
-    const [, buf, light, oak, walnut, room] = await Promise.all([
+    const [, buf, light, oak, walnut, room, late] = await Promise.all([
       script('/lib/three.min.js?v=159'),
       fetch(url('scene.bin.gz')).then((r) => { if (!r.ok) throw new Error('file'); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }),
       picture('light.webp'), picture('oak.webp'), picture('walnut.webp'), picture('room.webp'),
+      nowMood().eve > 0 || matchMedia('(prefers-color-scheme: dark)').matches ? evening() : null,
     ]);
     T = window.THREE;
     const geo = read(buf);
@@ -97,9 +105,10 @@ const Dig3D = (() => {
     const back = layer('d3-back', false), front = layer('d3-front', true), cam = new T.PerspectiveCamera();
     cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
     // A picture belongs to one renderer, so the front canvas gets its own copies.
+    const blank = document.createElement('canvas'); blank.width = blank.height = 1;
     const uniforms = (r) => {
       const tex = (img, srgb, aniso) => { const t = new T.Texture(img); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; if (srgb) t.wrapS = t.wrapT = T.MirroredRepeatWrapping; t.anisotropy = aniso ? Math.min(8, r.capabilities.getMaxAnisotropy()) : 1; t.needsUpdate = true; return t; };
-      return { tL: { value: tex(light, false) }, tO: { value: tex(oak, true, 1) }, tW: { value: r === back.r ? tex(walnut, true, 1) : null }, tR: { value: Object.assign(tex(room, false), { flipY: false, generateMipmaps: false, minFilter: T.LinearFilter, wrapS: T.RepeatWrapping }) }, uWall: { value: new T.Color() }, uTint: { value: new T.Color() }, uCam: { value: new T.Vector3() }, uLive: { value: 0 } };
+      return { tL: { value: tex(light, false) }, tO: { value: tex(oak, true, 1) }, tW: { value: r === back.r ? tex(walnut, true, 1) : null }, tR: { value: Object.assign(tex(room, false), { flipY: false, generateMipmaps: false, minFilter: T.LinearFilter, wrapS: T.RepeatWrapping }) }, uWall: { value: new T.Color() }, uTint: { value: new T.Color() }, uCam: { value: new T.Vector3() }, uLive: { value: 0 }, uEve: { value: 0 }, tLe: { value: tex(blank, false) }, tRe: { value: tex(blank, false) }, tex: { value: null, make: tex } };
     };
     const ub = uniforms(back.r), uf = uniforms(front.r);
     const mat = (u) => new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: u });
@@ -120,8 +129,19 @@ const Dig3D = (() => {
     burn(); if (document.fonts && document.fonts.load) document.fonts.load('800 120px Archivo').then(() => { burn(); draw(); }).catch(() => {});
     S = { back, front, cam, ub, uf, arm, dark, wallShade, tableShade, discShade, name };
     const night = matchMedia('(prefers-color-scheme: dark)');
-    const theme = () => { const d = night.matches; for (const u of [ub, uf]) { u.uWall.value.set(d ? '#4b423b' : '#e6e5e2'); u.uTint.value.setRGB(...(d ? [0.62, 0.50, 0.40] : [0.965, 1, 1.075])); } S.night = d; draw(); };
-    night.addEventListener('change', theme); theme();
+    // Evening pictures are fetched the first time they are needed.
+    let eveOk = null; const useEve = ([l, r]) => { for (const u of [ub, uf]) { const mk = u.tex.make; u.tLe.value = mk(l, false); u.tRe.value = Object.assign(mk(r, false), { flipY: false, generateMipmaps: false, minFilter: T.LinearFilter, wrapS: T.RepeatWrapping }); } eveOk = true; };
+    if (late) useEve(late);
+    let was = '';
+    const theme = () => {
+      const d = night.matches, m = d ? { eve: 1, tint: [1.16, 1.06, 0.98] } : nowMood();
+      if (m.eve > 0 && !eveOk) { if (eveOk === null) { eveOk = false; evening().then((p) => { useEve(p); was = ''; theme(); }).catch(() => { eveOk = null; }); } m.eve = 0; if (d) m.tint = [0.62, 0.50, 0.40]; }
+      const key = JSON.stringify([d, m.eve.toFixed(2), m.tint.map((x) => x.toFixed(2))]); if (key === was) return; was = key;
+      for (const u of [ub, uf]) { u.uWall.value.set(d ? '#8d8178' : '#e6e5e2'); u.uTint.value.setRGB(...m.tint); u.uEve.value = m.eve; }
+      S.night = d || m.eve > 0.5; S.dim = d ? 0.2 : m.eve * 0.12; document.documentElement.classList.toggle('d3-lamps', m.eve > 0.5); draw();
+    };
+    night.addEventListener('change', theme); theme(); S.theme = theme;
+    setInterval(() => { if (!document.hidden && S && active) theme(); }, 120000); document.addEventListener('visibilitychange', () => { if (!document.hidden && S) theme(); });
     return S;
   }
   let active = null;
@@ -179,7 +199,7 @@ const Dig3D = (() => {
         place(el, pos.set(p.x, p.y, p.z), rot(-0.03, p.ry), SLEEVE, px);
         el.style.zIndex = String(1000 - Math.round(p.ad * 10)); el.style.opacity = clamp((5.7 - p.ad) * 2);
         peeks[i].style.transform = `translateY(${-p.rise * 27}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
-        shades[i].style.opacity = Math.min(0.6, p.ad * 0.17) + (S.night ? 0.12 : 0);
+        shades[i].style.opacity = Math.min(0.6, p.ad * 0.17) + S.dim;
       });
     }
 
@@ -207,18 +227,23 @@ const Dig3D = (() => {
     pose(0, 14);
 
     // ---------- playing a record ----------
-    const END = 2.85;
+    const END = 2.85, TURN = 1.75;
+    // Turning the record over: up off the platter, half a turn towards you, and down on its other side.
+    const other = (r) => { if (r.face === r.sideTo) return; r.face = r.sideTo; const s = r.vinyl.querySelector('.side-l'); if (s) s.textContent = r.names[r.face] || ''; };
     function step(now) {
       raf = 0; const r = run; if (!r) return; const dt = r.last ? Math.min(0.05, (now - r.last) / 1000) : 1 / 60; r.last = now;
-      if (r.closing) { r.k = Math.max(0, r.k - dt / 0.5); if (r.k <= 0.12) r.t = Math.max(0, r.t - dt * 2.1); } else { r.t = Math.min(END, r.t + dt); if (r.t >= END && r.want) r.k = Math.min(1, r.k + dt / 1.35); else if (!r.want && r.k > 0) r.k = Math.max(0, r.k - dt / 0.9); }
+      const turn = r.sideTo !== r.side;
+      if (turn && (r.t < END || reduced())) { other(r); r.side = r.sideTo; r.fl = 0; }
+      else if (turn) { r.k = Math.max(0, r.k - dt / 0.75); if ((r.k <= 0 && r.speed <= 0.02) || r.fl > 0) { r.fl = Math.min(1, r.fl + dt / (r.closing ? 0.9 : TURN)); if (r.fl >= 1) { other(r); r.side = r.sideTo; r.fl = 0; } } }
+      else if (r.closing) { r.k = Math.max(0, r.k - dt / 0.5); if (r.k <= 0.12) r.t = Math.max(0, r.t - dt * 2.1); } else { r.t = Math.min(END, r.t + dt); if (r.t >= END && r.want) r.k = Math.min(1, r.k + dt / 1.35); else if (!r.want && r.k > 0) r.k = Math.max(0, r.k - dt / 0.9); }
       if (Math.abs(r.r - r.rTo) > 0.01) r.r += (r.rTo - r.r) * (1 - Math.exp(-dt * 9));
       let moving = false; for (const k in r.area) { const d = r.areaTo[k] - r.area[k]; if (Math.abs(d) > 0.3) { r.area = { ...r.area, [k]: r.area[k] + d * (1 - Math.exp(-dt * 6)) }; moving = true; } }
       show(r);
-      if (r.k >= 0.97 && !r.down) { r.down = true; r.onDown(); } else if (r.k < 0.9) r.down = false;
+      if (r.k >= 0.97 && !r.down && r.side === r.sideTo) { r.down = true; r.onDown(); } else if (r.k < 0.9) r.down = false;
       // The record turns up to speed as the needle comes over, and slows down after.
-      const speed = r.want && !r.closing ? soft(part(r.k, 0.05, 0.5)) : 0; r.speed += clamp(speed - r.speed, -dt * 1.6, dt * 2.2); if (r.spin) { r.spin.playbackRate = Math.max(0.0001, r.speed); if (r.speed <= 0 && r.spin.playState === 'running') r.spin.pause(); else if (r.speed > 0 && r.spin.playState !== 'running') r.spin.play(); }
+      const speed = r.want && !r.closing && !turn ? soft(part(r.k, 0.05, 0.5)) : 0; r.speed += clamp(speed - r.speed, -dt * (turn ? 2.4 : 1.6), dt * 2.2); if (r.spin) { r.spin.playbackRate = Math.max(0.0001, r.speed); if (r.speed <= 0 && r.spin.playState === 'running') r.spin.pause(); else if (r.speed > 0 && r.spin.playState !== 'running') r.spin.play(); }
       if (r.closing && r.t <= 0) return finish();
-      const still = !moving && !r.closing && r.t >= END && (r.want ? r.k >= 1 && r.speed >= 1 : r.k <= 0 && r.speed <= 0) && Math.abs(r.r - r.rTo) <= 0.01;
+      const still = !moving && !r.closing && r.side === r.sideTo && r.t >= END && (r.want ? r.k >= 1 && r.speed >= 1 : r.k <= 0 && r.speed <= 0) && Math.abs(r.r - r.rTo) <= 0.01;
       if (!still) raf = requestAnimationFrame(step); else r.last = 0;
     }
     const wake = () => { if (run && !raf) { run.last = 0; raf = requestAnimationFrame(step); } };
@@ -235,18 +260,27 @@ const Dig3D = (() => {
       const sp = lerp(P0, P1, a).lerp(arc(P1, H, b, 6), b > 0 ? Math.min(1, b * 3) : 0), sq = q0.clone().slerp(qh, b);
       const away = soft(part(t, 1.3, 1.85)); H.x -= 7 * away; if (b >= 1) sp.copy(H);
       if (c > 0) { sp.copy(arc(H, Z, c, 4)); sq.copy(qh).slerp(qz, c); }
-      place(r.el, sp, sq, SLEEVE, px); r.el.style.zIndex = '1200'; shades[r.i].style.opacity = S.night ? 0.12 + c * 0.1 : c * 0.05;
+      place(r.el, sp, sq, SLEEVE, px); r.el.style.zIndex = '1200'; shades[r.i].style.opacity = S.dim + c * (S.night ? 0.1 : 0.05);
       peeks[r.i].style.transform = `translateY(${-p.rise * 27 * (1 - soft(part(t, 0, 0.5)))}%) rotate(${(r.f * 70 + r.i * 47) % 360}deg)`; peeks[r.i].style.visibility = t > 1.3 ? 'hidden' : '';
       // The record: out of the sleeve, flat, down onto the platter.
       const live = t > 1.3; r.disc.style.visibility = live ? '' : 'hidden';
       if (live) {
         const slide = soft(part(t, 1.3, 1.9)), fly = soft(part(t, 1.72, 2.5)), land = out(part(t, 2.42, END)), hq = rot(-0.55, 0.04, 0);
         const side = v3([1, 0, 0]).applyQuaternion(hq).multiplyScalar(slide * SLEEVE * 0.98), A = H.clone().add(side), over = v3([PLATTER[0], PLATTER[1] + 5, PLATTER[2]]), dp = arc(A, over, fly, 3); dp.y -= 5 * land;
-        place(r.disc, dp, hq.slerp(rot(-Math.PI / 2), fly), DISC, px); r.disc.style.zIndex = t < 1.86 ? '1150' : '1250';
+        const dq = hq.slerp(rot(-Math.PI / 2), fly);
+        if (r.fl > 0) {
+          const u = r.fl; dp.y += 17.5 * soft(part(u, 0, 0.42)) * (1 - soft(part(u, 0.58, 1))); dp.z += 2 * Math.sin(Math.PI * u);
+          dq.premultiply(rot(Math.PI * soft(part(u, 0.13, 0.87))));
+          const seen = v3([0, 0, 1]).applyQuaternion(dq).dot(lens.cam.clone().sub(dp).normalize());
+          if (seen < 0) { dq.multiply(rot(Math.PI)); other(r); }
+          // its rim, for the moment it is seen from the side
+          const e = Math.abs(seen) < 0.16; r.rim.style.visibility = e ? '' : 'hidden'; if (e) { const c = lens.cam.clone().sub(dp); place(r.rim, dp, rot(-Math.atan2(c.y, c.z)), DISC, px); }
+        } else r.rim.style.visibility = 'hidden';
+        place(r.disc, dp, dq, DISC, px); r.disc.style.zIndex = t < 1.86 ? '1150' : '1250';
         const down = clamp(1 - (dp.y - PLATTER[1]) / 16) * fly; S.discShade.visible = down > 0; S.discShade.material.uniforms.a.value = 0.55 * down; S.discShade.material.uniforms.b.value = 1.2 + (1 - land) * 5; S.discShade.position.x = PLATTER[0] + 1.6 * (1 - land) + 0.4;
       } else S.discShade.visible = false;
       S.wallShade.visible = S.tableShade.visible = c > 0.3; S.wallShade.material.uniforms.a.value = 0.34 * part(c, 0.3, 1); S.tableShade.material.uniforms.a.value = 0.5 * part(c, 0.6, 1); S.wallShade.material.uniforms.b.value = 5;
-      S.front.c.style.zIndex = t < 0.6 ? '1500' : t < 2.45 ? '1050' : '1500';
+      S.front.c.style.zIndex = t < 0.6 ? '1500' : t < 2.45 || r.fl > 0 ? '1050' : '1500';
       pose(r.k, r.r); render();
     }
     const area = (panel) => { // the part of the window the details card leaves free
@@ -257,12 +291,16 @@ const Dig3D = (() => {
       if (run) return; const r = records[i], b = stage.getBoundingClientRect(), l = look(r);
       const overlay = document.createElement('div'); overlay.className = 'pull d3-pull'; overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-label', r.title);
       const hold = document.createComment('stage'); stage.replaceWith(hold);
-      const disc = document.createElement('div'); disc.className = 'd3-disc' + (l.translucent ? ' see-through' : ''); disc.innerHTML = '<div class="vinyl"><div class="label"></div></div><div class="sheen"></div>';
+      const disc = document.createElement('div'); disc.className = 'd3-disc' + (l.translucent ? ' see-through' : ''); disc.innerHTML = '<div class="vinyl"><div class="label"><span class="side-l"></span></div></div><div class="sheen"></div>';
+      const rim = document.createElement('div'); rim.className = 'd3-rim'; rim.style.visibility = 'hidden';
       const vinyl = disc.firstChild; vinyl.style.background = l.background; vinyl.firstChild.style.backgroundImage = peeks[i].querySelector('.peek-label').style.backgroundImage;
-      disc.style.visibility = 'hidden'; stage.append(disc); overlay.append(stage); document.body.append(overlay); document.documentElement.classList.add('d3-open');
-      const state = run = { i, f, el: sleeves[i], disc, vinyl, overlay, hold, from: { x: b.left, y: b.top, w: b.width, h: b.height }, t: 0, k: 0, r: 14, rTo: 14, want: false, speed: 0, last: 0, closing: false, down: false, onDown: () => {}, focus: document.activeElement };
+      disc.style.visibility = 'hidden'; stage.append(disc, rim); overlay.append(stage); document.body.append(overlay); document.documentElement.classList.add('d3-open');
+      const state = run = { i, f, el: sleeves[i], disc, rim, vinyl, side: 0, sideTo: 0, face: 0, fl: 0, names: [], overlay, hold, from: { x: b.left, y: b.top, w: b.width, h: b.height }, t: 0, k: 0, r: 14, rTo: 14, want: false, speed: 0, last: 0, closing: false, down: false, onDown: () => {}, focus: document.activeElement };
       // The panel (title, price, tracks) comes from Dig; it tells the turntable which song plays.
-      const ctl = { audio, want(on, n, of) { state.want = on; if (on) state.rTo = 14.1 - (of > 1 ? n / (of - 1) : 0) * 6.6; if (reduced() && on) { state.k = 1; state.r = state.rTo; } wake(); }, whenDown(fn) { state.onDown = fn; if (state.down) fn(); }, get down() { return state.down; } };
+      const ctl = { audio, want(on, n, of) { state.want = on; if (on) state.rTo = 14.1 - (of > 1 ? n / (of - 1) : 0) * 6.6; if (reduced() && on) { state.k = 1; state.r = state.rTo; } wake(); },
+        // which side of the record faces up; names: what is printed on the label
+        sides(names) { state.names = names; vinyl.querySelector('.side-l').textContent = names[state.face] || ''; }, side(n) { if (n === state.sideTo || state.fl > 0) return n === state.sideTo; state.sideTo = n; state.down = false; wake(); return true; }, get up() { return state.sideTo; }, get turning() { return state.fl > 0; },
+        whenDown(fn) { state.onDown = fn; if (state.down && state.side === state.sideTo) fn(); }, get down() { return state.down; } };
       state.panel = panelFor(r, overlay, ctl, (then) => close(false, then)); state.area = state.areaTo = area(state.panel.el);
       // The card grows when its songs arrive: the view then moves over gently.
       if (window.ResizeObserver) { state.watch = new ResizeObserver(() => { if (run === state) { state.areaTo = area(state.panel.el); wake(); } }); state.watch.observe(state.panel.el); }
@@ -275,7 +313,7 @@ const Dig3D = (() => {
       if (now || reduced()) finish(); else wake();
     }
     function finish() {
-      const r = run; if (!r) return; run = null; cancelAnimationFrame(raf); raf = 0; if (r.watch) r.watch.disconnect(); if (r.spin) r.spin.cancel(); r.disc.remove(); peeks[r.i].style.visibility = '';
+      const r = run; if (!r) return; run = null; cancelAnimationFrame(raf); raf = 0; if (r.watch) r.watch.disconnect(); if (r.spin) r.spin.cancel(); r.disc.remove(); r.rim.remove(); peeks[r.i].style.visibility = '';
       stage.style.clipPath = ''; if (r.hold.isConnected || r.hold.parentNode) r.hold.replaceWith(stage); r.overlay.remove(); document.documentElement.classList.remove('d3-open');
       S.wallShade.visible = S.tableShade.visible = S.discShade.visible = false; S.front.c.style.zIndex = ''; pose(0, 14);
       if (r.scroll != null) scroller.scrollLeft = r.scroll; size(); flip(at()); render(); if (r.focus && r.focus.focus) r.focus.focus({ preventScroll: true }); if (r.then) r.then();
@@ -288,9 +326,10 @@ const Dig3D = (() => {
       draw() { if (run) show(run); else if (w) { flip(at()); render(); } },
       lost() { close(true); scroller.classList.remove('is-3d'); frame.classList.remove('is-3d'); S = null; onLost(); },
       seek(t, k = 0) { if (!run) return; cancelAnimationFrame(raf); raf = 1; run.t = t; run.k = k; run.r = run.rTo; run.area = run.areaTo; show(run); }, // for tests
+      turnTo(u) { if (!run) return; cancelAnimationFrame(raf); raf = 1; run.t = END; run.k = 0; run.fl = u; show(run); },
       debug: () => run && { t: run.t, k: run.k, speed: run.speed, idle: !raf },
     };
     return me;
   }
-  return { attach, get active() { return active; } };
+  return { attach, get active() { return active; }, at(h) { hour = h; if (S) S.theme(); } };   // at(h): try another hour, null = now
 })();

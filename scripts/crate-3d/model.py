@@ -184,6 +184,13 @@ if os.path.exists(f):
     for o in b.objects:
         if o and o.type=='MESH': sc.collection.objects.link(o)
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; n=w.node_tree.nodes; l=w.node_tree.links; t=n.new('ShaderNodeTexEnvironment'); t.image=bpy.data.images.load(HDR); mp=n.new('ShaderNodeMapping'); tc=n.new('ShaderNodeTexCoord'); l.new(tc.outputs['Generated'],mp.inputs[0]); l.new(mp.outputs[0],t.inputs[0]); mp.inputs['Rotation'].default_value=(0,0,math.radians(75)); l.new(t.outputs[0],n['Background'].inputs[0]); n['Background'].inputs[1].default_value=.95
+if os.environ.get('EVE'):  # evening: the window is dark blue, two lamps with warm bulbs stand just outside the picture
+    for o in list(sc.objects):
+        if o.type=='LIGHT': bpy.data.objects.remove(o)
+    n['Background'].inputs[1].default_value=.035; area((-175,150,120),(30,10,-15),95,120,26000,(.50,.66,1))
+    def lamp(loc,e,r=5):
+        l=bpy.data.lights.new('b','POINT'); l.energy=e; l.shadow_soft_size=r; l.color=(1,.70,.40); o=bpy.data.objects.new('b',l); o.location=P3(*loc); sc.collection.objects.link(o)
+    lamp((62,58,-9),60000); lamp((-86,62,-7),46000); area((40,150,170),(55,8,0),90,70,150000,(1,.76,.50))
 pr=bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type='OPTIX'; pr.get_devices(); [setattr(d,'use',d.type=='OPTIX') for d in pr.devices]
 sc.render.engine='CYCLES'; sc.cycles.device='GPU'; sc.cycles.samples=SPP; sc.cycles.max_bounces=5; sc.cycles.sample_clamp_indirect=6
 print('FACES',{k:sum(len(o.data.polygons) for o in v) for k,v in parts.items()})

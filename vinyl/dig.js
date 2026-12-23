@@ -541,7 +541,7 @@ const Dig = (() => {
         <div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div>
         ${r.colored ? `<div class="pull-color"><span class="swatch-disc" style="background:${look.background}"></span>${esc(r.color || 'Coloured vinyl')}</div>` : ''}
         <div class="pull-price"><b>${money(r.value)}</b>${change ? `<span>${change} in 30 days</span>` : ''}</div>
-        <div class="pull-tracks"><div class="pull-tracks-h">Tracklist</div><ol class="tracks"><li class="muted" style="padding:6px 0">Loading…</li></ol></div>
+        <div class="pull-tracks"><div class="pull-tracks-h">Tracklist<button type="button" class="side-flip" hidden><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 4.5 0 0 1 14.5-1.5M20 15a8 4.5 0 0 1-14.5 1.5"/><path d="M19 3.5v4.3h-4.3M5 20.5v-4.3h4.3"/></svg><span></span></button></div><ol class="tracks"><li class="muted" style="padding:6px 0">Loading…</li></ol></div>
         <div class="row2"><button class="btn primary" data-act="details">Full details</button><button class="btn" data-act="back">Put it back</button></div>`;
   }
 
@@ -561,7 +561,20 @@ const Dig = (() => {
       const byTitle = new Map(previews.map((p) => [norm(p.title), p.preview]));
       list.innerHTML = tracklist.map((t, i) => t.heading ? `<li class="trk-head">${esc(t.title)}</li>`
         : `<li class="trk" data-i="${i}"><button class="play" aria-label="Play preview" disabled>▶</button><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></li>`).join('');
-      let first = null;
+      let first = null; const firsts = {};
+      // Which side of the record a song is on, from its position on the sleeve ("A1", "B3").
+      const letters = [...new Set(items.map((t) => (/^([A-Z])\d{0,2}[a-z]?$/.exec(t.pos || '') || [])[1]))], sided = deck && deck.side && letters.length > 1 && letters.every(Boolean), sideOf = (t) => sided ? letters.indexOf(t.pos[0]) : 0;
+      const flip = panel.querySelector('.side-flip');
+      const face = () => { if (!sided) return; const up = deck.up, next = (up + 1) % letters.length; flip.hidden = false; flip.lastElementChild.textContent = `Side ${letters[next]}`; flip.setAttribute('aria-label', `Turn the record to side ${letters[next]}`); list.querySelectorAll('.trk').forEach((li) => li.classList.toggle('off', sideOf(tracklist[Number(li.dataset.i)]) !== up)); };
+      if (sided) {
+        deck.sides(letters.map((l) => `Side ${l}`)); face();
+        flip.onclick = () => {
+          if (deck.turning) return;
+          const n = (deck.up + 1) % letters.length; stop();
+          const li = list.querySelectorAll('.trk')[items.findIndex((t) => sideOf(t) === n)]; const box = list.parentElement; if (li) box.scrollTo({ top: li.offsetTop - list.offsetTop + 2, behavior: reduced() ? 'auto' : 'smooth' });
+          if (firsts[n]) firsts[n](); else { deck.side(n); face(); }
+        };
+      }
       list.querySelectorAll('.trk').forEach((li) => {
         const t = tracklist[Number(li.dataset.i)], n = items.indexOf(t);
         const url = byTitle.get(norm(t.title)) || (previews.length === items.length ? previews[n].preview : null);
@@ -570,12 +583,14 @@ const Dig = (() => {
         btn.disabled = false;
         const start = () => {
           if (on === li) return stop();
+          const side = sideOf(t), mates = items.filter((x) => sideOf(x) === side);
+          if (sided && side !== deck.up && deck.turning) return;   // one turn at a time
           audio.pause(); on = li; mark(li); audio.src = url;
           const go = () => { if (on === li) audio.play().catch((e) => { if (on === li && e.name !== 'AbortError') stop(); }); };
-          if (deck) { deck.want(true, n, items.length); deck.whenDown(go); } else go();
+          if (deck) { if (sided) { deck.side(side); face(); } deck.want(true, mates.indexOf(t), mates.length); deck.whenDown(go); } else go();
         };
         btn.onclick = start;
-        first = first || start;
+        first = first || start; firsts[sideOf(t)] = firsts[sideOf(t)] || start;
       });
       if (deck && first) first();
     }).catch(() => { if (!gone) list.innerHTML = '<li class="muted" style="padding:6px 0">Tracklist unavailable right now.</li>'; });
