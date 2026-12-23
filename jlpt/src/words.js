@@ -147,38 +147,32 @@
     return out;
   }
 
-  // KanjiVG stroke paths, numbered, with a replay that draws them one by one.
+  // The kanji written with a brush (brush.js) along KanjiVG's strokes: once when it opens, and again on
+  // the button. The numbers of the strokes can be laid over it.
+  let numbers = matchMedia('(prefers-reduced-motion: reduce)').matches;      // nothing moves then: the numbers show the order
   async function drawStrokes(c, box) {
+    const canvas = el('canvas', { 'aria-hidden': 'true' });
+    const svg = J.svg('svg', { viewBox: '0 0 109 109', class: 'kvg', role: 'img', 'aria-label': t('strokeOrderOf', { c }) });
+    const count = el('p', { class: 'fine', text: '\u00a0' });
+    const replay = el('button', { class: 'btn', type: 'button', disabled: true, text: t('replayStrokes') });
+    const nums = el('button', { class: 'btn', type: 'button', text: t('strokeNumbers'), onclick: () => { numbers = !numbers; mark(); } });
+    const paper = el('div', { class: 'washi' }, canvas, svg);
+    const mark = () => { nums.setAttribute('aria-pressed', String(numbers)); paper.classList.toggle('numbered', numbers); };
+    mark();
+    J.replace(box, paper, count, el('div', { class: 'stroke-btns' }, replay, nums));
     let d;
     try { d = await J.load(`strokes/${c.codePointAt(0).toString(16).padStart(5, '0')}.json`); } catch {
       J.replace(box, el('p', { class: 'fine', text: t('noStrokes') }));
       return;
     }
-    const svg = J.svg('svg', { viewBox: '0 0 109 109', class: 'kvg', role: 'img', 'aria-label': t('strokeOrderOf', { c }) });
-    J.append(svg, J.svg('path', { d: 'M54.5 4v101M4 54.5h101', class: 'guide' }));
     const paths = d.p.map((p) => J.svg('path', { d: p, class: 'stroke' }));
     J.append(svg, ...paths);
     d.n.forEach(([x, y], i) => { const n = J.svg('text', { x, y, class: 'num' }); n.textContent = String(i + 1); J.append(svg, n); });
-    const replay = el('button', { class: 'btn', type: 'button', text: t('replayStrokes'), onclick: () => animate() });
-    J.replace(box, svg, el('p', { class: 'fine', text: t('strokeCount', { n: paths.length }) }), replay);
-    function animate() {
-      let delay = 0;
-      for (const p of paths) {
-        const len = p.getTotalLength ? p.getTotalLength() : 100;
-        p.style.transition = 'none';
-        p.style.strokeDasharray = `${len} ${len}`;
-        p.style.strokeDashoffset = String(len);
-      }
-      svg.getBoundingClientRect();
-      for (const p of paths) {
-        const len = p.getTotalLength ? p.getTotalLength() : 100;
-        const dur = Math.max(0.25, len / 120);
-        p.style.transition = `stroke-dashoffset ${dur}s linear ${delay}s`;
-        p.style.strokeDashoffset = '0';
-        delay += dur + 0.12;
-      }
-    }
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) animate();
+    count.textContent = t('strokeCount', { n: paths.length });
+    const brush = J.brush(canvas, paths);
+    replay.disabled = false;
+    replay.onclick = () => brush.play();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) brush.show(); else brush.play(300);
   }
 
   function noVoice() { J.toast(t('noVoiceShort')); }

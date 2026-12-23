@@ -175,6 +175,24 @@
     return J.shuffle(items).sort((x, y) => (S.itemState(y.id) === 0) - (S.itemState(x.id) === 0));
   }
 
+  // ── Lanterns ────────────────────────────────────────────────────────────────
+  // One for each unit. J.finished names the unit that was finished just now ("N5-words", "E5-0"): its lantern
+  // is lit on the next look at the path, once. Every other finished unit simply has its lantern lit.
+  J.finished = null;
+  J.lantern = (id, lit, mark, attrs) => el('span', { class: 'lantern' + (lit && J.finished !== id ? ' lit' : ''), 'data-lamp': id, 'aria-hidden': 'true', ...attrs }, el('i'), el('b', { class: 'jp', lang: 'ja' }, mark));
+  J.lightLantern = (root) => {
+    const lamp = J.finished && root.querySelector(`.lantern[data-lamp="${J.finished}"]`);
+    if (!lamp) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { J.finished = null; lamp.classList.add('lit'); return; }
+    lamp.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const seen = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      seen.disconnect();
+      setTimeout(() => { if (lamp.isConnected) { J.finished = null; lamp.classList.add('lit', 'kindle'); } }, 350);
+    }, { threshold: 0.9 });
+    seen.observe(lamp);
+  };
+
   // ── Learn (the home screen) ─────────────────────────────────────────────────
 
   const goalBar = (x, g) => el('div', { class: 'goal-bar', role: 'progressbar', 'aria-label': t('dailyGoal'), 'aria-valuemin': '0', 'aria-valuemax': String(g), 'aria-valuenow': String(Math.min(x, g)) },
@@ -238,7 +256,7 @@
         Object.assign(goalBar(left.known, Math.max(1, left.total)), { ariaLabel: t('wordsTitle') })));
 
     const path = eiken ? map.node : el('div', { class: 'path', 'aria-label': t('learnTitle', { lv: J.lvName(lv) }) });
-    const offsets = [0, 1, 2, 1, 0, -1, -2, -1];
+    const off = (u, k) => [0, 1, 2, 1, 0, -1, -2, -1][(k + u.no * 2) % 8];      // the path winds; the lantern hangs on the free side
     for (const u of units) {
       const doneInUnit = u.lessons.filter((l) => l.index < done).length;
       J.append(path, el('section', { class: 'unit u-' + u.key, 'aria-labelledby': 'unit-' + u.key },
@@ -246,6 +264,7 @@
           el('div', {}, el('p', { class: 'unit-no', text: t('unitN', { n: u.no }) }), el('h2', { id: 'unit-' + u.key, text: t('unit_' + u.key) }),
             el('p', { class: 'unit-desc', text: t('unitDesc_' + u.key) })),
           el('span', { class: 'unit-count', text: `${doneInUnit}/${u.lessons.length}` })),
+        J.lantern(`${lv}-${u.key}`, doneInUnit === u.lessons.length, u.mark, { style: `--side:${off(u, 0) + off(u, 1) > 0 ? -1 : 1}` }),
         el('ol', { class: 'nodes' }, u.lessons.map((l, k) => {
           const state = l.index < done ? 'done' : l.index === next && done < total ? 'current' : l.index > done ? 'locked' : 'done';
           const label = `${t('lessonOf', { unit: t('unit_' + u.key), n: l.no })} · ${t('node_' + state)}`;
@@ -253,7 +272,7 @@
           const node = state === 'locked'
             ? el('button', { class: 'node locked', type: 'button', 'aria-disabled': 'true', 'aria-label': label, 'data-lesson': l.index, onclick: () => J.toast(t('lockedHint')) }, face)
             : el('a', { class: 'node ' + state, href: '#/lesson/' + l.index, 'aria-label': label, 'data-lesson': l.index, 'aria-current': state === 'current' ? 'step' : null }, face);
-          return el('li', { class: 'node-li', style: `--off:${offsets[(k + u.no * 2) % offsets.length]}` }, node,
+          return el('li', { class: 'node-li', style: `--off:${off(u, k)}` }, node,
             state === 'current' ? el('span', { class: 'node-tag', 'aria-hidden': 'true', text: t('node_current') }) : null);
         }))));
     }
@@ -277,6 +296,7 @@
       el('div', { class: 'hero' }, el('h1', { text: eiken ? t('mapTitle') : t('learnTitle', { lv: J.lvName(lv) }) }), el('p', { class: 'fine', text: eiken ? t('mapSub') : done >= total ? t('pathDone', { lv: J.lvName(lv) }) : t('learnSub') })),
       goalCard, reviewCard, wordsCard, testsCard, path, practice,
       !J.account.user && el('div', { class: 'card note guest' }, el('p', { text: t('guestBanner') }), el('a', { class: 'btn', href: '#/account', text: t('signInToSync') }))));
+    J.lightLantern(main);
   };
 
   // ── Lessons ─────────────────────────────────────────────────────────────────
@@ -294,7 +314,11 @@
     const items = pickLesson(banks, unit.types, unit.size || SIZE, index);
     playLesson(main, {
       level: lv, items, title: t('lessonOf', { unit: t('unit_' + unit.key), n: index - unit.lessons[0].index + 1 }),
-      onFinish: () => { if (J.pathDone(lv) === index) S.setPref('path' + lv, index + 1); },
+      onFinish: () => {
+        if (J.pathDone(lv) !== index) return;
+        S.setPref('path' + lv, index + 1);
+        if (index === unit.lessons.at(-1).index) J.finished = `${lv}-${unit.key}`;
+      },
       doneHref: '#/home',
     });
   };
