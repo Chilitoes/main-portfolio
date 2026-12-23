@@ -1,15 +1,17 @@
 // The 3D map: real terrain, one loose piece per prefecture. Light is baked in Blender (scripts/japan-3d).
 // Heights: Terrain Tiles on AWS (Mapzen/Tilezen and its sources); outlines: Natural Earth.
+// The chosen prefecture is replaced by a close-up piece (map3d/d/): finer outline (OpenStreetMap), ground (ESA WorldCover 2021), names.
 // Draws only while something moves. Anything missing (WebGL 2, files, speed): the flat map stays.
 (() => {
   'use strict';
   const JP = window.JP;
   const MAP = window.JAPAN_MAP;
-  const V = '1';
+  const V = '2';
   const N = MAP.prefectures.length;
   const INDEX = Object.fromEntries(MAP.prefectures.map((p, i) => [p.code, i]));
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W = 640, H = 720, BASE = 2.2;
+  const FLAT = 3.2 / 6;                         // the close-up pieces are less steep than the overview
   const REST = 0, UP = 1.5, PICK = 3.4;           // how high a piece stands: unvisited, visited, selected
   const KIND = { unvisited: 0, want: 1, visited: 2 };
 
@@ -19,26 +21,29 @@
     out vec2 vM; out float vY; out float vTop; out float vKm; out vec3 vW; flat out int vId;
     void main() {
       int k = int(aK + .5); vId = k;
-      float land = max(aPos.z - ${BASE.toFixed(1)}, 0.) * uH;
+      float land = max(aPos.z - ${BASE.toFixed(1)}, 0.) * uH * mix(1., ${FLAT.toFixed(4)}, uP[k].w);
       vKm = (aPos.z - ${BASE.toFixed(1)}) / 2.28; vTop = aKind < .5 ? 1. : 0.;
       float y = aKind > 1.5 ? min(uP[k].x - .4, 0.) + max(uP[k].x - 1.2, 0.) : ${BASE.toFixed(1)} * mix(.35, 1., uH) + land + uP[k].x;
       vY = aKind > 1.5 ? 0. : 1.;
       vM = aPos.xy; vW = vec3(aPos.x - 320., y, aPos.y - 360.);
-      gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
+      gl_Position = uP[k].z > .999 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(vW, 1.);
     }`;
   const COMMON = `
     precision highp float; precision highp int;
     uniform sampler2D tL; uniform sampler2D tI; uniform vec4 uP[${N}]; uniform float uH;
     uniform vec3 cU, cW, cV, cInk;
+    uniform sampler2D tS; uniform vec4 uSB; uniform vec2 uDet; // the close-up piece: distances, their box, number and how far it is there
     out vec4 o;
     vec3 toS(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     int idAt(vec2 m) { return int(texture(tI, m / vec2(${W}., ${H}.)).r * 255. + .5) - 1; }
     // Extra shadow of pieces that stand higher than this spot (the baked light knows only the flat map).
+    vec2 near(vec2 m) { vec2 u = (m - uSB.xy) / uSB.zw; vec2 e = min(u, 1. - u); if (min(e.x, e.y) <= 0.) return vec2(-9., 99.); vec2 q = texture(tS, u).rg * 255.; return vec2((q.x - 128.) / 32., q.y / 24.); }
     float lifted(vec2 m, float own) {
-      float s = 0.;
+      float s = 0.; int me = int(uDet.x + .5); float lift = uP[max(me, 0)].x;
       for (int i = 1; i <= 7; i++) {
         float t = float(i) * .8; int k = idAt(m + vec2(-.707, -.707) * t);
-        if (k >= 0) s = max(s, clamp((uP[k].x - own - t * .72) * .9, 0., 1.) * (1. - t * .09));
+        if (k >= 0) s = max(s, clamp((uP[k].x - own - t * .72) * .9, 0., 1.) * (1. - t * .09) * (1. - uDet.y * (k == me ? 1. : .75)));
+        if (uDet.y > 0.) s = max(s, uDet.y * smoothstep(-.12, .12, near(m + vec2(-.707, -.707) * t).x) * clamp((lift - own - t * .72) * .9, 0., 1.) * (1. - t * .09));
       }
       return s;
     }
@@ -71,6 +76,30 @@
       x = mix(x, x * .16 + vec3(dot(x, vec3(.3, .5, .2))) * .16 + vec3(.52, .57, .60) * .78, s.z * uDim);
       o = vec4(toS(x), 1.);
     }`;
+  // The close-up piece. Colour and light come together in one picture; its state shows on the rim, the sides and as a light tint.
+  const DET_VERT = `
+    in vec3 aPos; in float aKind; uniform vec4 uP[${N}]; uniform float uH, uM; uniform int uK; uniform float uPre;
+    out vec2 vM; out float vY; out float vTop; out vec3 vW;
+    void main() {
+      vTop = aKind < .5 ? 1. : 0.; float up = uP[uK].x, y = aKind > 1.5 ? min(up - .4, 0.) + max(up - 1.2, 0.) : ${BASE.toFixed(1)} * mix(.35, 1., uH) + aPos.z * uH * mix(${(1 / FLAT).toFixed(4)}, 1., uP[uK].w) + up;
+      vY = aKind > 1.5 ? 0. : 1.; vM = aPos.xy; vW = vec3(aPos.x - 320., y, aPos.y - 360.);
+      gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); gl_Position.z -= uPre * gl_Position.w; // while it fades in it lies over the plain piece
+    }`;
+  const DET = `${COMMON}
+    in vec2 vM; in float vY; in float vTop; in vec3 vW; uniform sampler2D tC; uniform vec4 uT; uniform vec4 uC[${N}]; uniform vec4 uS[${N}]; uniform float uDim, uM; uniform int uK;
+    vec3 col(float k) { return k < .5 ? cU : k < 1.5 ? cW : cV; }
+    void main() {
+      vec4 p = uP[uK], c = uC[uK], s = uS[uK]; float r = distance(vM, c.xy), front = p.y * (c.z + 2.);
+      float edge = sin(vM.x * 1.7 + vM.y * .9) * .5 + sin(vM.y * 2.3 - vM.x * .6) * .5, ink = p.y >= 1. ? 1. : smoothstep(0., 1.1, front - r + edge * .8);
+      vec3 a = mix(col(s.x), col(s.y), ink), x; float on = mix(step(.5, s.x), step(.5, s.y), ink);
+      if (vTop > .5) {
+        x = pow(texture(tC, (vM - uT.xy) / uT.zw).rgb, vec3(2.2)); x = mix(x, x * a * 1.9 + a * .06, on * .20);
+        float px = length(fwidth(vM)) * .7, d = near(vM).x, w = clamp(px * 2.6, .05, .42), rim = 1. - smoothstep(w, w + px * 1.4, d);
+        x = mix(x, mix(cInk * .7, a, on), rim * mix(.45, .92, on));
+      } else { vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); float d = clamp(dot(n, normalize(vec3(-.55, .3, -.2))) * .5 + .5, 0., 1.); x = lit(a * .80, mix(.30, .74, d) * mix(.62, 1., smoothstep(0., 1., vY))); }
+      x = mix(x, x * .16 + vec3(dot(x, vec3(.3, .5, .2))) * .16 + vec3(.52, .57, .60) * .78, s.z * uDim);
+      o = vec4(toS(x), uM);
+    }`;
   const SEA_VERT = 'out vec2 vM; void main() { vM = position.xz + vec2(320., 360.); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }';
   const SEA = `${COMMON}
     in vec2 vM; uniform sampler2D tD; uniform vec3 cSea; uniform vec4 uBox;
@@ -83,7 +112,13 @@
       vec2 e = min(uv, 1. - uv); l = mix(1., l, smoothstep(0., .03, min(e.x, e.y)));
       l = mix(1., l, uH); l *= 1. - .42 * lifted(vM, 0.);
       vec3 a = mix(cSea, cSea * vec3(.86, .93, .98), exp(-d * .42) * .8);
-      if (k >= 0 && d < .02) { l = .62; a = cSea * vec3(.62, .64, .66); }      // under a raised piece
+      float under = k >= 0 && d < .02 ? 1. : 0.;
+      if (uDet.y > 0.) { // near the close-up piece: exact coast and shadow
+        vec2 q = near(vM), b = (vM - uSB.xy) / uSB.zw; b = min(b, 1. - b) * uSB.zw; float in1 = uDet.y * smoothstep(0., 2., min(b.x, b.y));
+        d = mix(d, q.y, in1 * (1. - smoothstep(8.5, 10., q.y))); a = mix(a, mix(cSea, cSea * vec3(.86, .93, .98), exp(-d * .42) * .8), in1);
+        under = mix(under, max(k == int(uDet.x + .5) ? 0. : under, smoothstep(-.04, .04, q.x)), in1);
+      }
+      l = mix(l, .62, under); a = mix(a, cSea * vec3(.62, .64, .66), under);      // under a raised piece
       vec3 x = a * mix(vec3(.62, .68, .80) * .72, vec3(1.), smoothstep(.2, 1., l)) * mix(.8, 1., l);
       // Water lines along the coast, as engravers draw them.
       float w = line(d, 2.2, .10) * .34 + line(d, 4.7, .08) * .24 + line(d, 7.9, .06) * .16 + line(d, 11.8, .05) * .10;
@@ -97,6 +132,7 @@
   const M3 = (JP.map3d = { ready: false, failed: false });
   let T, gl, ren, scene, cam, mesh, sea, label, stampObj, seal, host, canvas, tag, ids, onPick = () => {}, onHover = () => {}, load = null;
   const st = Array.from({ length: N }, () => ({ kind: null, lift: 0, vl: 0, to: 0, dim: 0, dimTo: 0, hov: 0, ink: 1, from: 0 }));
+  const det = new Map(); let shownDet = null, names = null, namesAt = 0;
   const view = { x: 0, z: 0, d: 0, tilt: 0, vx: 0, vz: 0, vd: 0, to: null, relief: 0 };
   let sel = -1, hover = -1, region = 'all', stampT = null, last = 0, raf = 0, lastSize = '', free = null, intro = null, slow = 0, dprCap = innerWidth < 600 ? 3 : 2;
 
@@ -139,17 +175,18 @@
       tL: { value: tex(light, { anisotropy: aniso }) },
       tI: { value: tex(id, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false }) },
       tD: { value: tex(dist, { generateMipmaps: false, minFilter: T.LinearFilter }) },
-      uP: { value: st.map(() => new T.Vector4(0, 1, 0, 0)) }, uS: { value: st.map(() => new T.Vector4()) },
+      tS: { value: null }, uSB: { value: new T.Vector4(0, 0, 1, 1) }, uDet: { value: new T.Vector2(-1, 0) }, uP: { value: st.map(() => new T.Vector4(0, 1, 0, 0)) }, uS: { value: st.map(() => new T.Vector4()) },
       uC: { value: MAP.prefectures.map(() => new T.Vector4()) }, uH: { value: 0 }, uDim: { value: 1 }, uHover: { value: new T.Vector2() },
       cU: { value: new T.Vector3(...lin('#F4EFE3')) }, cW: { value: new T.Vector3(...lin('#4F83B0')) }, cV: { value: new T.Vector3(...lin('#C8392A')) },
       cInk: { value: new T.Vector3(...lin('#1B1C1E')) }, cSea: { value: new T.Vector3(...lin('#DCE6EA')) },
       uBox: { value: new T.Vector4(MAP.insetBox.x, MAP.insetBox.y, MAP.insetBox.w, MAP.insetBox.h) },
     };
-    M3.U = U;
+    M3.U = U; U.tS.value = U.tD.value; M3.tex = tex;
     // Middle and reach of every piece.
     const c = document.createElement('canvas'); c.width = id.naturalWidth; c.height = id.naturalHeight; const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(id, 0, 0); const px = g.getImageData(0, 0, c.width, c.height).data; ids = new Uint8Array(c.width * c.height); ids.w = c.width; ids.s = c.width / W;
     for (let i = 0; i < ids.length; i++) ids[i] = px[i * 4];
+    for (let i = 0; i < ids.length; i++) if (ids[i]) { const b = (area[ids[i] - 1] = area[ids[i] - 1] || [1e9, 1e9, -1e9, -1e9]), x = i % ids.w / ids.s, y = Math.floor(i / ids.w) / ids.s; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; }
     MAP.prefectures.forEach((p, i) => {
       // The biggest island counts: the spot furthest inside it.
       const [cx, cy] = inside(i + 1); let r = 0;
@@ -163,7 +200,7 @@
     cam = new T.PerspectiveCamera(24, 1, 20, 4000);
     makeStamp();
     tag = document.createElement('button'); tag.type = 'button'; tag.className = 'map3d-tag'; tag.hidden = true; tag.addEventListener('click', () => { if (sel >= 0) onPick(MAP.prefectures[sel].code, true); });
-    host = document.createElement('div'); host.className = 'map3d'; host.append(canvas, tag);
+    host = document.createElement('div'); host.className = 'map3d'; names = document.createElement('div'); names.className = 'map3d-names'; names.setAttribute('aria-hidden', 'true'); host.append(canvas, names, tag);
     new ResizeObserver(() => size()).observe(host);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); M3.failed = true; M3.ready = false; JP.render(); });
     gestures();
@@ -221,7 +258,7 @@
   };
   function stampStep(dt) {
     const s = stampT, c = M3.U.uC.value[s.i], p = st[s.i]; s.t += dt;
-    const size = Math.max(.42, Math.min(1.5, c.z / 30)) * Math.min(1.5, Math.max(.7, view.d / 700)), top = BASE + topAt(s.i) + p.lift, wait = .25, down = .42, hold = .16, up = .5;
+    const size = Math.max(.42, Math.min(1.5, c.z / 30)) * Math.min(1.5, Math.max(.7, view.d / 700)), top = BASE + topAt(s.i) * (1 - (1 - FLAT) * lowNow()) + p.lift, wait = .25, down = .42, hold = .16, up = .5;
     const t = s.t - wait; stampObj.visible = t > 0 && t < down + hold + up; stampObj.scale.setScalar(size);
     let y = 60, a = 1;
     if (t < 0) y = 60; else if (t < down) { const e = t / down; y = 46 * (1 - e * e * e); a = Math.min(1, e * 4); } else if (t < down + hold) y = 0; else { const e = Math.min(1, (t - down - hold) / up); y = 40 * e * e; a = 1 - e * e; }
@@ -231,7 +268,7 @@
     seal.position.set(c.x - 320, top + .3, c.y - 360); seal.scale.setScalar(size * 14.5);
     if (t > 5.1) { stampT = null; seal.visible = false; stampObj.visible = false; }
   }
-  const tops = {}, spots = {}, mid = [];
+  const tops = {}, spots = {}, mid = [], area = [];
   // Where the stamp lands: flat ground, well inside the piece. The ink spreads from there.
   function spot(i) {
     if (spots[i]) return spots[i];
@@ -271,7 +308,7 @@
   function fit(bx, by, bw, bh, tilt = TILT, pad = .035) {
     const f = Math.tan(cam.fov * Math.PI / 360), c = Math.cos(tilt), s = Math.sin(tilt), x = bx + bw / 2 - 320, z0 = by - 360, z1 = z0 + bh, lim = 1 - pad * 2;
     const row = (z, d, v) => (v - z) * c / ((d - (z - v) * s) * f); // height on screen (-1..1) of map row z, looking at row v
-    let lo = 60, hi = 6000, v = 0;
+    let lo = 12, hi = 6000, v = 0;
     for (let i = 0; i < 26; i++) {
       const d = (lo + hi) / 2; let a = z0, b = z1;
       for (let k = 0; k < 22; k++) { v = (a + b) / 2; if (row(z0, d, v) > -row(z1, d, v)) b = v; else a = v; }
@@ -280,12 +317,27 @@
     }
     return { x, z: v, d: hi };
   }
+  // What the view frames: the biggest island and those near it. Tokyo is the city, not the open sea on the way to its islands.
+  const bodies = {};
+  function body(i) {
+    if (bodies[i]) return bodies[i];
+    const w = ids.w, k = ids.s, b = area[i], X0 = Math.round(b[0] * k), Y0 = Math.round(b[1] * k), X1 = Math.round(b[2] * k), Y1 = Math.round(b[3] * k), seen = new Uint8Array(ids.length), parts = [];
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const q0 = y * w + x; if (ids[q0] !== i + 1 || seen[q0]) continue;
+      const q = [q0], o = [x, y, x, y, 0]; seen[q0] = 1;
+      while (q.length) { const v = q.pop(), vx = v % w, vy = (v - vx) / w; o[4]++; if (vx < o[0]) o[0] = vx; if (vy < o[1]) o[1] = vy; if (vx > o[2]) o[2] = vx; if (vy > o[3]) o[3] = vy; for (const t of [v - 1, v + 1, v - w, v + w]) if (ids[t] === i + 1 && !seen[t]) { seen[t] = 1; q.push(t); } }
+      parts.push(o);
+    }
+    parts.sort((p, q) => q[4] - p[4]); const o = parts[0].slice(0, 4), side = (p) => Math.max(p[2] - p[0], p[3] - p[1]);
+    const near = parts.slice(1).map((p) => [Math.max(o[0] - p[0], o[1] - p[1], p[2] - o[2], p[3] - o[3]), p]).sort((p, q) => p[0] - q[0]), most = side(o) * 1.25;
+    for (const [, p] of near) { const n = [Math.min(o[0], p[0]), Math.min(o[1], p[1]), Math.max(o[2], p[2]), Math.max(o[3], p[3])]; if (side(n) <= most) for (let j = 0; j < 4; j++) o[j] = n[j]; }
+    return (bodies[i] = o.map((v) => v / k));
+  }
   function aim() {
     if (free) return free;
     if (sel >= 0) {
-      if (MAP.prefectures[sel].inset) { const q = MAP.insetBox; return fit(q.x - 14, q.y - 14, q.w + 28, q.h + 28); }
-      const c = mid[sel], all = home('all'), r = Math.max(c.z, 16), b = fit(c.x - r * 2.3, c.y - r * 2.3, r * 4.6, r * 4.6);
-      return { x: b.x, z: b.z, d: Math.min(all.d, Math.max(b.d, 230)) };
+      const b = body(sel), all = home('all'), w = b[2] - b[0], h = b[3] - b[1], m = Math.max(w, h) * .07 + 1.5, f = fit(b[0] - m, b[1] - m * 1.6, w + m * 2, h + m * 2.6);
+      return { x: f.x, z: f.z, d: Math.min(all.d, Math.max(f.d, 70)) };
     }
     return home(region);
   }
@@ -295,7 +347,7 @@
     const [x, y, w, h] = r.viewBox; return fit(x + w * .06, y + h * .06, w * .88, h * .88);
   }
   function place() {
-    const t = view.tilt, d = view.d; cam.position.set(view.x, d * Math.cos(t), view.z + d * Math.sin(t)); cam.up.set(0, 0, -1).lerp(new T.Vector3(0, 1, 0), Math.min(1, t * 2)); cam.lookAt(view.x, 0, view.z); cam.updateMatrixWorld();
+    const t = view.tilt, d = view.d, n = Math.max(1.5, Math.min(20, d * .1)); if (Math.abs(cam.near - n) > n * .02) { cam.near = n; cam.updateProjectionMatrix(); } cam.position.set(view.x, d * Math.cos(t), view.z + d * Math.sin(t)); cam.up.set(0, 0, -1).lerp(new T.Vector3(0, 1, 0), Math.min(1, t * 2)); cam.lookAt(view.x, 0, view.z); cam.updateMatrixWorld();
   }
   function size() {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
@@ -315,11 +367,12 @@
     if (intro) { intro.t += dt; const q = Math.min(1, Math.max(0, (intro.t - .15) / 1.7)), e = q * q * q * (q * (q * 6 - 15) + 10); view.relief = e; view.tilt = TILT * e; const a = fit(30, 26, 584, 662, view.tilt); if (!free && sel < 0 && region === 'all') { view.x = a.x; view.z = a.z; view.d = a.d; } if (q >= 1) intro = null; busy = true; }
     else { view.relief = 1; view.tilt = TILT; const a = aim(), w = 5.2; busy = spring(view, 'x', 'vx', a.x, w, dt) | spring(view, 'z', 'vz', a.z, w, dt) | spring(view, 'd', 'vd', a.d, w, dt) ? true : busy; }
     st.forEach((p, i) => {
-      if (stampT && stampT.i === i && !stampT.hit) { /* waits for the stamp */ } else if (Math.abs(p.lift - p.to) > .002 || Math.abs(p.vl) > .02) { spring(p, 'lift', 'vl', p.to, 9, dt); busy = true; } else p.lift = p.to;
+      const to = i === sel ? p.to * (1 - .55 * lowNow()) : p.to; if (stampT && stampT.i === i && !stampT.hit) { /* waits for the stamp */ } else if (Math.abs(p.lift - to) > .002 || Math.abs(p.vl) > .02) { spring(p, 'lift', 'vl', to, 9, dt); busy = true; } else p.lift = to;
       if (!(stampT && stampT.i === i) && p.ink < 1) { p.ink = Math.min(1, p.ink + dt / .8); busy = true; }
       const go = (k, to, w) => { if (Math.abs(p[k] - to) > .004) { p[k] += (to - p[k]) * (1 - Math.exp(-w * dt)); busy = true; } else p[k] = to; };
       go('dim', p.dimTo, 7); go('hov', i === hover ? 1 : 0, 14);
     });
+    if (detStep(dt)) busy = true;
     if (stampT) { stampStep(dt); busy = true; }
     draw();
     // Slow device: fewer pixels first, then the flat map.
@@ -328,15 +381,80 @@
   }
   function draw() {
     const U = M3.U; U.uH.value = view.relief;
-    st.forEach((p, i) => { U.uP.value[i].set(p.lift, p.ink, 0, 0); U.uS.value[i].set(p.from, KIND[p.kind] || 0, p.dim, p.hov); });
-    place(); ren.render(scene, cam); putTag(); M3.frames = (M3.frames || 0) + 1;
+    const low = lowNow(); // the whole country gets lower together, so no neighbour hides the chosen piece
+    st.forEach((p, i) => { U.uP.value[i].set(p.lift, p.ink, ease(p.mix || 0), low); U.uS.value[i].set(p.from, KIND[p.kind] || 0, p.dim, p.hov); });
+    detDraw(); place(); ren.render(scene, cam); putTag(); putNames(); M3.frames = (M3.frames || 0) + 1;
   }
   const v3 = () => new T.Vector3();
   function putTag() {
     const i = sel >= 0 ? sel : hover; if (i < 0 || intro || (stampT && stampT.i === i && stampT.t < 1.5)) { tag.hidden = true; return; }
     const c = mid[i], p = v3().set(c.x - 320, BASE + 3 + st[i].lift + (stampT && stampT.i === i ? 0 : 2), c.y - 360 - Math.min(c.z * .55, 26)).project(cam), w = host.clientWidth, h = host.clientHeight;
     const name = JP.prefBoth(MAP.prefectures[i]); if (tag.textContent !== name) tag.textContent = name; tag.classList.toggle('on', i === sel); tag.hidden = false; tag.tabIndex = i === sel ? 0 : -1;
-    const tw = tag.offsetWidth / 2 + 6; tag.style.transform = `translate(-50%, -100%) translate(${Math.max(tw, Math.min(w - tw, (p.x * .5 + .5) * w)).toFixed(1)}px, ${Math.max(tag.offsetHeight + 6, (-.5 * p.y + .5) * h - 8).toFixed(1)}px)`;
+    // Close up, the name moves out of the way to the top of the map.
+    const e = i === sel ? ease(st[i].mix || 0) : 0, tw = tag.offsetWidth / 2 + 6, X = Math.max(tw, Math.min(w - tw, (p.x * .5 + .5) * w)), Y = Math.max(tag.offsetHeight + 6, (-.5 * p.y + .5) * h - 8); tag.style.transform = `translate(-50%, -100%) translate(${(X + (w / 2 - X) * e).toFixed(1)}px, ${(Y + (tag.offsetHeight + 8 - Y) * e).toFixed(1)}px)`;
+  }
+
+  // ── Close-up pieces ─────────────────────────────────────────────────────────
+  const ease = (x) => x * x * (3 - 2 * x);
+  async function fetchDet(i) {
+    const code = MAP.prefectures[i].code, get = (e) => fetch(url(`d/${code}${e}`)).then((r) => { if (!r.ok) throw new Error('file'); return r; }), pic = (e) => get(e).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+    const [bin, col, dist] = await Promise.all([get('.bin.gz').then((r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), pic('.webp'), pic('-d.webp')]);
+    let at = new DataView(bin).getUint32(0, true); const h = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, at))); at += 4;
+    const run = () => { const a = new Uint16Array(bin, at, h.n), o = new Float32Array(h.n); at += h.n * 2; let v = 0; for (let q = 0; q < h.n; q++) { v = (v + a[q]) & 65535; o[q] = v; } return o; }, X = run(), Y = run(), Z = run(), K = new Uint8Array(bin, at, h.n); at += h.n; at += -at & 3;
+    const lo = new Uint16Array(bin, at, h.i), hi = new Uint16Array(bin, at + h.i * 2, h.i), ix = new Uint32Array(h.i), pos = new Float32Array(h.n * 3); for (let q = 0, v = 0; q < h.i; q++) { const z = lo[q] | hi[q] << 16; v += (z >>> 1) ^ -(z & 1); ix[q] = v; }
+    for (let q = 0; q < h.n; q++) { pos[q * 3] = h.o[0] + X[q] / h.q; pos[q * 3 + 1] = h.o[1] + Y[q] / h.q; pos[q * 3 + 2] = Z[q] / 3000; }
+    return { h, pos, K, ix, col, dist };
+  }
+  function wantDet(i) {
+    if (i < 0 || det.has(i)) return; const e = { i, obj: null, wait: true }; det.set(i, e);
+    fetchDet(i).then(async (f) => {
+      // Uploading takes a moment: not while the map is moving fast.
+      for (let n = 0; n < 40 && raf && Math.abs(view.vd) > 60; n++) await new Promise((r) => setTimeout(r, 40));
+      if (det.get(i) !== e || !M3.ready) return; const U = M3.U, an = Math.min(8, ren.capabilities.getMaxAnisotropy()), g = new T.BufferGeometry();
+      g.setAttribute('position', new T.BufferAttribute(f.pos, 3)); g.setAttribute('aPos', g.attributes.position); g.setAttribute('aKind', new T.BufferAttribute(f.K, 1)); g.setIndex(new T.BufferAttribute(f.ix, 1));
+      const tC = M3.tex(f.col, { anisotropy: an }), tS = M3.tex(f.dist, { generateMipmaps: false, minFilter: T.LinearFilter }); ren.initTexture(tC); ren.initTexture(tS);
+      const own = { ...U, tC: { value: tC }, tS: { value: tS }, uSB: { value: new T.Vector4(...f.h.d) }, uT: { value: new T.Vector4(...f.h.o, ...f.h.tex) }, uK: { value: i }, uM: { value: 0 }, uPre: { value: 0 } };
+      const mk = (o) => { const m = new T.Mesh(g, new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: DET_VERT, fragmentShader: DET, uniforms: own, side: T.DoubleSide, ...o })); m.frustumCulled = false; m.visible = false; scene.add(m); return m; };
+      const pre = mk({ colorWrite: false }), obj = mk({ transparent: true, depthWrite: false }); pre.renderOrder = 1; obj.renderOrder = 2;
+      Object.assign(e, { obj, pre, own, g, tC, tS, h: f.h, wait: false }); if (f.col.close) requestAnimationFrame(() => { f.col.close(); f.dist.close(); }); wake();
+    }).catch((err) => { console.warn('close-up off:', err.message); if (det.get(i) === e) e.wait = false, e.bad = true; });
+  }
+  function dropDet(e) { det.delete(e.i); st[e.i].mix = 0; if (e.obj) { scene.remove(e.obj, e.pre); e.obj.material.dispose(); e.pre.material.dispose(); e.g.dispose(); e.tC.dispose(); e.tS.dispose(); } if (shownDet === e) { shownDet = null; names.replaceChildren(); } }
+  let lowV = 0; const lowNow = () => ease(lowV);
+  function detStep(dt) {
+    let busy = false, want = 0;
+    for (const e of [...det.values()]) {
+      if (!e.obj) { if (e.i !== sel) det.delete(e.i); else if (lowV > 0 && e.wait) want = 1; continue; }
+      const p = st[e.i], here = e.i === sel && !intro && !(stampT && stampT.i === e.i && !stampT.hit && !p.mix), to = here && (p.mix > 0 || view.d < aim().d * 1.9) ? 1 : 0, m = p.mix || 0; if (to) want = 1;
+      if (reduced()) p.mix = to; else if (m !== to) { p.mix = to > m ? Math.min(1, m + dt / .75) : Math.max(0, m - dt / .45); busy = true; }
+      if (e.i !== sel && !p.mix) dropDet(e);
+    }
+    if (reduced()) lowV = want; else if (lowV !== want) { lowV = want ? Math.min(1, lowV + dt / .75) : Math.max(0, lowV - dt / .6); busy = true; }
+    return busy;
+  }
+  function detDraw() {
+    const U = M3.U; let top = null;
+    for (const e of det.values()) if (e.obj) { const m = ease(st[e.i].mix || 0); e.own.uM.value = m; e.own.uPre.value = m < 1 ? .012 : 0; e.obj.visible = e.pre.visible = m > 0; if (m > 0 && (!top || m > top.m)) top = { e, m }; }
+    if (top) { U.tS.value = top.e.tS; U.uSB.value.copy(top.e.own.uSB.value); U.uDet.value.set(top.e.i, top.m); for (const e of det.values()) if (e.own) e.own.uDet = U.uDet; } else U.uDet.value.set(-1, 0);
+    const now = top && top.e.i === sel ? top.e : null; if (now !== shownDet || (now && now.lang !== JP.lang)) { shownDet = now; makeNames(now); }
+  }
+  // Names on the close-up piece: capital, mountains, water, sights, towns. The more you zoom, the more fit.
+  function makeNames(e) {
+    names.replaceChildren(); if (!e) return; e.lang = JP.lang; const rank = { k: 0, m: 1, w: 2, s: 2, t: 3, c: 3 };
+    e.names = e.h.labels.map(([kind, en, ja, x, y, z], n) => { const b = document.createElement('span'); b.className = `n-${kind}`; b.append(document.createElement('i'), JP.lang === 'ja' ? ja : en); names.append(b); return { b, x, y, z, r: rank[kind] * 100 + n, on: false }; }).sort((a, b) => a.r - b.r);
+    for (const q of e.names) { q.w = q.b.offsetWidth; q.hh = q.b.offsetHeight; } namesAt = 0;
+  }
+  function putNames() {
+    const e = shownDet; if (!e || !e.names) return; const m = st[e.i].mix || 0, w = host.clientWidth, h = host.clientHeight, p = v3(), up = BASE + st[e.i].lift; names.style.opacity = ease(Math.max(0, m * 2 - 1)).toFixed(3); if (m < .5) return;
+    for (const q of e.names) { p.set(q.x - 320, up + q.z + .05, q.y - 360).project(cam); q.X = (p.x * .5 + .5) * w; q.Y = (.5 - .5 * p.y) * h; q.b.style.transform = `translate(${q.X.toFixed(1)}px, ${q.Y.toFixed(1)}px)`; }
+    const t = performance.now(), still = !raf || (Math.abs(view.vd) < 3 && Math.abs(view.vx) + Math.abs(view.vz) < 6); if (t - namesAt < (still ? 60 : 220)) { clearTimeout(e.later); e.later = setTimeout(() => { if (shownDet === e) sortNames(e, w, h); }, 90); return; } namesAt = t; sortNames(e, w, h);
+  }
+  function sortNames(e, w, h) { // a name shows when it does not touch a more important one
+    const T_ = tag.hidden ? null : [w / 2 - tag.offsetWidth / 2 - 4, 0, w / 2 + tag.offsetWidth / 2 + 4, tag.offsetHeight + 14], box = T_ ? [T_, [w - 62, h - 150, w, h]] : [[w - 62, h - 150, w, h]];
+    for (const q of [...e.names].sort((a, b) => a.r - (a.on ? 40 : 0) - b.r + (b.on ? 40 : 0))) {
+      const left = q.X + q.w + 12 > w, c = [left ? q.X - q.w - 4 : q.X - 6, q.Y - q.hh / 2 - 2, left ? q.X + 6 : q.X + q.w + 6, q.Y + q.hh / 2 + 2], ok = c[0] > 2 && c[1] > 2 && c[2] < w - 2 && c[3] < h - 2 && !box.some((o) => c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1]);
+      if (ok) box.push(c); q.on = ok; q.b.classList.toggle('on', ok); q.b.classList.toggle('left', left);
+    }
   }
 
   // ── Touch and mouse ─────────────────────────────────────────────────────────
@@ -353,7 +471,7 @@
     return -1;
   }
   const hgt = (i, x, y) => { void x; void y; return Math.min(4, topAt(i)); };
-  function limits(o) { const all = home('all'); o.d = Math.max(150, Math.min(all.d, o.d)); const k = 1 - o.d / all.d; o.x = Math.max(-300 * k - 8, Math.min(300 * k + 8, o.x)); o.z = Math.max(all.z - 340 * k, Math.min(all.z + 340 * k, o.z)); if (k < .02) { o.x = all.x; o.z = all.z; } return o; }
+  function limits(o) { const all = home('all'); o.d = Math.max(sel >= 0 ? 20 : 85, Math.min(all.d, o.d)); const k = 1 - o.d / all.d; o.x = Math.max(-300 * k - 8, Math.min(300 * k + 8, o.x)); o.z = Math.max(all.z - 340 * k, Math.min(all.z + 340 * k, o.z)); if (k < .02) { o.x = all.x; o.z = all.z; } return o; }
   const zoomed = () => view.d < home('all').d * .93;
   function gestures() {
     const pts = new Map(); let g = null;
@@ -383,6 +501,8 @@
   }
   M3.zoom = (k, cx, cy) => {
     const a = aim(), o = { x: a.x, z: a.z, d: a.d * k };
+    // The + button closes in on the chosen prefecture, never on the sea beside it.
+    if (cx == null && k < 1 && sel >= 0 && ids[Math.round((o.z + 360) * ids.s) * ids.w + Math.round((o.x + 320) * ids.s)] !== sel + 1) { o.x += (mid[sel].x - 320 - o.x) * .5; o.z += (mid[sel].y - 360 - o.z) * .5; }
     if (cx != null) { const [gx, gy] = ground(cx, cy), f = 1 - k; o.x += (gx - 320 - o.x) * f; o.z += (gy - 360 - o.z) * f; }
     free = limits(o); canvas.style.touchAction = free.d < home('all').d * .93 ? 'none' : 'pan-y'; wake();
   };
@@ -401,7 +521,7 @@
   M3.reset = () => { free = null; canvas.style.touchAction = 'pan-y'; wake(); };
   M3.sync = ({ selected, activeRegion }) => {
     const s = selected ? INDEX[selected] : -1; if (s !== sel || activeRegion !== region) free = null;
-    sel = s; region = activeRegion; words();
+    sel = s; region = activeRegion; words(); wantDet(sel);
     MAP.prefectures.forEach((p, i) => {
       const q = st[i], k = JP.store.prefStatus(p.code);
       if (q.kind === null) { q.kind = k; q.from = KIND[k]; q.ink = 1; }
@@ -413,5 +533,5 @@
     if (reduced() && host.clientWidth) { const a = aim(); view.x = a.x; view.z = a.z; view.d = a.d; }
     requestAnimationFrame(() => { size(); wake(); });
   };
-  M3.debug = { view, st, at: (x, y) => { const i = at(x, y); return i < 0 ? null : MAP.prefectures[i].code; }, screen: (code) => { const c = M3.U.uC.value[INDEX[code]], p = v3().set(c.x - 320, 3, c.y - 360).project(cam), r = canvas.getBoundingClientRect(); return [r.left + (p.x * .5 + .5) * r.width, r.top + (.5 - .5 * p.y) * r.height]; }, idle: () => !raf };
+  M3.debug = { view, st, at: (x, y) => { const i = at(x, y); return i < 0 ? null : MAP.prefectures[i].code; }, screen: (code) => { const c = M3.U.uC.value[INDEX[code]], p = v3().set(c.x - 320, 3, c.y - 360).project(cam), r = canvas.getBoundingClientRect(); return [r.left + (p.x * .5 + .5) * r.width, r.top + (.5 - .5 * p.y) * r.height]; }, idle: () => !raf, det: () => ({ n: det.size, mix: sel >= 0 ? st[sel].mix || 0 : 0, names: shownDet && shownDet.names ? shownDet.names.filter((q) => q.on).map((q) => q.b.textContent) : [] }), free: (o) => { free = limits(o); wake(); } };
 })();

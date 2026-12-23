@@ -913,8 +913,8 @@
 
     const guestNote = !JP.store.isSignedIn()
       ? el('div', { class: 'guest-strip' },
-          el('span', { text: t('guestBanner') }),
-          el('button', { type: 'button', class: 'btn small quiet', text: t('signIn'), onclick: () => JP.account.openSheet() }),
+          el('span', { text: t('guestShort') }),
+          el('button', { type: 'button', class: 'btn small quiet', title: t('guestBanner'), text: t('guestBtn'), onclick: () => JP.account.openSheet() }),
         )
       : null;
 

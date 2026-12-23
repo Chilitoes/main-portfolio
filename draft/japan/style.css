@@ -119,10 +119,11 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
 .subhead { font-size: 17px; font-weight: 700; }
 
 .guest-strip {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  border-left: 3px solid var(--want); padding: 6px 0 6px 12px; margin-bottom: 16px;
-  color: var(--ink);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: -4px 0 8px; padding: 0 0 0 10px; border-left: 3px solid var(--want); font-size: 14px; line-height: 1.3; white-space: nowrap;
 }
+.guest-strip span { overflow: hidden; text-overflow: ellipsis; }
+.guest-strip .btn { flex: none; font-size: 14px; padding: 0 4px; }
 
 /* ── Buttons & Inputs ──────────────────────────────────────────────────────── */
 
@@ -222,8 +223,8 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
 .okinawa-chip.visited { background: var(--stamp); border-color: var(--stamp); color: #fff; }
 .okinawa-chip.want { background: var(--want); border-color: var(--want); color: #fff; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-.legend-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
 .swatch { display: inline-block; width: 16px; height: 16px; border: 1px solid var(--rule-strong); border-radius: 2px; }
 .swatch.visited { background: #C23B2B; }
 .swatch.want { background: var(--want-fill); }
@@ -231,10 +232,11 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
 
 .region-bar { display: flex; flex-wrap: wrap; gap: 6px; }
 .reg-btn {
-  min-height: 44px; padding: 6px 10px;
+  position: relative; min-height: 34px; padding: 3px 9px; font-size: 14px;
   border: 1px solid var(--rule); border-radius: var(--r);
   background: var(--paper); color: var(--ink); font-weight: 600;
 }
+.reg-btn::after { content: ''; position: absolute; inset: -4px -3px; }  /* small to see, easy to tap */
 .reg-btn.on { background: var(--ink); border-color: var(--ink); color: #fff; }
 .reg-btn.complete:not(.on) { border-color: var(--stamp); color: var(--stamp); }
 
@@ -417,3 +419,15 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
 .mine-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .mine-row button { flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 2px; }
 .mine-row img { display: block; height: 104px; width: auto; min-width: 60px; border-radius: 2px; }
+.map3d-names { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; opacity: 0; }
+.map3d-names span { position: absolute; left: 0; top: 0; margin: -9px 0 0 -5px; display: flex; align-items: center; gap: 4px; height: 18px; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 600; color: #1B1C1E; opacity: 0; transition: opacity .25s; will-change: transform;
+  text-shadow: 0 0 3px #FBF7EC, 0 0 3px #FBF7EC, 1px 0 1px #FBF7EC, -1px 0 1px #FBF7EC, 0 1px 1px #FBF7EC, 0 -1px 1px #FBF7EC; }
+.map3d-names span.on { opacity: 1; }
+.map3d-names span.left { flex-direction: row-reverse; margin-left: 5px; translate: -100% 0; }
+.map3d-names i { flex: none; width: 10px; height: 10px; border: 1.5px solid #FBF7EC; border-radius: 50%; background: #1B1C1E; }
+.map3d-names .n-k { font-size: 15px; font-weight: 700; } .map3d-names .n-k i { border-radius: 1px; background: #C8392A; }
+.map3d-names .n-m { color: #5A3E22; } .map3d-names .n-m i { border: 0; border-radius: 0; background: #5A3E22; clip-path: polygon(50% 5%, 100% 95%, 0 95%); }
+.map3d-names .n-w { color: #1F557E; font-style: italic; } .map3d-names .n-w i { background: #3F83B0; }
+.map3d-names .n-s { color: #7E2219; } .map3d-names .n-s i { border-radius: 0; background: #B02E26; transform: rotate(45deg) scale(.8); }
+@media (max-width: 719px) { .map3d-names span { font-size: 12px; } .map3d-names .n-k { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .map3d-names span { transition: none; } }
