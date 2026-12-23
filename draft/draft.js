@@ -24,6 +24,10 @@
       const lab = document.createElement('label'), r = document.createElement('input'), o = document.createElement('output'), d = new Date(Date.now() + 8 * 3600e3), now = d.getUTCHours() + d.getUTCMinutes() / 60; Object.assign(r, { type: 'range', min: 0, max: 23.75, step: .25, value: now }); r.setAttribute('aria-label', 'Try another time of day'); o.textContent = 'now';
       let due = 0; r.oninput = () => { const h = +r.value; o.textContent = String(h | 0).padStart(2, '0') + ':' + String(Math.round(h % 1 * 60)).padStart(2, '0'); if (!due) due = setTimeout(() => { due = 0; const v = +r.value; if (hours === 'sky') window.SgSky && window.SgSky.set(v); else if (typeof Dig3D !== 'undefined') Dig3D.at(v); }, 60); };
       lab.append('Time', r, o); a.append(lab); }
+    if (root.dataset.live === '/jlpt/') { // see the two new things at once: a lantern being lit, a kanji being written
+      const b = (text, f) => { const n = document.createElement('button'); n.textContent = text; n.style.cssText = 'width:auto;padding:0 10px;font:600 13px/1 system-ui;background:#3a3b3e'; n.onclick = f; a.append(n); };
+      b('Light a lantern', () => { const go = () => { const n = document.querySelector('#main .lantern:not(.lit)'); if (n && window.J) { window.J.finished = n.dataset.lamp; window.J.lightLantern(document.getElementById('main')); } }; if (/^#\/home/.test(location.hash) && document.querySelector('#main .lantern')) go(); else { location.hash = '#/home'; setTimeout(go, 900); } });
+      b('Kanji', () => { location.hash = '#/kanji'; }); }
     a.append(x); document.head.append(s); document.body.append(a);
   });
 })();
