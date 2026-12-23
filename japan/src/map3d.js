@@ -208,7 +208,7 @@
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); M3.failed = true; M3.ready = false; JP.render(); });
     gestures();
     label = null; words();
-    night.addEventListener('change', () => { dress(); words(); wake(); });
+    night.addEventListener('change', () => { if (!M3.ready) return; dress(); words(); wake(); });
   }
   function dress() {
     const c = night.matches ? NIGHT : DAY, U = M3.U;
@@ -303,7 +303,7 @@
 
   function words() {
     const key = JP.lang + night.matches; if (label && label.key === key) return;
-    if (label) { scene.remove(label); label.material.map.dispose(); }
+    if (label) { scene.remove(label); label.material.map.dispose(); label.material.dispose(); label.geometry.dispose(); }
     const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d');
     g.fillStyle = (night.matches ? NIGHT : DAY).word; g.font = '700 58px system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif'; g.textBaseline = 'middle'; g.fillText(JP.lang === 'ja' ? '沖縄県' : 'Okinawa', 4, 50);
     const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; t.anisotropy = 8;

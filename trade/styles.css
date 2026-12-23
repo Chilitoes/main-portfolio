@@ -905,7 +905,7 @@ input:focus { border-color: var(--accent); }
     display: none; position: absolute; z-index: 40; right: calc(10px + env(safe-area-inset-right)); padding: 8px;
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
-  .top-menu { top: 56px; min-width: 200px; flex-direction: column; gap: 2px; }
+  .top-menu { top: 56px; min-width: 200px; max-width: calc(100vw - 20px); flex-direction: column; gap: 2px; }
   .top-menu.open, .toolbar.open { display: flex; }
   #topMenu button {
     display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; max-width: none; height: 44px;

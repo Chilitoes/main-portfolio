@@ -854,7 +854,7 @@
     $$('#timeframes [data-tf]').forEach((b) => b.classList.toggle('active', b.dataset.tf === state.tf));
     $$('#chartTypes [data-type]').forEach((b) => b.classList.toggle('active', b.dataset.type === state.type));
     $$('#indicators [data-ind]').forEach((b) => b.classList.toggle('active', state.indicators.has(b.dataset.ind)));
-    $('#barsTf').textContent = state.tf;
+    $('#barsTf').textContent = state.tf; $('#barsBtn').setAttribute('aria-label', `Timeframe ${state.tf} and indicators`);
     const n = state.indicators.size;
     $('#indCount').textContent = n ? ` (${n})` : '';
     $$('.drawbar [data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === drawings.tool));
@@ -915,20 +915,23 @@
     };
     panels.forEach(([btn, panel], i) => btn.addEventListener('click', () => {
       const open = !panel.classList.contains('open');
-      if (i < 2) set(1 - i, false);
-      else if (!open) setTool('cursor');
+      if (i !== 0) set(0, false);
+      if (i !== 1) set(1, false);
+      if (i === 2 && !open) setTool('cursor');
       set(i, open);
     }));
     // The two lists close on a choice, a tap elsewhere or Escape. The drawing tools stay until their button is tapped again.
-    $('#timeframes').addEventListener('click', () => set(0, false));
-    $('#topMenu').addEventListener('click', () => set(1, false));
+    $('#timeframes').addEventListener('click', (e) => { if (e.target.closest('button')) set(0, false); });
+    $('#topMenu').addEventListener('click', (e) => { if (e.target.closest('button')) set(1, false); });
     document.addEventListener('pointerdown', (e) => {
       for (const i of [0, 1]) if (!panels[i].some((n) => n.contains(e.target))) set(i, false);
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { set(0, false); set(1, false); }
-    });
-    $('#listBtn').addEventListener('click', () => setWatchlistOpen(true));
+      if (e.key !== 'Escape' || ![0, 1].some((i) => panels[i][1].classList.contains('open'))) return;
+      e.stopImmediatePropagation(); // only the list closes: the drawing tool in use stays
+      set(0, false); set(1, false);
+    }, true);
+    $('#listBtn').addEventListener('click', () => { set(0, false); set(1, false); setWatchlistOpen(true); });
   }
 
   let serverChecked = false; // until the server answers (or fails to), "demo" would be a guess
