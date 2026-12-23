@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
   <title>Apps · Alston Shi</title>
   <meta name="description" content="Small apps by Alston Shi, photographer and developer in Singapore: Kerbside for live bus arrivals, ChartDesk for stock charts, Crate for vinyl collections, Warranty for home appliances and Clock for work hours.">
   <meta name="theme-color" content="#f6f6f4">
@@ -24,7 +25,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=19">
+  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="expect" href="#archive" blocking="render">
+  <script src="open.js?v=1"></script>
   <script>
     // The intro plays once per visit, and never for people who prefer less motion.
     try {
@@ -56,21 +59,21 @@
         <div class="hero-apps rise" style="--d: 4" aria-label="Launch or jump to an app">
           <div class="hero-app" style="--tint: #c8102e">
             <a class="hero-app-main" href="#kerbside">
-              <img src="/bus/icons/icon-192.png?v=2" width="40" height="40" alt="">
+              <img src="/bus/icons/icon-192.png?v=2" srcset="/bus/icons/icon-192.png?v=2 192w, /bus/icons/icon-512.png?v=2 512w" sizes="130px" width="40" height="40" alt="">
               <span><strong>Kerbside</strong><small>Bus, MRT &amp; parking</small></span>
             </a>
             <a class="hero-app-go" href="/bus/" aria-label="Open Kerbside">Open <span aria-hidden="true">↗</span></a>
           </div>
           <div class="hero-app" style="--tint: #2962ff">
             <a class="hero-app-main" href="#chartdesk">
-              <img src="/trade/icon-192.png" width="40" height="40" alt="">
+              <img src="/trade/icon-192.png" srcset="/trade/icon-192.png 192w, /trade/icon-512.png 512w" sizes="130px" width="40" height="40" alt="">
               <span><strong>ChartDesk</strong><small>Stocks &amp; crypto</small></span>
             </a>
             <a class="hero-app-go" href="/trade/" aria-label="Open ChartDesk">Open <span aria-hidden="true">↗</span></a>
           </div>
           <div class="hero-app" style="--tint: #c93f0e">
             <a class="hero-app-main" href="#crate">
-              <img src="/vinyl/icon-192.png" width="40" height="40" alt="">
+              <img src="/vinyl/icon-192.png" srcset="/vinyl/icon-192.png 192w, /vinyl/icon-512.png 512w" sizes="130px" width="40" height="40" alt="">
               <span><strong>Crate</strong><small>3D vinyl collection</small></span>
             </a>
             <a class="hero-app-go" href="/vinyl/" aria-label="Open Crate">Open <span aria-hidden="true">↗</span></a>
@@ -84,14 +87,14 @@
           </div>
           <div class="hero-app" style="--tint: #1f6b4f">
             <a class="hero-app-main" href="#clock">
-              <img src="/clock/icons/icon-192.png" width="40" height="40" alt="">
+              <img src="/clock/icons/icon-192.png" srcset="/clock/icons/icon-192.png 192w, /clock/icons/icon-512.png 512w" sizes="130px" width="40" height="40" alt="">
               <span><strong>Clock</strong><small>Work hours</small></span>
             </a>
             <a class="hero-app-go" href="/clock/" aria-label="Open Clock">Open <span aria-hidden="true">↗</span></a>
           </div>
           <div class="hero-app" style="--tint: #b8322a">
             <a class="hero-app-main" href="#hobbies">
-              <img src="/japan/icons/icon-192.png" width="40" height="40" alt="">
+              <img src="/japan/icons/icon-192.png" srcset="/japan/icons/icon-192.png 192w, /japan/icons/icon-512.png 512w" sizes="130px" width="40" height="40" alt="">
               <span><strong>Hobbies</strong><small>JLPT &amp; Japan 47</small></span>
             </a>
             <a class="hero-app-go" href="#hobbies" aria-label="See the hobby apps">See <span aria-hidden="true">↓</span></a>
@@ -124,7 +127,7 @@
     <ol class="apps">
       <li id="kerbside" class="app" style="--tint: #c8102e">
         <div class="app-head">
-          <img class="icon" src="/bus/icons/icon-192.png?v=2" width="192" height="192" alt="" loading="lazy">
+          <img class="icon" src="/bus/icons/icon-192.png?v=2" srcset="/bus/icons/icon-192.png?v=2 192w, /bus/icons/icon-512.png?v=2 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
           <div class="title">
             <p class="num">01 <span>Getting around</span></p>
             <h2>Kerbside</h2>
@@ -172,7 +175,7 @@
 
       <li id="chartdesk" class="app" style="--tint: #2962ff">
         <div class="app-head">
-          <img class="icon" src="/trade/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <img class="icon" src="/trade/icon-192.png" srcset="/trade/icon-192.png 192w, /trade/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
           <div class="title">
             <p class="num">02 <span>Markets</span></p>
             <h2>ChartDesk</h2>
@@ -212,7 +215,7 @@
 
       <li id="crate" class="app" style="--tint: #ff5a1f">
         <div class="app-head">
-          <img class="icon" src="/vinyl/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <img class="icon" src="/vinyl/icon-192.png" srcset="/vinyl/icon-192.png 192w, /vinyl/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
           <div class="title">
             <p class="num">03 <span>Collecting</span></p>
             <h2>Crate</h2>
@@ -288,7 +291,7 @@
 
       <li id="clock" class="app" style="--tint: #1f6b4f">
         <div class="app-head">
-          <img class="icon" src="/clock/icons/icon-192.png" width="192" height="192" alt="" loading="lazy">
+          <img class="icon" src="/clock/icons/icon-192.png" srcset="/clock/icons/icon-192.png 192w, /clock/icons/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
           <div class="title">
             <p class="num">05 <span>Work</span></p>
             <h2>Clock</h2>
@@ -328,9 +331,9 @@
         <p class="tagline">Made for things I enjoy: learning languages and travelling in Japan.</p>
         <div class="hobbies">
           <article class="hobby" style="--tint: #a8380f">
-            <div class="hobby-shot"><img src="media/jlpt.webp" width="786" height="1640" alt="JLPT Practice: the N5 path with a daily goal" loading="lazy" decoding="async"></div>
+            <div class="hobby-shot"><img src="media/jlpt.webp" width="786" height="1640" alt="JLPT Practice: the N5 path with a daily goal" loading="lazy"></div>
             <div class="hobby-body">
-              <img class="hobby-icon" src="/jlpt/icons/icon-192.png" width="192" height="192" alt="" loading="lazy">
+              <img class="hobby-icon" src="/jlpt/icons/icon-192.png" srcset="/jlpt/icons/icon-192.png 192w, /jlpt/icons/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
               <p class="num">Languages</p>
               <h3>JLPT Practice</h3>
               <p>Short lessons, review cards and timed mock tests for Japanese (N5 and N4), plus an English course for Japanese speakers. Unofficial, and still in beta.</p>
@@ -338,9 +341,9 @@
             </div>
           </article>
           <article class="hobby" style="--tint: #b8322a">
-            <div class="hobby-shot"><img src="media/japan.webp" width="786" height="1640" alt="Japan 47: a map of Japan with visited prefectures in red" loading="lazy" decoding="async"></div>
+            <div class="hobby-shot"><img src="media/japan.webp" width="786" height="1640" alt="Japan 47: a map of Japan with visited prefectures in red" loading="lazy"></div>
             <div class="hobby-body">
-              <img class="hobby-icon" src="/japan/icons/icon-192.png" width="192" height="192" alt="" loading="lazy">
+              <img class="hobby-icon" src="/japan/icons/icon-192.png" srcset="/japan/icons/icon-192.png 192w, /japan/icons/icon-512.png 512w" sizes="130px" width="192" height="192" alt="" loading="lazy">
               <p class="num">Travel</p>
               <h3>Japan 47</h3>
               <p>A map of all 47 prefectures to fill in as you go, with dated trips, private photos and stamps to collect.</p>
@@ -376,6 +379,6 @@
 
   <button class="mini" type="button" aria-label="Back to the video"><video muted loop playsinline preload="none"></video></button>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

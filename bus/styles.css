@@ -3390,3 +3390,19 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 
 /* Breathing room between guest empty state card and Log in button */
 #saved-auth-prompt .bigbtn { margin-top: 1rem; }
+
+/* Opened from the Apps page: the app's icon there grows over the screen in this app's colour, then the app
+   appears. The same block is in every app; the other half is apps/open.js. index.html opts in with an inline
+   style, because Chrome drops the movement when it has to wait for that rule. */
+:root { view-transition-name: app; }
+::view-transition-old(root) { animation: none; }
+::view-transition-group(app-tile), ::view-transition-group(app-icon) { animation: app-middle .5s cubic-bezier(.4, 0, .1, 1) both; }
+::view-transition-group(app-tile) { background: var(--bg); border-radius: 23%; }
+::view-transition-image-pair(app-icon) { animation: app-small .5s cubic-bezier(.4, 0, .1, 1) both; }
+::view-transition-old(app-icon) { animation: app-show .2s .2s linear reverse both; }
+::view-transition-old(app) { display: none; }
+::view-transition-new(app) { animation: none; }
+::view-transition-new(app):only-child { animation: app-show .2s .3s linear both; }
+@keyframes app-middle { to { transform: translate(calc(50vw - 50%), calc(50vh - 50%)); } }
+@keyframes app-small { from { transform: scale(calc(1 / 2.4)); } }
+@keyframes app-show { from { opacity: 0; } }

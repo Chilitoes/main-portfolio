@@ -215,7 +215,8 @@
   // ── Routing (#/view/arg) ────────────────────────────────────────────────────
 
   J.views = {};
-  J.go = (hash) => { if (location.hash === hash) J.route(); else location.hash = hash; };
+  let opening = false;      // while a page is being opened: when it sends you straight on, Back must not stop there
+  J.go = (hash) => { if (location.hash === hash) J.route(); else if (opening) location.replace(hash); else location.hash = hash; };
   J.leaveGuard = null;      // a function returning a message while leaving should be confirmed
   let lastHash = location.hash;
   J.route = () => {
@@ -234,7 +235,10 @@
     const main = document.getElementById('main');
     J.replace(main);
     window.scrollTo(0, 0);
-    Promise.resolve(view(main, ...args)).catch((e) => {
+    opening = true;
+    const shown = view(main, ...args);
+    opening = false;
+    Promise.resolve(shown).catch((e) => {
       console.error(e);
       J.replace(main, el('div', { class: 'card' }, el('p', { text: J.t('loadFailed') }),
         el('button', { class: 'btn', type: 'button', text: J.t('tryAgain'), onclick: () => J.route() })));

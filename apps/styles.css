@@ -207,12 +207,13 @@ h2 { font: 650 clamp(38px, 5vw, 60px)/1 var(--sans); letter-spacing: -0.045em; m
 /* ---------- hobbies and archive: shorter entries, without the scrolling tour ---------- */
 .group { padding: clamp(56px, 8vw, 104px) 0 0; scroll-margin-top: 68px; }
 .hobbies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 36px; }
-.hobby { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); border-radius: 28px; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
+.hobby { position: relative; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); border-radius: 28px; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
 .hobby-shot { display: flex; align-items: flex-start; justify-content: center; height: 420px; padding: 28px 18px 0; overflow: hidden;
   background: linear-gradient(175deg, color-mix(in srgb, var(--tint) 16%, #fff), color-mix(in srgb, var(--tint) 4%, #fff)); }
 .hobby-shot img { display: block; width: 100%; max-width: 210px; height: auto; border: 6px solid #141416; border-radius: 28px; box-shadow: 0 20px 40px -18px rgba(13, 13, 15, .45); }
 .hobby-body { display: flex; flex-direction: column; align-items: flex-start; padding: 28px 24px; }
 .hobby-icon { width: 54px; height: 54px; border-radius: 13px; box-shadow: 0 0 0 1px var(--line); margin-bottom: 18px; }
+.hobby .open::after { content: ''; position: absolute; inset: 0; } /* the whole card opens it */
 .hobby h3 { font: 650 28px/1.1 var(--sans); letter-spacing: -.035em; margin: 0; }
 .hobby-body > p:not(.num) { margin: 12px 0 20px; font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
 .hobby .open { margin-top: auto; }
@@ -280,3 +281,24 @@ h2 { font: 650 clamp(38px, 5vw, 60px)/1 var(--sans); letter-spacing: -0.045em; m
   .mini.at-top { top: calc(10px + env(safe-area-inset-top)); }
   .mini video { border-radius: 13px; }
 }
+
+/* ---------- opening an app and coming back (open.js; the way in is in each app's stylesheet) ---------- */
+/* Back from an app: this page is simply there, and the app's page shrinks into its icon. */
+html.arriving { scroll-behavior: auto; }
+html.arriving .sw-link { transition: none; }
+html.back .rise { animation: none; opacity: 1; transform: none; }
+html.arriving .feat { transform: none; transition: none; }
+@media (max-width: 900px) { html.arriving .feat { opacity: 1; } }
+::view-transition-new(root) { animation: none; }
+/* Safari's own movement forgets where a whole page starts, so it is written out: from the full screen to the icon. */
+::view-transition-group(app) { z-index: 1; animation: app-home .42s cubic-bezier(.3, 0, .1, 1) both; }
+::view-transition-image-pair(app) { overflow: clip; border-radius: 23%; animation: app-corners .42s linear both; }
+::view-transition-old(app), ::view-transition-new(app) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+::view-transition-new(app) { object-fit: contain; object-position: 50% 50%; }
+::view-transition-old(app) { animation: app-out .14s .28s linear both; }
+::view-transition-new(app) { animation: app-in .14s .28s linear both; }
+@keyframes app-home { from { transform: none; width: 100%; height: 100%; } }
+@keyframes app-corners { from { border-radius: 0; } 35% { border-radius: var(--mid, 18% / 9%); } }
+@media (orientation: landscape) { ::view-transition { --mid: 9% / 14%; } }
+@keyframes app-out { to { opacity: 0; } }
+@keyframes app-in { from { opacity: 0; } }

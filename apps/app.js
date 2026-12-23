@@ -135,7 +135,7 @@
       if (on) a.setAttribute('aria-current', 'location');
       else a.removeAttribute('aria-current');
       // On phones the bar scrolls sideways: bring the current app's name into view.
-      if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.offsetLeft - (bar.clientWidth - a.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
+      if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.offsetLeft - (bar.clientWidth - a.offsetWidth) / 2, behavior: still || document.documentElement.classList.contains('arriving') ? 'auto' : 'smooth' });
     });
     const swObs = new IntersectionObserver((es) => {
       es.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
