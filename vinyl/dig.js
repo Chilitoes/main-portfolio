@@ -179,6 +179,7 @@ const Dig = (() => {
       prev: root.querySelector('.dig-prev'), next: root.querySelector('.dig-next'),
     };
     let current = -1;
+    let scene = null; // the 3D crate and turntable (dig3d.js), once loaded
     let frame = null;
     // Sideways when the crate is clearly wider than tall (Duo landscape, desktop): records stand side by
     // side, edge-on, and the one in the middle turns to face you. Otherwise front-to-back.
@@ -243,7 +244,8 @@ const Dig = (() => {
     function layout() {
       frame = null;
       const f = pos();
-      sleeves.forEach((el, i) => {
+      if (scene) scene.flip(f);
+      else sleeves.forEach((el, i) => {
         const d = i - f;
         const hidden = sideways ? Math.abs(d) > (tall ? 4.5 : 7.5) : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT; // phones show ~4 each side
         if (hidden === shown[i]) { el.style.display = hidden ? 'none' : ''; shown[i] = !hidden; }
@@ -319,6 +321,7 @@ const Dig = (() => {
       if (tall) stage.style.setProperty('--tall-bottom', Math.max(10, Math.round((h - size * 1.24) / 2)) + 'px');
       stage.style.setProperty('--th', Math.max(12, Math.round(size * 0.075)) + 'px'); // sleeve thickness (sideways)
       if (wasSideways !== sideways) goTo(keep, false);
+      if (scene) scene.size();
     };
     sizeTail();
     const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
@@ -441,8 +444,29 @@ const Dig = (() => {
     scroller.addEventListener('pointercancel', endDrag);
     layout();
 
-    const open = (i) => pullOut(records[i], sleeves[i], { art, esc, money, pctHtml, pct, onDetails, tracks });
+    const parts = { art, esc, money, pctHtml, pct, onDetails, tracks };
+    const open = (i) => {
+      if (!scene) return pullOut(records[i], sleeves[i], parts);
+      if (scene.open) return;
+      const audio = quietStart();
+      scene.play(i, pos(), audio);
+    };
+    if (typeof Dig3D !== 'undefined') {
+      Dig3D.attach({
+        frame: root.querySelector('.dig-frame'), scroller, stage, sleeves, peeks, shades, records, at: pos,
+        look: (r) => vinylLook(r.colored ? r.color || r.format : '', r.cover),
+        panelFor: (r, overlay, deck, close) => deckPanel(r, overlay, deck, close, parts),
+        onLost: () => { scene = null; sleeves.forEach((el, i) => { el.style.transform = ''; el.style.display = ''; shown[i] = true; risen[i] = true; }); sizeTail(); layout(); },
+      }).then((s) => {
+        if (!s || !root.contains(scroller)) return;
+        scene = s;
+        sleeves.forEach((el, i) => { el.style.display = ''; shown[i] = true; });
+        sizeTail();
+        if (!reduced() && stage.animate) stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+      });
+    }
     sleeves.forEach((el) => el.addEventListener('click', () => {
+      if (scene && scene.open) return;
       const i = Number(el.dataset.i);
       if (i === current) open(i);
       else goTo(i);
@@ -494,6 +518,94 @@ const Dig = (() => {
   const SPRING = 'cubic-bezier(.22,1.28,.36,1)'; // a little overshoot, like something light settling
   const EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
 
+  // iPhones only let a song start later if the player was started by the tap itself.
+  let quiet = null;
+  function quietStart() {
+    const audio = new Audio();
+    if (!quiet) {
+      const n = 400, b = new DataView(new ArrayBuffer(44 + n)), w = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+      w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+      quiet = URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
+    }
+    audio.src = quiet;
+    audio.play().catch(() => {});
+    return audio;
+  }
+
+  // Everything written on the card of a pulled-out record.
+  function cardHtml(r, look, { esc, money, pctHtml, pct }) {
+    const change = pctHtml(pct(r.value, r.value30));
+    return `
+        <div class="t">${esc(r.title)}</div>
+        <div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div>
+        ${r.colored ? `<div class="pull-color"><span class="swatch-disc" style="background:${look.background}"></span>${esc(r.color || 'Coloured vinyl')}</div>` : ''}
+        <div class="pull-price"><b>${money(r.value)}</b>${change ? `<span>${change} in 30 days</span>` : ''}</div>
+        <div class="pull-tracks"><div class="pull-tracks-h">Tracklist</div><ol class="tracks"><li class="muted" style="padding:6px 0">Loading…</li></ol></div>
+        <div class="row2"><button class="btn primary" data-act="details">Full details</button><button class="btn" data-act="back">Put it back</button></div>`;
+  }
+
+  // Tracklist with 30-second previews. With a turntable (deck), the song starts when the needle is down.
+  function songs(panel, r, { tracks, esc }, deck) {
+    const list = panel.querySelector('.pull-tracks .tracks');
+    const audio = deck ? deck.audio : new Audio();
+    let on = null, gone = false;
+    const mark = (li) => { list.querySelectorAll('.trk.playing').forEach((x) => { x.classList.remove('playing'); x.querySelector('.play').setAttribute('aria-label', 'Play preview'); }); if (li) { li.classList.add('playing'); li.querySelector('.play').setAttribute('aria-label', 'Stop preview'); } };
+    const stop = () => { audio.pause(); on = null; mark(null); if (deck) deck.want(false); };
+    audio.onended = () => { if (on) stop(); };
+    if (tracks) tracks(r).then(({ tracklist, previews }) => {
+      if (gone) return;
+      const items = tracklist.filter((t) => !t.heading);
+      if (!items.length) { list.innerHTML = '<li class="muted" style="padding:6px 0">No tracklist on Discogs.</li>'; return; }
+      const norm = (t) => (t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]+/g, '');
+      const byTitle = new Map(previews.map((p) => [norm(p.title), p.preview]));
+      list.innerHTML = tracklist.map((t, i) => t.heading ? `<li class="trk-head">${esc(t.title)}</li>`
+        : `<li class="trk" data-i="${i}"><button class="play" aria-label="Play preview" disabled>▶</button><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></li>`).join('');
+      let first = null;
+      list.querySelectorAll('.trk').forEach((li) => {
+        const t = tracklist[Number(li.dataset.i)], n = items.indexOf(t);
+        const url = byTitle.get(norm(t.title)) || (previews.length === items.length ? previews[n].preview : null);
+        if (!url) return;
+        const btn = li.querySelector('.play');
+        btn.disabled = false;
+        const start = () => {
+          if (on === li) return stop();
+          audio.pause(); on = li; mark(li); audio.src = url;
+          const go = () => { if (on === li) audio.play().catch((e) => { if (on === li && e.name !== 'AbortError') stop(); }); };
+          if (deck) { deck.want(true, n, items.length); deck.whenDown(go); } else go();
+        };
+        btn.onclick = start;
+        first = first || start;
+      });
+      if (deck && first) first();
+    }).catch(() => { if (!gone) list.innerHTML = '<li class="muted" style="padding:6px 0">Tracklist unavailable right now.</li>'; });
+    return () => { gone = true; audio.pause(); on = null; };
+  }
+
+  // Card beside (or under) the turntable.
+  function deckPanel(r, overlay, deck, close, parts) {
+    const side = window.innerWidth > window.innerHeight * 1.15 && window.innerWidth >= 700;
+    const panel = document.createElement('div');
+    panel.className = `pull-panel${side ? ' side' : ''}`;
+    if (side) panel.style.width = Math.round(Math.min(440, window.innerWidth * 0.38)) + 'px';
+    panel.innerHTML = cardHtml(r, vinylLook(r.colored ? r.color || r.format : '', r.cover), parts);
+    overlay.appendChild(panel);
+    const from = side ? { opacity: 0, transform: 'translateX(40px)' } : { opacity: 0, transform: 'translate(-50%, 28px)' };
+    const to = side ? { opacity: 1, transform: 'translateX(0)' } : { opacity: 1, transform: 'translate(-50%, 0)' };
+    const fast = reduced();
+    panel.animate([from, to], { duration: fast ? 1 : 480, delay: fast ? 0 : 900, easing: EASE_OUT, fill: 'both' });
+    const stop = songs(panel, r, parts, deck);
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    overlay.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]');
+      if (act && act.dataset.act === 'details') close(() => parts.onDetails(r));
+      else if ((act && act.dataset.act === 'back') || !e.target.closest('.pull-panel')) close();
+    });
+    panel.querySelector('[data-act="details"]').focus({ preventScroll: true });
+    return { el: panel, close() { stop(); document.removeEventListener('keydown', onKey); panel.animate([to, from], { duration: fast ? 1 : 200, easing: 'ease-in', fill: 'forwards' }); } };
+  }
+
   function pullOut(r, fromEl, { art, esc, money, pctHtml, pct, onDetails, tracks }) {
     const start = fromEl.getBoundingClientRect();
     // Lay out in the part of the screen that's actually visible (visualViewport if the page is zoomed),
@@ -525,7 +637,6 @@ const Dig = (() => {
     const panelOut = side
       ? [{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(30px)' }]
       : [{ opacity: 1, transform: 'translate(-50%, 0)' }, { opacity: 0, transform: 'translate(-50%, 20px)' }];
-    let audio = null;
     const look = vinylLook(r.colored ? r.color || r.format : '', r.cover);
     const OUT = S * 0.46;
     const fast = reduced();
@@ -534,7 +645,6 @@ const Dig = (() => {
     overlay.className = 'pull';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-label', r.title);
-    const change = pctHtml(pct(r.value, r.value30));
     overlay.innerHTML = `
       <div class="pull-disc ${look.translucent ? 'see-through' : ''}" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">
         <div class="vinyl" style="background:${look.background}"><div class="label">${art(r.labelImg || r.hdCover || r.cover || r.thumb, '')}</div></div>
@@ -542,12 +652,7 @@ const Dig = (() => {
       </div>
       <div class="pull-cover" style="left:${box.left}px;top:${box.top}px;width:${S}px;height:${S}px">${art(r.hdCover || r.cover || r.thumb, r.title)}<div class="gloss"></div></div>
       <div class="pull-panel ${side ? 'side' : ''}" ${side ? `style="width:${panelW}px"` : ''}>
-        <div class="t">${esc(r.title)}</div>
-        <div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div>
-        ${r.colored ? `<div class="pull-color"><span class="swatch-disc" style="background:${look.background}"></span>${esc(r.color || 'Coloured vinyl')}</div>` : ''}
-        <div class="pull-price"><b>${money(r.value)}</b>${change ? `<span>${change} in 30 days</span>` : ''}</div>
-        <div class="pull-tracks"><div class="pull-tracks-h">Tracklist</div><ol class="tracks"><li class="muted" style="padding:6px 0">Loading…</li></ol></div>
-        <div class="row2"><button class="btn primary" data-act="details">Full details</button><button class="btn" data-act="back">Put it back</button></div>
+        ${cardHtml(r, look, { esc, money, pctHtml, pct })}
       </div>`;
     document.body.appendChild(overlay);
     const cover = overlay.querySelector('.pull-cover');
@@ -592,7 +697,7 @@ const Dig = (() => {
       if (closing) return;
       closing = true;
       vinyl.classList.remove('spin');
-      if (audio) audio.pause();
+      stopSongs();
       panel.animate(panelOut, { duration: 180, fill: 'forwards', easing: 'ease-in' });
       vinyl.animate([{ transform: 'rotate(240deg)' }, { transform: 'rotate(40deg)' }], { duration: fast ? 1 : 380, easing: 'ease-in', fill: 'forwards' });
       disc.animate([{ transform: `translateX(${OUT}px)` }, { transform: 'translateX(0px)' }], { duration: fast ? 1 : 380, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' })
@@ -620,34 +725,7 @@ const Dig = (() => {
     panel.querySelector('[data-act="details"]').focus({ preventScroll: true });
 
     // Tracklist with 30-second previews, loaded while the record slides out.
-    if (tracks) {
-      const list = panel.querySelector('.pull-tracks .tracks');
-      tracks(r).then(({ tracklist, previews }) => {
-        const items = tracklist.filter((t) => !t.heading);
-        if (!items.length) { list.innerHTML = '<li class="muted" style="padding:6px 0">No tracklist on Discogs.</li>'; return; }
-        const norm = (t) => (t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]+/g, '');
-        const byTitle = new Map(previews.map((p) => [norm(p.title), p.preview]));
-        list.innerHTML = tracklist.map((t, i) => t.heading ? `<li class="trk-head">${esc(t.title)}</li>`
-          : `<li class="trk" data-i="${i}"><button class="play" aria-label="Play preview" disabled>▶</button><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></li>`).join('');
-        list.querySelectorAll('.trk').forEach((li) => {
-          const t = tracklist[Number(li.dataset.i)];
-          const url = byTitle.get(norm(t.title)) || (previews.length === items.length ? previews[items.indexOf(t)].preview : null);
-          if (!url) return;
-          const btn = li.querySelector('.play');
-          btn.disabled = false;
-          btn.onclick = () => {
-            const was = li.classList.contains('playing');
-            if (audio) audio.pause();
-            list.querySelectorAll('.trk.playing').forEach((x) => x.classList.remove('playing'));
-            if (was) return;
-            audio = new Audio(url);
-            audio.play().catch(() => {});
-            audio.onended = () => li.classList.remove('playing');
-            li.classList.add('playing');
-          };
-        });
-      }).catch(() => { list.innerHTML = '<li class="muted" style="padding:6px 0">Tracklist unavailable right now.</li>'; });
-    }
+    const stopSongs = songs(panel, r, { tracks, esc });
   }
 
   return { mount, pullOut, colorFor, vinylLook };

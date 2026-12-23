@@ -40,7 +40,8 @@
   function selectPrefecture(code) {
     ui.selectedCode = code;
     ui.editingVisitId = null;
-    if (isDesktop() && ui.tab === 'map') {
+    if (ui.tab === 'map' && (isDesktop() || JP.map3d.ready)) {
+      if (JP.map3d.ready) JP.map3d.show();
       JP.render();
     } else {
       openPrefectureSheet(code);
@@ -54,6 +55,28 @@
     JP.openSheet(JP.prefBoth(p), body, () => {
       ui.editingVisitId = null;
     });
+  }
+
+  // My own pictures from alstonshi.com, only where the place is certain.
+  const MINE = {
+    'JP-13': [['IMG_6229 2', 'Shibuya Crossing'], ['IMG_6090', 'Meguro River, Tokyo'], ['IMG_0496', 'Skytree & Sakura'], ['IMG_6819 2', 'Street Karts, Tokyo']],
+    'JP-14': [['IMG_0393', 'Lake Ashi, Hakone'], ['IMG_0893', 'Great Buddha, Kamakura']],
+    'JP-19': [['DSC_0516', 'Arakurayama Sengen Park, Fujiyoshida']],
+    'JP-24': [['IMG_2564', 'Wedded Rocks, Ise']],
+    'JP-26': [['_U5A6285', 'Boathouses, Ine'], ['_U5A5591', 'Sandbar View, Amanohashidate'], ['IMG_0358', 'Torii by the Water, Miyazu'], ['IMG_0544', 'Canal Boat, Kyoto'], ['IMG_5305 2', 'Rickshaw, Kyoto']],
+    'JP-27': [['IMG_5583', 'Dotonbori, Osaka'], ['IMG_0590', 'Osaka Castle'], ['IMG_5931', 'Tsutenkaku, Osaka'], ['_U5A5558', 'Namba Yasaka Shrine, Osaka'], ['IMG_5936', 'Neon Alley, Tsuruhashi']],
+    'JP-28': [['_U5A6727', 'Castle in the Clouds, Asago'], ['IMG_6265', 'Café Counter, Toyooka']],
+  };
+  const minePath = (f, w) => `/images/Japan/${encodeURIComponent(f)}-${w}.webp`;
+  function mineStrip(p) {
+    const list = MINE[p.code];
+    if (!list) return null;
+    const open = ([f, name]) => JP.openSheet(name, el('div', { class: 'stack' },
+      el('img', { class: 'photo-full', src: minePath(f, 1920), alt: name }),
+      el('p', { class: 'muted', text: t('photoBy') }),
+    ), () => { if (!isDesktop() && !JP.map3d.ready) openPrefectureSheet(p.code); });
+    return el('div', { class: 'mine' }, el('p', { class: 'mine-by', text: t('photoBy') }),
+      el('div', { class: 'mine-row' }, list.map((x) => el('button', { type: 'button', 'aria-label': x[1], onclick: () => open(x) }, el('img', { src: minePath(x[0], 480), alt: '', loading: 'lazy', decoding: 'async' })))));
   }
 
   function buildPrefectureDetail(p, inSheet) {
@@ -96,6 +119,13 @@
           wantToGo: next === 'want',
           notes: notesIn.value,
         });
+        // On a phone the sheet covers the map: step aside so the stamp can be seen. The name tag opens it again.
+        if (inSheet && next === 'visited' && status !== 'visited' && ui.tab === 'map' && JP.map3d.ready) {
+          JP.closeSheet();
+          JP.render();
+          JP.map3d.show();
+          return;
+        }
         rerenderDetail();
       } catch (e) {
         JP.toast(JP.errText(e));
@@ -218,6 +248,7 @@
       ) : null,
       metaLine,
       statusBar,
+      inSheet && JP.map3d.ready && ui.tab === 'map' ? null : mineStrip(p),
       notesForm,
       el('div', { class: 'section-rule stack-sm' },
         el('h3', { class: 'subhead', text: t('visitsHeading') }),
@@ -342,6 +373,20 @@
 
   // ── Map Tab ─────────────────────────────────────────────────────────────────
 
+  // Phone: the chosen prefecture under the 3D map, so marking it doesn't hide the map.
+  function pickedBar(p) {
+    const status = JP.store.prefStatus(p.code);
+    const set = async (next) => {
+      try {
+        if (next !== 'visited' && JP.store.visitsFor(p.code).length) { JP.toast(JP.L().err.prefecture_has_visits); return; }
+        await JP.store.setPrefecture(p.code, { visited: next === 'visited', wantToGo: next === 'want', notes: JP.store.pref(p.code).notes || '' });
+        JP.render();
+      } catch (e) { JP.toast(JP.errText(e)); }
+    };
+    const b = (id, cls, label) => el('button', { type: 'button', class: `seg-btn ${cls}${status === id ? ' on' : ''}`, 'aria-pressed': String(status === id), text: label, onclick: () => set(status === id ? 'unvisited' : id) });
+    return el('div', { class: 'picked-bar' }, b('visited', 'visited', t('visited')), b('want', 'want', t('wantToGo')), el('button', { type: 'button', class: 'seg-btn', text: t('details'), onclick: () => openPrefectureSheet(p.code) }));
+  }
+
   function buildMapTab(stats) {
     const vb = currentViewBox();
     const hoverReadout = el('div', { class: 'map-readout', 'aria-live': 'polite' },
@@ -426,30 +471,32 @@
       onclick: () => selectPrefecture('JP-47'),
     });
 
-    const zoomControls = el('div', { class: 'zoom-bar' },
+    const on3d = JP.map3d.ready;
+    if (!on3d) JP.map3d.start();
+    const zoomControls = el('div', { class: 'zoom-bar' + (on3d ? ' in-map' : '') },
       el('button', {
         type: 'button',
         class: 'btn small',
         text: '+',
         'aria-label': t('zoomIn'),
-        onclick: () => { ui.zoomFactor = Math.min(3, Number((ui.zoomFactor + 0.5).toFixed(1))); JP.render(); },
+        onclick: () => { if (on3d) return JP.map3d.zoom(1 / 1.5); ui.zoomFactor = Math.min(3, Number((ui.zoomFactor + 0.5).toFixed(1))); JP.render(); },
       }),
       el('button', {
         type: 'button',
         class: 'btn small',
         text: '−',
         'aria-label': t('zoomOut'),
-        onclick: () => { ui.zoomFactor = Math.max(1, Number((ui.zoomFactor - 0.5).toFixed(1))); JP.render(); },
+        onclick: () => { if (on3d) return JP.map3d.zoom(1.5); ui.zoomFactor = Math.max(1, Number((ui.zoomFactor - 0.5).toFixed(1))); JP.render(); },
       }),
       el('button', {
         type: 'button',
         class: 'btn small',
         text: t('allJapan'),
         'aria-label': t('zoomReset'),
-        onclick: () => { ui.activeRegion = 'all'; ui.zoomFactor = 1; JP.render(); },
+        onclick: () => { ui.activeRegion = 'all'; ui.zoomFactor = 1; if (on3d) { ui.selectedCode = null; JP.map3d.reset(); } JP.render(); },
       }),
-      okinawaQuickBtn,
-      hoverReadout,
+      on3d ? null : okinawaQuickBtn,
+      on3d ? null : hoverReadout,
     );
 
     const legend = el('div', { class: 'legend' },
@@ -464,13 +511,13 @@
         type: 'button',
         class: 'reg-btn' + (ui.activeRegion === 'all' ? ' on' : ''),
         text: `${t('allJapan')} (${stats.visitedCount}/47)`,
-        onclick: () => { ui.activeRegion = 'all'; ui.zoomFactor = 1; JP.render(); },
+        onclick: () => { ui.activeRegion = 'all'; ui.zoomFactor = 1; if (on3d) { ui.selectedCode = null; JP.map3d.reset(); } JP.render(); },
       }),
       stats.regions.map((r) => el('button', {
         type: 'button',
         class: 'reg-btn' + (ui.activeRegion === r.id ? ' on' : '') + (r.complete ? ' complete' : ''),
         text: `${JP.regionName(r)} ${r.visited}/${r.total}`,
-        onclick: () => { ui.activeRegion = r.id; ui.zoomFactor = 1; JP.render(); },
+        onclick: () => { ui.activeRegion = r.id; ui.zoomFactor = 1; if (on3d) { ui.selectedCode = null; JP.map3d.reset(); } JP.render(); },
       })),
     );
 
@@ -495,10 +542,26 @@
       })),
     );
 
+    if (on3d) JP.map3d.sync({ selected: ui.selectedCode, activeRegion: ui.activeRegion });
     const mapStage = el('div', { class: 'map-stage' },
-      zoomControls,
-      el('div', { class: 'map-canvas' },
-        mapSvg,
+      on3d ? null : zoomControls,
+      el('div', { class: 'map-canvas' + (on3d ? ' is-3d' : '') },
+        on3d
+          ? [el('div', { class: 'map3d-box' }, JP.map3d.mount({
+              onPick: (code, again) => {
+                if (code && (again || code === ui.selectedCode)) return isDesktop() ? null : openPrefectureSheet(code);
+                ui.selectedCode = code;
+                ui.editingVisitId = null;
+                JP.render();
+                return null;
+              },
+              onHover: (code) => {
+                hoverReadout.textContent = code ? `${JP.prefBoth(BY_CODE[code])} · ${t(JP.store.prefStatus(code) === 'want' ? 'wantToGo' : JP.store.prefStatus(code))}` : `${stats.visitedCount}/47 ${t('visited')}`;
+              },
+            }), zoomControls, ui.activeRegion === 'kyushu-okinawa' && ui.selectedCode !== 'JP-47' ? okinawaQuickBtn : null),
+            !isDesktop() && ui.selectedCode ? pickedBar(BY_CODE[ui.selectedCode]) : null,
+            !isDesktop() && ui.selectedCode ? mineStrip(BY_CODE[ui.selectedCode]) : null]
+          : mapSvg,
       ),
       legend,
       regionBar,
