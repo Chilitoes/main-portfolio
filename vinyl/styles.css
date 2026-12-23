@@ -660,10 +660,10 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 .empty.locked h3 { margin: 0 0 6px; color: var(--text); }
 
 /* Signed-out: a sample crate under the intro. */
-.demo { max-width: 1100px; margin: 0 auto 40px; }
-.demo-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0 2px 14px; }
-.demo-head b { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
-.demo-head span { color: var(--muted); font-size: 14px; }
+.demo { max-width: 1100px; margin: 0 auto 26px; }
+.demo-head { display: block; margin: 0 2px 12px; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.landing-more { margin-bottom: 40px; }
+@media (max-width: 719px) { .landing { margin: 0 auto 10px; } .landing p { font-size: 15px; margin: 0; } .landing-more { margin: 0 auto 40px; } }
 
 /* Shuffle: the app picks a record from the crate. */
 .chip.shuffle-chip { background: var(--accent-btn); color: #fff; font-weight: 600; }

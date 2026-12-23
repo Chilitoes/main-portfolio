@@ -292,10 +292,12 @@
       <section class="landing">
         <h1>${l.title}</h1>
         <p>${l.text}</p>
+      </section>
+      ${kind === 'crate' ? `<section class="demo"><h2 class="demo-head">Try it: ${isMouse ? 'click' : 'tap'} the front record to play it.</h2><div id="demoBox"></div></section>` : ''}
+      <section class="landing landing-more">
         <ul class="feature-list">${l.points.map(([b, t]) => `<li><b>${b}</b> ${t}</li>`).join('')}</ul>
         <button class="btn primary" id="startBtn">Sign in or create an account</button>
-      </section>
-      ${kind === 'crate' ? `<section class="demo"><div class="demo-head"><b>Try it</b><span>Flip through a sample crate. ${isMouse ? 'Click' : 'Tap'} the front record to pull it out.</span></div><div id="demoBox"></div></section>` : ''}`;
+      </section>`;
     $('#startBtn').onclick = () => openSignIn();
     if (kind === 'crate') showDemo();
   }

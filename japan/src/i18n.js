@@ -95,6 +95,8 @@
       importTooLarge: 'That backup file is too large (512 KB limit).',
       mapCreditLabel: 'Map data',
       mapCreditText: 'Natural Earth 10m Admin 1 States & Provinces v5.1.2 (Public Domain).',
+      guestShort: 'Saved on this device only.',
+      guestBtn: 'Sign in to sync',
       guestBanner: 'Using on this device only. Sign in to sync across devices and upload photos.',
       guestMerged: (p) => `Synced your device log into your account (${p.visits} visits added).`,
       // Account sheet
@@ -255,6 +257,8 @@
       importTooLarge: 'ファイルサイズが大きすぎます（上限512 KB）。',
       mapCreditLabel: '地図データ',
       mapCreditText: 'Natural Earth 10m Admin 1 States & Provinces v5.1.2（パブリックドメイン）',
+      guestShort: 'この端末のみに保存中',
+      guestBtn: 'ログインして同期',
       guestBanner: 'この端末のみに保存中です。ログインすると他端末と同期でき、写真も保存できます。',
       guestMerged: (p) => `この端末の記録をアカウントに統合しました（訪問${p.visits}件追加）。`,
       accountTitle: 'アカウントと同期',
