@@ -38,8 +38,8 @@ RewriteRule ^portfolio\.html$ /simple/#/archive [R=301,L,NE]
 RewriteRule ^prototype-viewfinder\.html$ / [R=301,L]
 RewriteRule ^personal/prototype-terminal\.html$ /personal/ [R=301,L]
 RewriteRule ^redesign(/.*)?$ / [R=301,L]
-# The 3D home was tried out at /draft. Not permanent, so that /draft can be used again.
-RewriteRule ^draft(/.*)?$ / [R=302,L]
+# The 3D home was tried out at /draft. Newer drafts have their own folders below it. Not permanent.
+RewriteRule ^draft/?$ / [R=302,L]
 
 # ─── Compression ────────────────────────────────────────────────────────
 <IfModule mod_deflate.c>
