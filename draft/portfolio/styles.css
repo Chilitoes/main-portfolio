@@ -378,17 +378,15 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
 .lab-items b { font-weight: 600; letter-spacing: -.01em; }
 .lab-items button span { font-size: 13.5px; font-weight: 400; color: rgba(242, 242, 240, .6); text-align: right; }
 .lab-items p { padding-top: 6px; font-size: 15.5px; line-height: 1.5; color: rgba(242, 242, 240, .78); text-wrap: pretty; }
-.lab.on .lab-items { pointer-events: auto; }
-.lab.on .lab-items > li { position: relative; padding: 0; }
-.lab.on .lab-items > li:last-child { border-bottom: 1px solid rgba(255, 255, 255, .12); }
-.lab.on .lab-items > li::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: #cfe2ff; transform: scaleX(0); transform-origin: 0 0; transition: transform .5s var(--ease); }
-.lab.on .lab-items > li.on::before { transform: none; }
-.lab.on .lab-items button { min-height: 46px; align-items: center; cursor: pointer; color: rgba(242, 242, 240, .66); transition: color .25s; }
+/* The rows stand on fixed places and are moved by lab.js with the scroll position: no layout work, no jumps. */
+.lab.on .lab-items { position: relative; pointer-events: auto; }
+.lab.on .lab-items::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: rgba(255, 255, 255, .12); }
+.lab.on .lab-items > li { position: absolute; left: 0; right: 0; top: 0; padding: 0; pointer-events: none; }
+.lab.on .lab-items > li::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: #cfe2ff; transform: scaleX(var(--w, 0)); transform-origin: 0 0; }
+.lab.on .lab-items button { min-height: 46px; align-items: center; cursor: pointer; pointer-events: auto; color: rgba(242, 242, 240, .66); transition: color .25s; }
 .lab.on .lab-items button:hover, .lab.on .lab-items .on button { color: #fff; }
-.lab.on .lab-items > li > div { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .42s var(--ease), opacity .3s ease-out; }
-.lab.on .lab-items > li.on > div { grid-template-rows: 1fr; opacity: 1; }
-.lab.on .lab-items > li > div > p { overflow: hidden; min-height: 0; padding: 0; }
-.lab.on .lab-items > li > div > p::after { content: ''; display: block; height: 14px; }
+.lab.on .lab-items > li > div { position: absolute; left: 0; right: 0; top: 100%; }
+.lab.on .lab-items > li > div > p { padding: 0 0 14px; }
 .lab-tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .24s ease-out; }
 .lab.ready .lab-tags { opacity: 1; }
 .lab.cut .lab-tags, .lab.cut .lab-canvas, .lab.cut .lab-steps { opacity: 0; }
@@ -418,7 +416,7 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
   .lab.on .lab-items button { min-height: 38px; font-size: 15px; }
   .lab-items button span { font-size: 12.5px; }
   .lab-items p { font-size: 14.5px; line-height: 1.42; }
-  .lab.on .lab-items > li > div > p::after { height: 10px; }
+  .lab.on .lab-items > li > div > p { padding-bottom: 10px; }
   .lab-tag span { font-size: 12.5px; padding: 7px 11px; }
   .lab.on .lab-bar { right: 16px; bottom: 5px; }
   .lab-seg { width: 20px; padding: 0 2px; }
@@ -429,14 +427,14 @@ h2 { font: 650 clamp(32px, 4.2vw, 52px)/1.04 var(--sans); letter-spacing: -0.04e
   .lab-items { margin-top: 7px; }
   .lab.on .lab-items button { min-height: 29px; font-size: 14px; }
   .lab-items p { font-size: 13.5px; line-height: 1.36; }
-  .lab.on .lab-items > li > div > p::after { height: 5px; }
+  .lab.on .lab-items > li > div > p { padding-bottom: 5px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .lab-items { margin-top: 8px; }
   .lab.on .lab-items button { min-height: 32px; font-size: 14px; }
   .lab-items button span { font-size: 12px; }
   .lab-items p { font-size: 13px; line-height: 1.38; }
-  .lab.on .lab-items > li > div > p::after { height: 7px; }
+  .lab.on .lab-items > li > div > p { padding-bottom: 7px; }
   .lab.on .lab-bar { bottom: 0; right: 20px; }
   .lab-seg { width: 24px; }
 }
