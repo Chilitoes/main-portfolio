@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.6.0";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).

@@ -3373,7 +3373,23 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 .sg-gl.sg-tilted .maplibregl-canvas {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.35) calc(env(safe-area-inset-top) + 30px), #000 calc(env(safe-area-inset-top) + 96px));
   mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.35) calc(env(safe-area-inset-top) + 30px), #000 calc(env(safe-area-inset-top) + 96px));
+  -webkit-mask-size: 100% calc(100% + 200px); mask-size: 100% calc(100% + 200px); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  transition: -webkit-mask-position 1.2s cubic-bezier(.65, 0, .35, 1), mask-position 1.2s cubic-bezier(.65, 0, .35, 1);
 }
+/* Street level (street.js): the sky fills the top, and pins and labels of the view from above step back. */
+.sg-gl.sg-street .maplibregl-canvas { -webkit-mask-position: 0 -200px; mask-position: 0 -200px; }
+.sg-gl .maplibregl-marker { transition: opacity .3s; }
+.sg-gl.sg-street .maplibregl-marker { opacity: 0 !important; pointer-events: none; }
+.street-btn {
+  display: flex; align-items: center; justify-content: center; gap: .5rem; min-width: 9.6rem; min-height: 44px; margin-top: .45rem; padding: 0 1rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 3px 14px rgba(0,0,0,.28);
+  color: var(--ink); font: 600 1rem/1 system-ui, sans-serif; cursor: pointer; transition: transform .14s cubic-bezier(.22, 1, .36, 1);
+}
+@media (min-width: 720px) and (orientation: landscape) { .street-btn { position: absolute; left: calc(100% + 14px); top: 0; margin: 0; } } /* on the map, beside the side panel */
+.street-btn svg { color: var(--accent); }
+.street-btn:active { transform: scale(.97); }
+.street-btn[hidden], .follow-chip.hidden + .street-btn, .autocomplete:not(.hidden) ~ .street-btn { display: none; }
+@media (prefers-reduced-motion: reduce) { .street-btn, .sg-gl .maplibregl-marker, .sg-gl.sg-tilted .maplibregl-canvas { transition: none; } }
 
 /* Location-off banner above nearby stops */
 .arr-loc-notice {
