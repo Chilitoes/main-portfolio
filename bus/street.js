@@ -161,13 +161,13 @@
   }
 
   const follow = () => { const b = (LB.ride ? [LB.ride.bus, ...LB.buses] : LB.buses).find((x) => x.id === LB.follow); return b && b.pos ? b : null; };
-  const wayOf = (b) => b.isRide ? LB.ride.sVis : V.P.stops[V.P.from].s - b.sVis;
+  const wayOf = (b) => b.isRide ? LB.ride.sVis : (V.P.stops.find((x) => x.code === b.stop) || V.P.stops[V.P.from]).s - b.sVis;
 
   const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
   async function open(b) {
     if (V) { if (V.leaving && !V.other && LB.follow) { V.leaving = false; go(1, calm.matches ? 0 : 1.8); } return; }
     const P = b.isRide ? LB.ride.path : await ridePath(b.svc, b.stop || LB.stop).catch(() => null);
-    if (V || LB.follow !== b.id) return;
+    if (V || LB.follow !== b.id || S.view !== "arrivals" || !_arrMap?._gl?.getContainer().getBoundingClientRect().height) return;   // gone to another tab meanwhile
     if (!P?.road) { toast("The road for this bus is still being worked out. Try again in a moment"); return; }
     gl = _arrMap._gl; const L = lineOf(P);
     V = { P, L, m: { from: 0, to: 0, v: 0, a: 0, t0: 0, T: .001 }, clk: 0, id: b.id, off: 0, stops: new Map(), maxPitch: gl.getMaxPitch(), pad: gl.getPadding(), zoom: clamp(gl.getZoom(), 18.4, 18.97), baseV: { x: 0, y: 0 }, v: 0, at: 0 };
@@ -209,7 +209,7 @@
       const S = wayOf(b), step = S - V.S0, was = V.S; V.S0 = S; if (long) V.off = V.offV = 0; else if (Math.abs(step) > Math.max(4, 40 * dt)) V.off -= step;
       if (V.off) { const w = 1.5, a = -w * w * V.off - 2 * w * (V.offV || 0); V.offV = (V.offV || 0) + a * dt; V.off += V.offV * dt; if (Math.abs(V.off) < .01) V.off = 0; }
       V.S = S + V.off; if (dt && !long) V.v = mix(V.v, (V.S - was) / dt, .2); V.baseV = { x: Math.sin(b.pos.heading) * V.v, y: Math.cos(b.pos.heading) * V.v }; V.freeT = 0;
-    } else { V.freeT = (V.freeT || 0) + dt; V.S += V.v * Math.exp(-V.freeT / .5) * dt; }   // let go of: roll out softly
+    } else { V.freeT = (V.freeT || 0) + dt; V.S += V.v * Math.exp(-V.freeT / .5) * dt; if (!b && !V.leaving && !LB.rideStarting && V.freeT > 3) LiveBuses.stopFollow(); }   // let go of: roll out softly; the bus is gone for good: back up
     if (Math.abs(V.S - V.scanAt) > 180) { V.scanAt = V.S; look(V.L, V.S); }
     ease(dt);
     const e = V.e = clamp(sample(V.m, V.clk - V.m.t0)[0], 0, 1), R = V.rest, k = R ? 1 - ss(0, R.T, V.clk - R.t0) : 0; if (R && !k) V.rest = null;

@@ -443,7 +443,7 @@
 
   function tick(full, at) {
     if (LB.raf && full !== true) return;
-    if (!_arrMap || (!LB.buses.length && !LB.ride) || document.hidden || S.view !== "arrivals") return;
+    if (!_arrMap || (!LB.buses.length && !LB.ride && !LB.street) || document.hidden || S.view !== "arrivals") return;
     const now = full === true && at ? at : Date.now();
     rideStep(now);
     if (LB.mode === "nearby" && S.stop) { followFrame(now); if (LB.layer && _arrMap._gl) _arrMap._gl.triggerRepaint(); return; }
@@ -1097,7 +1097,7 @@
   // The camera behind the bus, at the height of the road (street.js, loaded on
   // the first tap). Only with the 3D city; the flat map has no such view.
   let streetBtn = null, streetP = null;
-  const streetOK = () => !!(LB.follow && _arrMap instanceof GLMap && LB.three?.K && window.City3D?.active(_arrMap._gl));
+  const streetOK = () => !!(LB.follow && S.view === "arrivals" && _arrMap instanceof GLMap && LB.three?.K && window.City3D?.active(_arrMap._gl));
   function streetButton() {
     const on = streetOK(), down = !!LB.street?.on; if (!on && !streetBtn) return;
     if (!streetBtn) {

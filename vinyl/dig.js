@@ -466,7 +466,7 @@ const Dig = (() => {
         onLost: () => { wallBtn.hidden = true; scene = null; sleeves.forEach((el, i) => { el.style.transform = ''; el.style.display = ''; shown[i] = true; risen[i] = true; }); sizeTail(); layout(); },
       }).then((s) => {
         if (!s || !root.contains(scroller)) return;
-        scene = s; wallBtn.hidden = false;
+        scene = s; wallBtn.hidden = !s.wall;
         sleeves.forEach((el, i) => { el.style.display = ''; shown[i] = true; });
         sizeTail();
         if (!reduced() && stage.animate) stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });

@@ -3379,7 +3379,7 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 /* Street level (street.js): the sky fills the top, and pins and labels of the view from above step back. */
 .sg-gl.sg-street .maplibregl-canvas { -webkit-mask-position: 0 -200px; mask-position: 0 -200px; }
 .sg-gl .maplibregl-marker { transition: opacity .3s; }
-.sg-gl.sg-street .maplibregl-marker { opacity: 0 !important; pointer-events: none; }
+.sg-gl.sg-street .maplibregl-marker { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .3s, visibility 0s .3s; }
 .street-btn {
   display: flex; align-items: center; justify-content: center; gap: .5rem; min-width: 9.6rem; min-height: 44px; margin-top: .45rem; padding: 0 1rem;
   background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 3px 14px rgba(0,0,0,.28);

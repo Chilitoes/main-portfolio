@@ -210,6 +210,7 @@
     // The gap closes when nobody is typing or touching the page.
     const touch = () => { seenAt = performance.now(); };
     function watchGap() {
+      clearInterval(gapTimer);
       touch();
       for (const e of ['pointerdown', 'pointerup', 'keydown', 'scroll', 'wheel', 'touchmove']) window.addEventListener(e, touch, { passive: true });
       gapTimer = setInterval(() => {

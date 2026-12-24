@@ -8,7 +8,9 @@
   const el = (tag, cls, html = '') => { const n = document.createElement(tag); n.className = cls; n.innerHTML = html; return n; };
 
   // ---------- the apps ----------
-  const apps = work ? [...work.querySelectorAll('.app')] : [];
+  // Only with its own styles: during an update an old stylesheet can still be around, and the plain list is better then.
+  const probe = document.body.appendChild(el('button', 'deck-close')), styled = getComputedStyle(probe).display === 'none'; probe.remove();
+  const apps = work && styled ? [...work.querySelectorAll('.app')] : [];
   if (apps.length > 2) {
     const lists = [...work.querySelectorAll('.apps')], hobby = work.querySelector('#hobbies'), split = apps.findIndex((a) => hobby && hobby.compareDocumentPosition(a) & 4), n = apps.length;
     const deck = el('div', 'deck', '<div class="deck-tabs"></div><div class="deck-stage"><div class="deck-view"></div><div class="deck-fan" aria-hidden="true"></div></div><button type="button" class="deck-close">Fold it away</button>');

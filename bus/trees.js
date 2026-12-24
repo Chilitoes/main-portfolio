@@ -317,8 +317,8 @@
         const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), near = map.getZoom() > 16.3 ? 230 : 0, kinds = [[], [], [], [], [], []];
         for (const t of trees) kinds[(t.c < 0.55 ? 0 : t.c < 0.85 ? 1 : 2) + (Math.hypot(t.x - cx, t.y - cy) < near ? 0 : 3)].push(t);
         T.mesh = T.shade = plant(T.shadeGeo, T.shadeMat, trees, null, false);
-        kinds.forEach((list, i) => { if (!list.length && i) return; T.mesh = plant(T.K.geo[`tree${i % 3}${i < 3 ? "" : "lo"}`], i < 3 ? T.leafNear : T.leaf, list, (t) => { const h = (t.c * 7.3) % 1; return col.setHSL(0.255 + 0.07 * h, 0.44, 0.33 + 0.09 * ((t.c * 13.7) % 1)); }); });
-        T.near = T.trees.slice(1, 4); T.count = trees.length; dress();
+        T.near = [null, null, null]; kinds.forEach((list, i) => { if (!list.length && i) return; T.mesh = plant(T.K.geo[`tree${i % 3}${i < 3 ? "" : "lo"}`], i < 3 ? T.leafNear : T.leaf, list, (t) => { const h = (t.c * 7.3) % 1; return col.setHSL(0.255 + 0.07 * h, 0.44, 0.33 + 0.09 * ((t.c * 13.7) % 1)); }); if (i < 3) T.near[i] = T.mesh; });
+        T.count = trees.length; dress();
       } else {
         // canopy greens vary a little; the brown trunk is tinted the same way (barely visible)
         T.mesh = plant(T.geo, T.mat, trees, (t) => col.setHSL(0.27 + 0.06 * t.c, dark ? 0.32 : 0.45, (dark ? 0.24 : 0.36) + 0.08 * t.c));
@@ -347,7 +347,7 @@
       T.leaves = []; const L = T.dressed = glm._leaves; if (!T.leaf) return;
       if (!L) { T.leaf.uniforms.uCam.value.w = 0; T.leafNear.uniforms.uLeaf.value = 0; return; }
       L.mat ||= L.make(T.leafNear.uniforms);
-      (T.near || []).forEach((m, i) => { if (!m.count) return; const o = new T.THREE.InstancedMesh(L.geo[i], L.mat, 0); o.count = m.count; o.instanceMatrix = m.instanceMatrix; o.instanceColor = m.instanceColor; o.frustumCulled = false; T.scene.add(o); T.leaves.push(o); });
+      (T.near || []).forEach((m, i) => { if (!m?.count) return; const o = new T.THREE.InstancedMesh(L.geo[i], L.mat, 0); o.count = m.count; o.instanceMatrix = m.instanceMatrix; o.instanceColor = m.instanceColor; o.frustumCulled = false; T.scene.add(o); T.leaves.push(o); });
     }
 
     function addLayer() {

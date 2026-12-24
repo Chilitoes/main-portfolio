@@ -333,6 +333,7 @@ const Dig3D = (() => {
     function wstep(now) {
       wraf = 0; const W = wall; if (!W || run) return; const dt = W.last ? Math.min(0.05, (now - W.last) / 1000) : 1 / 60; W.last = now; let busy = false;
       for (const m of [...W.out]) { const to = m.dir > 0 ? 1 : 0; if (m.p === to) continue; m.p = clamp(m.p + m.dir * dt / (m.dir > 0 ? 1.15 : W.closing ? 0.6 : 0.85)); busy = true; if (m.dir < 0 && m.p <= 0) drop(W, m); }
+      if (W.cue) { const m = held(); if (!m || m.i !== W.cue.i) W.cue = null; else if (m.p >= 0.9) { spin(); if (run) return; } }
       if (W.closing) { if (!W.out.length) { W.t = Math.max(0, W.t - dt / 1.45); if (W.t <= 0) return endWall(); } busy = true; } else if (W.t < 1) { W.t = Math.min(1, W.t + dt / 1.7); busy = true; }
       if (W.z !== W.zTo && !W.pinch) { // nearer or further, without a jerk at either end
         const d = W.zTo - W.z; W.zv += (d * 46 - W.zv * 13.6) * dt; W.z += W.zv * dt; if (Math.abs(W.zTo - W.z) < 0.0008 && Math.abs(W.zv) < 0.01) { W.z = W.zTo; W.zv = 0; } range(W); if (W.z === W.zTo) redo(W); busy = true;
@@ -371,7 +372,7 @@ const Dig3D = (() => {
     }
     const tight = (W) => W.t0 * W.s < 3.2;                                         // spines too narrow to pick one
     const next = (d) => { const W = wall, m = held(), k = m ? W.order.indexOf(m.i) + d : 0; if (W.order[k] != null) pull(W.order[k]); };
-    const spin = () => { const m = held(); if (!m || run || m.p < 0.9 || wall.closing) return; play(m.i, at(), startAudio(), m); };
+    const spin = () => { const m = held(), W = wall; if (!m || run || W.closing) return; const audio = W.cue && W.cue.i === m.i ? W.cue.audio : startAudio(); if (m.p < 0.9) { W.cue = { i: m.i, audio }; return; } W.cue = null; play(m.i, at(), audio, m); };   // still on its way out: it plays when it is there
     // What is under the pointer: the record in your hands, one on the shelf, or nothing.
     function under(X, Y) {
       const W = wall, m = held(), on = (p, half, extra = 0) => { const k = lens.F / (lens.cam.z - p.z); return Math.abs(X - lens.cx - (p.x - lens.cam.x) * k) < half * k + extra && Math.abs(Y - lens.cy + (p.y - lens.cam.y) * k) < SLEEVE / 2 * k + extra; };
@@ -526,19 +527,19 @@ const Dig3D = (() => {
     function finish() {
       const r = run; if (!r) return; run = null; cancelAnimationFrame(raf); raf = 0; if (r.watch) r.watch.disconnect(); if (r.spin) r.spin.cancel(); r.disc.remove(); r.rim.remove(); peeks[r.i].style.visibility = '';
       stage.style.clipPath = ''; if (r.hold.isConnected || r.hold.parentNode) r.hold.replaceWith(stage); r.overlay.remove(); if (!wall) document.documentElement.classList.remove('d3-open');
-      S.wallShade.visible = S.tableShade.visible = S.discShade.visible = false; S.front.c.style.zIndex = ''; pose(0, 14);
-      if (wall && r.then) endWall();
+      if (S) { S.wallShade.visible = S.tableShade.visible = S.discShade.visible = false; S.front.c.style.zIndex = ''; pose(0, 14); }
+      if (wall && (r.then || !S)) endWall();
       if (wall) { wall.ui.style.opacity = ''; wall.ui.inert = false; if (wall.stale) { wall.stale = false; refitWall(); } showWall(); stir(); } else if (S) { size(); flip(at()); render(); } if (r.focus && r.focus.focus) r.focus.focus({ preventScroll: true }); if (r.then) r.then();
     }
     function refitWall() { const W = wall; size(); fitWall(W); const [lo, hi] = limits(W); if (!W.z) W.x = clamp(W.x, lo, hi); W.xTo = null; build(W); for (const m of W.out) if (W.spine[m.i]) W.spine[m.i].style.visibility = 'hidden'; W.clip = -1; }
     const onResize = () => { if (wall && !run) { refitWall(); showWall(); return stir(); } if (!run) return; run.area = run.areaTo = area(run.panel.el); if (run.src) { wall.stale = true; size(); fitWall(wall); run.src.view = wallView(wall); run.clip = -1; return show(run); } const b = run.hold.parentNode.getBoundingClientRect(); run.from = { x: b.left, y: b.top, w: b.width, h: b.height }; run.clip = -1; size(); show(run); };
     window.addEventListener('resize', onResize);
-    const gone = () => { if (active !== me) return window.removeEventListener('hashchange', gone); if (wall) { if (run) { run.then = null; finish(); } shut(true); } }; window.addEventListener('hashchange', gone); // another page of the app
+    const gone = () => { if (active !== me) return window.removeEventListener('hashchange', gone); if (wall) { if (run) { run.then = null; close(true); } shut(true); } }; window.addEventListener('hashchange', gone); // another page of the app
     const me = active = {
       flip(f) { if (!run && !wall) flip(f); }, play, wall: openWall, close(now, then) { close(now, then); if (now) shut(true); }, get open() { return !!run || !!wall; },
       size() { if (run || wall) return void stage.style.setProperty('--sw', px + 'px'); size(); flip(at()); render(); },
       draw() { if (run) show(run); else if (wall) showWall(); else if (w) { flip(at()); render(); } },
-      lost() { close(true); scroller.classList.remove('is-3d'); frame.classList.remove('is-3d'); S = null; onLost(); },
+      lost() { close(true); shut(true); scroller.classList.remove('is-3d'); frame.classList.remove('is-3d'); S = null; onLost(); },
       seek(t, k = 0) { if (!run) return; cancelAnimationFrame(raf); raf = 1; run.t = t; run.k = k; run.r = run.rTo; run.area = run.areaTo; show(run); }, // for tests
       turnTo(u) { if (!run) return; cancelAnimationFrame(raf); raf = 1; run.t = END; run.k = 0; run.fl = u; show(run); },
       get shelf() { return wall && { t: wall.t, x: wall.x, s: wall.s, z: wall.z, held: held() && held().i, p: wall.out.map((m) => +m.p.toFixed(2)), idle: !wraf, order: wall.order, at: wall.at, lens, closing: !!wall.closing }; }, pull, walk, step: (t, p) => { cancelAnimationFrame(wraf); wraf = 1; if (t != null) wall.t = t; if (p != null) wall.out.forEach((m) => { m.p = p; }); showWall(); },
