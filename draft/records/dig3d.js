@@ -7,7 +7,7 @@
  * when first opened). Anything missing (WebGL 2, files): Dig stays as it was.
  */
 const Dig3D = (() => {
-  const V = '4';
+  const V = '5';
   const SLEEVE = 31.5, DISC = 30;            // cm
   const PLATTER = [107, 10.36, 0.5], PIVOT = [127.5, 13.2, -10.5], ARM = 24.6; // from scripts/crate-3d/model.py
   const REACH = Math.hypot(PLATTER[0] - PIVOT[0], PLATTER[2] - PIVOT[2]);
@@ -44,7 +44,7 @@ const Dig3D = (() => {
     }
     void main() {
       vec3 n = normalize(vN), v = normalize(uCam - vP); if (dot(n, v) < 0.) n = normalize(n - v * dot(n, v) * 1.02);
-      vec3 l = texture(tL, vL).rgb, le = texture(tLe, vL).rgb; l = mix(l * l * 2.6, le * le * 1.5, uEve);
+      vec3 l = texture(tL, vL).rgb, le = texture(tLe, vL).rgb; if (vP.y > 167. && vM == 2) { l = le = vec3(0.); vec2 d = dFdx(vL) / max(length(dFdx(vP)), 1e-4) * 2.4; for (int i = -7; i < 8; i++) { l += texture(tL, vL + d * float(i)).rgb / 15.; le += texture(tLe, vL + d * float(i)).rgb / 15.; } } l = mix(l * l * 2.6, le * le * 1.5, uEve);
       if (uLive > .5) l = vec3(.36 + .26 * n.y) + vec3(1., .93, .84) * max(dot(n, normalize(vec3(-.62, .58, .5))), 0.) * .85;
       if (uLive > .5) l = mix(l, vec3(.20, .135, .085) * (1. + .5 * n.y) + vec3(.80, .52, .30) * max(dot(n, normalize(vec3(-.74, .66, -.05))), 0.) + vec3(.22, .16, .10) * max(dot(n, normalize(vec3(-.3, .6, .75))), 0.), uEve);
       vec3 a; vec3 f0 = vec3(.04); float rough = .45, spec = 1.;
@@ -67,7 +67,7 @@ const Dig3D = (() => {
       }
       x *= uTint * .80; float t = max(x.r, max(x.g, x.b)), u = t < .5 ? t : .5 + .5 * (1. - exp(-(t - .5) * 1.55)); x = mix(x * u / max(t, 1e-4), min(x, vec3(1.)), .12);
       x = mix(x, vec3(.011, .005, .003), smoothstep(-60., -235., vP.y)); // the foot of the sideboard is in the dark
-      o = vec4(toS(x), vM == 2 && uFade < 2. ? uFade * smoothstep(18., 34., vP.y) * smoothstep(168., 152., vP.y) : 1.);
+      o = vec4(toS(x), vM == 2 && uFade < 2. ? uFade * smoothstep(18., 34., vP.y) * smoothstep(168., 152., vP.y) * smoothstep(-119., -80., vP.x) * smoothstep(221., 182., vP.x) : 1.);
     }`;
 
   function read(buf) {
@@ -90,6 +90,13 @@ const Dig3D = (() => {
     const make = S.ub.tex.make, fade = { value: 0 }, m = S.mat({ ...S.ub, tL: { value: make(day, false) }, tLe: { value: make(eve, false) }, uFade: fade }); m.transparent = true;
     const mesh = new T.Mesh(read(buf).shelf, m); mesh.visible = false; mesh.renderOrder = -1; S.back.scene.add(mesh);
     const shades = [0, 1, 2, 3].map(() => { const a = S.shade(31, 31), b = S.shade(33, 5); b.rotation.x = -Math.PI / 2; a.material.uniforms.b.value = 4.5; a.material.uniforms.a.value = 0.42; b.material.uniforms.b.value = 1.8; b.material.uniforms.a.value = 0.6; return [a, b]; });
+    { // the bare wall goes on above the shelf, for tall windows, with the light it has along its top edge
+      const base = S.back.scene.children[0], A = base.geometry.attributes, ix = base.geometry.index.array, P = A.position, wall_ = []; let top = -1e9, lo = 1e9, hi = -1e9, z = 0;
+      for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (A.m.array[t[0]] !== 2 || A.normal.getZ(t[0]) < 0.9) continue; wall_.push(t); for (const k of t) { top = Math.max(top, P.getY(k)); lo = Math.min(lo, P.getX(k)); hi = Math.max(hi, P.getX(k)); } }
+      const light = (x, y) => { for (const t of wall_) { const [ax, ay, bx, by, cx, cy] = t.flatMap((k) => [P.getX(k), P.getY(k)]), d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-6) continue; const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, q = [u, v, 1 - u - v]; if (Math.min(...q) < -1e-4) continue; z = t.reduce((s, k, j) => s + P.getZ(k) * q[j], 0); return { at: [0, 1].map((c) => t.reduce((s, k, j) => s + A.uvl.array[k * 2 + c] * q[j], 0)), t: t[0] }; } return null; };
+      const N = 48, pos = [], uvl = [], src = [], idx = []; for (let i = 0; i < N; i++) { const a = lo + (hi - lo) * i / N, b = lo + (hi - lo) * (i + 1) / N, p = light(a + 0.4, top - 3), q = light(b - 0.4, top - 3); if (!p || !q) continue; const o = src.length; for (const [x, y, l] of [[a, top - 0.5, p], [b, top - 0.5, q], [a, top + 260, p], [b, top + 260, q]]) { pos.push(x, y, z); uvl.push(...l.at); src.push(l.t); } idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
+      const n = new T.BufferGeometry(); for (const [k, q] of Object.entries(A)) { const f = k === 'position' ? pos : k === 'uvl' ? uvl : src.flatMap((i) => Array.from(q.array.slice(i * q.itemSize, (i + 1) * q.itemSize))); n.setAttribute(k, new T.BufferAttribute(new Float32Array(f), q.itemSize)); } n.setIndex(idx); const more = new T.Mesh(n, base.material); more.frustumCulled = false; S.back.scene.add(more); if (window.__wallinfo) window.__wallinfo = [lo, hi, top, z, wall_.length, idx.length];
+    }
     S.wall = { mesh, fade, shades };
   }
 
@@ -188,12 +195,14 @@ const Dig3D = (() => {
     const model = m4(), tmp = m4(), one = v3([1, 1, 1]);
     // The page transform that puts a flat square of `size` cm (drawn `box` px wide) at a place in the scene.
     function place(el, pos, q, size, box) {
-      const k = size / box; model.compose(pos, q, one).multiply(tmp.makeScale(k, -k, 1)).multiply(tmp.makeTranslation(-box / 2, -box / 2, 0)); put(el);
+      const k = size / box; model.compose(pos, q, one).multiply(tmp.makeScale(k, -k, 1)).multiply(tmp.makeTranslation(-box / 2, -box / 2, 0)); put(el, box / 2);
     }
-    function put(el) {
+    function put(el, mid = 0) {
       const s = lens.F / lens.D;
       model.premultiply(lens.view).premultiply(tmp.makeScale(s, -s, s)).premultiply(tmp.makeTranslation(0, 0, lens.F));
-      el.style.transform = `translate(${lens.cx.toFixed(2)}px,${lens.cy.toFixed(2)}px) perspective(${lens.F.toFixed(2)}px) matrix3d(${model.elements.map((n) => +n.toFixed(6)).join(',')})`;
+      // Perspective and place in one matrix, divided so that the middle of the element needs no further division: some browsers leave that out.
+      const e = model.elements, F = lens.F, out = new Array(16); for (let c = 0; c < 4; c++) { const o = c * 4; out[o] = e[o]; out[o + 1] = e[o + 1]; out[o + 2] = e[o + 2]; out[o + 3] = e[o + 3] - e[o + 2] / F; } const k = 1 / (out[15] + (out[3] + out[7]) * mid);
+      el.style.transform = `translate(${lens.cx.toFixed(2)}px,${lens.cy.toFixed(2)}px) matrix3d(${out.map((n, q) => (n * k).toFixed(q % 4 === 3 ? 9 : 6)).join(',')})`;
     }
     const pos = v3([0, 0, 0]);
     function stand(d) { // where a record stands: d records away from the front one
@@ -247,8 +256,14 @@ const Dig3D = (() => {
     const css = (u) => (u ? `url("${String(u).replace(/"/g, '%22')}")` : '');
     const room = () => { const low = h < 480; return { x: 0, y: low ? 6 : 58, w, h: h - (low ? 12 : 58 + 124) }; };
     const wallScale = (f) => Math.max(4.2, Math.min(f.h / 80, w > 1000 ? f.w / 170 : clamp(w / 51, 7.4, 10)));
-    const wallView = (W) => { const f = W.room; return { s: W.s, D: WALL_D, cx: f.x + f.w / 2, cy: f.y + f.h / 2, x: W.x, y: 98.6, z: SPINE_Z, pitch: 0 }; };
-    const limits = (W) => { const half = w / 2 / W.s, lo = -34 + half, hi = 136 - half; return lo > hi ? [51, 51] : [lo, hi]; };
+    const farScale = (f) => Math.min(f.h / 146, f.w / 172);                         // the whole shelf, with the crate and the turntable under it
+    const wallView = (W) => { const f = W.room; return { s: W.s, D: WALL_D, cx: f.x + f.w / 2, cy: f.y + f.h / 2, x: W.x, y: W.y, z: SPINE_Z, pitch: 0 }; };
+    // How far away: z 1 the whole shelf, 0 close enough to read the spines. nx: where you stand when you are close.
+    function range(W) {
+      W.s = W.near * Math.pow(W.far / W.near, W.z); const k = (1 / W.s - 1 / W.near) / (1 / W.far - 1 / W.near || 1); W.y = 98.6 + (W.fy - 98.6) * k;
+      if (W.z > 0) { const [lo, hi] = limits(W, W.near); W.x = clamp(W.nx, lo, hi) * (1 - k) + 51 * k; }
+    }
+    const limits = (W, s = W.s) => { const half = w / 2 / s, lo = -34 + half, hi = 136 - half; return lo > hi ? [51, 51] : [lo, hi]; };
     // Who stands where: spines from left to right, top row first; the most valuable ones show their cover when there is room.
     function arrange() {
       const all = records.map((r, i) => i).slice(0, MOST), n = all.length, space = BAYS.map(([a, b]) => b - a - 0.6), sum = space.reduce((a, b) => a + b);
@@ -311,21 +326,29 @@ const Dig3D = (() => {
       const W = wall, f = W.from, open = soft(part(W.t, 0, 0.55));
       look_(mixView(crateView(f), wallView(W), soft(W.t)));
       if (W.clip !== open) { W.clip = open; stage.style.clipPath = open >= 1 ? 'none' : `inset(${(f.y * (1 - open)).toFixed(1)}px ${((innerWidth - f.x - f.w) * (1 - open)).toFixed(1)}px ${((innerHeight - f.y - f.h) * (1 - open)).toFixed(1)}px ${(f.x * (1 - open)).toFixed(1)}px round ${(20 * (1 - open)).toFixed(1)}px)`; }
-      if (W.t < 1) flip(W.f); else clearCrate();
-      S.front.c.style.visibility = W.t < 1 ? '' : 'hidden'; S.wall.fade.value = soft(part(W.t, 0.02, 0.34)); W.box.style.opacity = part(W.t, 0.02, 0.2);
+      const low = W.t < 1 || W.z > 0.02; if (low) flip(W.f); else clearCrate(); // the crate below, as long as it can be seen
+      S.front.c.style.visibility = low ? '' : 'hidden'; S.front.c.style.zIndex = '1100'; S.wall.fade.value = soft(part(W.t, 0.02, 0.34)); W.box.style.opacity = part(W.t, 0.02, 0.2);
       shelf(W); W.shadow.style.opacity = 0; for (const m of W.out) moved(W, m); render();
     }
     function wstep(now) {
       wraf = 0; const W = wall; if (!W || run) return; const dt = W.last ? Math.min(0.05, (now - W.last) / 1000) : 1 / 60; W.last = now; let busy = false;
       for (const m of [...W.out]) { const to = m.dir > 0 ? 1 : 0; if (m.p === to) continue; m.p = clamp(m.p + m.dir * dt / (m.dir > 0 ? 1.15 : W.closing ? 0.6 : 0.85)); busy = true; if (m.dir < 0 && m.p <= 0) drop(W, m); }
       if (W.closing) { if (!W.out.length) { W.t = Math.max(0, W.t - dt / 1.45); if (W.t <= 0) return endWall(); } busy = true; } else if (W.t < 1) { W.t = Math.min(1, W.t + dt / 1.7); busy = true; }
+      if (W.z !== W.zTo && !W.pinch) { // nearer or further, without a jerk at either end
+        const d = W.zTo - W.z; W.zv += (d * 46 - W.zv * 13.6) * dt; W.z += W.zv * dt; if (Math.abs(W.zTo - W.z) < 0.0008 && Math.abs(W.zv) < 0.01) { W.z = W.zTo; W.zv = 0; } range(W); if (W.z === W.zTo) redo(W); busy = true;
+      }
       const [lo, hi] = limits(W);
-      if (!W.drag) {
+      if (!W.drag && !W.pinch && W.z === W.zTo) {
         if (W.xTo != null) { const d = clamp(W.xTo, lo, hi) - W.x; W.x += d * (1 - Math.exp(-dt * 6)); if (Math.abs(d) < 0.02) W.xTo = null; else busy = true; }
         else if (W.x < lo || W.x > hi) { const e = W.x < lo ? lo : hi; W.v = 0; W.x += (e - W.x) * (1 - Math.exp(-dt * 11)); if (Math.abs(e - W.x) < 0.02) W.x = e; busy = true; }
         else if (Math.abs(W.v) > 0.6) { W.x += W.v * dt; W.v *= Math.exp(-dt * 3.4); busy = true; } else W.v = 0;
       }
       showWall(); if (busy) wraf = requestAnimationFrame(wstep); else W.last = 0;
+    }
+    // Sheets drawn for the distance you stand at, so they stay sharp.
+    function redo(W) { if (Math.abs(W.u / W.s - 1) < 0.02) return; W.hot = null; build(W); for (const m of W.out) if (W.spine[m.i]) W.spine[m.i].style.visibility = 'hidden'; }
+    function walk(z, x) { // step back (1) or closer (0), to a place on the shelf
+      const W = wall; if (!W || W.closing || run || W.t < 1) return; if (x != null) W.nx = x; else if (z && W.z < 0.5) W.nx = W.x; W.v = 0; W.xTo = null; W.zTo = z; if (reduced()) { W.z = z; W.zv = 0; range(W); if (!z) { const [lo, hi] = limits(W); W.x = clamp(W.nx, lo, hi); } redo(W); } tell(); stir();
     }
     const stir = () => { if (wall && !run && !wraf) wraf = requestAnimationFrame(wstep); };
     function drop(W, m) { W.out.splice(W.out.indexOf(m), 1); m.spine.remove(); m.back.remove(); if (W.spine[m.i]) W.spine[m.i].style.visibility = ''; const el = sleeves[m.i]; el.style.clipPath = ''; peeks[m.i].style.visibility = ''; el.style.display = 'none'; shown[m.i] = false; }
@@ -336,16 +359,17 @@ const Dig3D = (() => {
       if (i != null && W.at[i]) {
         let m = W.out.find((o) => o.i === i);
         if (!m) { m = { i, p: 0, spine: make('wall-plate wall-side', '<u></u>'), back: make('wall-plate wall-back') }; const u = m.spine.firstChild; u.style.width = `${(W.t0 / SLEEVE * 100).toFixed(2)}%`; u.style.backgroundImage = m.back.style.backgroundImage = css(spineArt(records[i])); W.box.after(m.spine, m.back); W.out.push(m); if (W.spine[i]) W.spine[i].style.visibility = 'hidden'; }
-        m.dir = 1; m.n = W.n = (W.n || 0) + 3; W.kept = i; const x = W.at[i].x, half = w / 2 / W.s - 6; W.v = 0; if (Math.abs(x - W.x) > half) W.xTo = x;
+        m.dir = 1; m.n = W.n = (W.n || 0) + 3; W.kept = i; const x = W.at[i].x, half = w / 2 / W.s - 6; W.v = 0; if (W.zTo) W.nx = x; else if (Math.abs(x - W.x) > half) W.xTo = x;
       }
       if (reduced()) { for (const m of [...W.out]) { m.p = m.dir > 0 ? 1 : 0; if (!m.p) drop(W, m); } if (W.xTo != null) { const [lo, hi] = limits(W); W.x = clamp(W.xTo, lo, hi); W.xTo = null; } }
       tell(); stir();
     }
     function tell() { // the card under the shelf
-      const W = wall, m = held(), card = W.ui.querySelector('.wall-card'); card.classList.toggle('has', !!m);
+      const W = wall, m = held(), card = W.ui.querySelector('.wall-card'), far = W.zTo > 0.5, zoom = W.ui.querySelector('.wall-zoom'); card.classList.toggle('has', !!m); zoom.lastChild.textContent = far ? 'Closer' : 'Whole shelf'; zoom.classList.toggle('far', far);
       card.innerHTML = m ? `<div class="wall-text">${caption(records[m.i])}</div><div class="wall-keys"><button type="button" class="dig-step" data-go="-1" aria-label="Previous record">‹</button><button type="button" class="btn primary" data-go="play">Play it</button><button type="button" class="dig-step" data-go="1" aria-label="Next record">›</button></div>`
-        : `<div class="wall-text"><div class="t">${records.length > MOST ? `The first ${MOST} of ${records.length} records` : `${records.length} record${records.length === 1 ? '' : 's'}`}</div><div class="a">${matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Click' : 'Tap'} a spine to pull the record out</div></div>`;
+        : `<div class="wall-text"><div class="t">${records.length > MOST ? `The first ${MOST} of ${records.length} records` : `${records.length} record${records.length === 1 ? '' : 's'}`}</div><div class="a">${matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Click' : 'Tap'} ${far && tight(W) ? 'the shelf to move closer' : 'a spine to pull the record out'}</div></div>`;
     }
+    const tight = (W) => W.t0 * W.s < 3.2;                                         // spines too narrow to pick one
     const next = (d) => { const W = wall, m = held(), k = m ? W.order.indexOf(m.i) + d : 0; if (W.order[k] != null) pull(W.order[k]); };
     const spin = () => { const m = held(); if (!m || run || m.p < 0.9 || wall.closing) return; play(m.i, at(), startAudio(), m); };
     // What is under the pointer: the record in your hands, one on the shelf, or nothing.
@@ -357,8 +381,15 @@ const Dig3D = (() => {
       return best == null ? null : { i: best };
     }
     function hands(W) {
-      const o = W.overlay; let down = null;
-      o.addEventListener('pointerdown', (e) => { if (e.button || run || W.t < 1) return; down = { id: e.pointerId, X: e.clientX, Y: e.clientY, x: W.x, moved: false, trail: [[performance.now(), W.x]] }; W.v = 0; W.xTo = null; });
+      const o = W.overlay, touch = new Map(); let down = null, pinch = null;
+      const span = () => { const [a, b] = [...touch.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; }, spot = (X) => lens.cam.x + (X - lens.cx) * (lens.cam.z - SPINE_Z) / lens.F;
+      const low = (e) => W.zTo > 0.5 && lens.cam.y - (e.clientY - lens.cy) * lens.cam.z / lens.F < 40 && spot(e.clientX) < 48; // on the crate: back to it
+      // Two fingers: closer or further.
+      o.addEventListener('pointerdown', (e) => { if (run || W.t < 1 || e.pointerType !== 'touch') return; touch.set(e.pointerId, [e.clientX, e.clientY]); if (touch.size === 2) { const [a, b] = [...touch.values()]; if (down) { down = null; W.drag = false; o.classList.remove('dragging'); } pinch = { d: span(), z: W.z }; W.pinch = true; W.v = 0; W.xTo = null; W.nx = W.z > 0.5 ? spot((a[0] + b[0]) / 2) : W.x; if (held()) pull(null); } });
+      o.addEventListener('pointermove', (e) => { if (!touch.has(e.pointerId)) return; touch.set(e.pointerId, [e.clientX, e.clientY]); if (pinch && touch.size > 1) { W.z = clamp(pinch.z + Math.log(span() / pinch.d) / Math.log(W.far / W.near || 0.99)); range(W); stir(); } });
+      const lift = (e) => { touch.delete(e.pointerId); if (pinch && touch.size < 2) { const z = W.z > (pinch.z > 0.5 ? 0.8 : 0.2) ? 1 : 0; pinch = null; W.pinch = false; W.zv = 0; walk(z, W.nx); if (W.z === W.zTo) redo(W); stir(); } };
+      o.addEventListener('pointerup', lift); o.addEventListener('pointercancel', lift);
+      o.addEventListener('pointerdown', (e) => { if (e.button || run || W.t < 1 || pinch || W.z !== W.zTo) return; down = { id: e.pointerId, X: e.clientX, Y: e.clientY, x: W.x, moved: false, trail: [[performance.now(), W.x]] }; W.v = 0; W.xTo = null; });
       o.addEventListener('pointermove', (e) => {
         if (down && e.pointerId === down.id) {
           const dx = e.clientX - down.X; if (!down.moved && Math.abs(dx) < 7) return;
@@ -369,12 +400,12 @@ const Dig3D = (() => {
       const up = (e) => {
         if (!down || e.pointerId !== down.id) return; const d = down; down = null; W.drag = false; o.classList.remove('dragging');
         if (d.moved) { const now = performance.now(), q = d.trail.filter(([t]) => now - t < 110); if (q.length > 1 && e.type === 'pointerup') { const [a, b] = [q[0], q[q.length - 1]]; W.v = clamp((b[1] - a[1]) / Math.max(0.016, (b[0] - a[0]) / 1000), -260, 260); } return stir(); }
-        if (e.type !== 'pointerup' || run) return; const u = under(e.clientX, e.clientY); if (u && u.hand) spin(); else pull(u ? u.i : null);
+        if (e.type !== 'pointerup' || run) return; const u = under(e.clientX, e.clientY); if (u && u.hand) spin(); else if (!held() && low(e)) shut(); else if (W.zTo > 0.5 && tight(W) && !held()) walk(0, spot(e.clientX)); else pull(u ? u.i : null);
       };
       o.addEventListener('pointerup', up); o.addEventListener('pointercancel', up);
-      o.addEventListener('wheel', (e) => { if (e.ctrlKey) return; e.preventDefault(); if (run || W.t < 1) return; const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1), [lo, hi] = limits(W); if (hi - lo < 0.1) return; if (held() && Math.abs(d) > 6) pull(null); W.xTo = clamp((W.xTo == null ? W.x : W.xTo) + d / W.s, lo, hi); stir(); }, { passive: false });
-      W.ui.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || run) return; const g = b.dataset.go; if (g === 'close') shut(); else if (g === 'play') spin(); else next(Number(g)); });
-      W.key = (e) => { if (run) return; const k = e.key; if (k === 'Escape') { if (held()) pull(null); else shut(); } else if (k === 'ArrowRight' || k === 'ArrowDown') next(1); else if (k === 'ArrowLeft' || k === 'ArrowUp') next(-1); else if (k === 'Enter' && !(e.target.closest && e.target.closest('button'))) spin(); else return; e.preventDefault(); };
+      o.addEventListener('wheel', (e) => { e.preventDefault(); if (run || W.t < 1) return; if (e.ctrlKey) { if (Math.abs(e.deltaY) > 1) { const z = e.deltaY > 0 ? 1 : 0; if (z !== W.zTo) walk(z, z ? null : spot(e.clientX)); } return; } const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1), [lo, hi] = limits(W); if (hi - lo < 0.1) return; if (held() && Math.abs(d) > 6) pull(null); W.xTo = clamp((W.xTo == null ? W.x : W.xTo) + d / W.s, lo, hi); stir(); }, { passive: false });
+      W.ui.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || run) return; const g = b.dataset.go; if (g === 'close') shut(); else if (g === 'zoom') { const m = held(); walk(W.zTo > 0.5 ? 0 : 1, W.zTo > 0.5 ? (m ? W.at[m.i].x : W.nx) : null); } else if (g === 'play') spin(); else next(Number(g)); });
+      W.key = (e) => { if (run) return; const k = e.key; if (k === 'Escape') { if (held()) pull(null); else shut(); } else if (k === 'ArrowRight' || k === 'ArrowDown') next(1); else if (k === 'ArrowLeft' || k === 'ArrowUp') next(-1); else if (k === '+' || k === '=') walk(0, W.nx); else if (k === '-') walk(1); else if (k === 'Enter' && !(e.target.closest && e.target.closest('button'))) spin(); else return; e.preventDefault(); };
       document.addEventListener('keydown', W.key);
     }
     async function openWall(from) {
@@ -384,15 +415,15 @@ const Dig3D = (() => {
         const plan = arrange(); // the small covers first, so nothing pops in on the way (but never wait long)
         await Promise.race([Promise.all(plan.order.slice(0, 160).map((i) => { const im = new Image(), u = spineArt(records[i]); if (!u) return 0; im.src = u; return im.decode().catch(() => 0); })), new Promise((ok) => setTimeout(ok, 1200))]);
         if (!stage.isConnected || run || active !== me || !S) return;
-        const b = stage.getBoundingClientRect(), overlay = make('pull d3-pull d3-wall'), ui = make('wall-ui', '<div class="wall-top"><button type="button" class="wall-close" data-go="close"><span aria-hidden="true">‹</span> Back to the crate</button></div><div class="wall-card" aria-live="polite"></div>');
+        const b = stage.getBoundingClientRect(), overlay = make('pull d3-pull d3-wall'), ui = make('wall-ui', '<div class="wall-top"><button type="button" class="wall-close" data-go="close"><span aria-hidden="true">‹</span> Back to the crate</button><button type="button" class="wall-close wall-zoom" data-go="zoom"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M7 2.2a4.8 4.8 0 100 9.6 4.8 4.8 0 000-9.6zM10.6 10.6L14 14M4.9 7h4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="plus" d="M7 4.9v4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><b></b></button></div><div class="wall-card" aria-live="polite"></div>');
         overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-label', 'Record wall'); ui.style.opacity = 0;
         const hold = document.createComment('stage'); stage.replaceWith(hold); overlay.append(stage); document.body.append(overlay, ui); document.documentElement.classList.add('d3-open');
-        const W = wall = { ...plan, t0: plan.t, t: 0, overlay, ui, hold, from: { x: b.left, y: b.top, w: b.width, h: b.height }, f: at(), out: [], v: 0, xTo: null, clip: -1, focus: from || document.activeElement };
-        size(); fitWall(W); W.x = limits(W)[0]; build(W); S.wall.mesh.visible = true; faceShades(W); hands(W); tell(); requestAnimationFrame(() => { ui.style.opacity = ''; });
+        const W = wall = { ...plan, t0: plan.t, t: 0, overlay, ui, hold, from: { x: b.left, y: b.top, w: b.width, h: b.height }, f: at(), out: [], v: 0, xTo: null, z: 1, zTo: 1, zv: 0, nx: -999, clip: -1, focus: from || document.activeElement };
+        size(); fitWall(W); build(W); S.wall.mesh.visible = true; faceShades(W); hands(W); tell(); requestAnimationFrame(() => { ui.style.opacity = ''; });
         ui.querySelector('.wall-close').focus({ preventScroll: true }); if (reduced()) { W.t = 1; showWall(); } stir();
       } catch (e) { console.warn('record wall:', e.message); } finally { openWall.busy = false; frame.classList.remove('wall-wait'); }
     }
-    const fitWall = (W) => { W.room = room(); W.s = wallScale(W.room); };
+    const fitWall = (W) => { const f = W.room = room(); W.near = wallScale(f); W.far = Math.min(W.near, farScale(f)); W.fy = f.h / W.far > 200 ? 78 : Math.max(66, 138 - f.h * 0.5 / W.far); range(W); };
     const faceShades = (W) => S.wall.shades.forEach(([a, b], k) => { const f = W && W.faces[k]; a.visible = b.visible = !!f; if (f) { a.position.set(f.a.x + 1.6, f.a.y - 0.4, -34.85); b.position.set(f.a.x + 0.4, f.a.y - 15.55, -20.6); } });
     function shut(now) { // back to the crate, at the record you last had in your hands
       const W = wall; if (!W) return; if (!W.closing) { W.closing = true; W.v = 0; W.xTo = null; for (const m of W.out) m.dir = -1; W.ui.style.opacity = 0; if (W.kept != null) { showAt(W.kept); W.f = W.kept; } }
@@ -401,7 +432,7 @@ const Dig3D = (() => {
     function endWall() {
       const W = wall; if (!W) return; cancelAnimationFrame(wraf); wraf = 0; for (const m of [...W.out]) drop(W, m); wall = null; document.removeEventListener('keydown', W.key);
       stage.style.clipPath = ''; W.box.remove(); W.ui.remove(); if (W.hold.parentNode) W.hold.replaceWith(stage); W.overlay.remove(); document.documentElement.classList.remove('d3-open');
-      if (S) { S.wall.mesh.visible = false; faceShades(null); S.front.c.style.visibility = ''; size(); flip(at()); render(); } if (W.focus && W.focus.focus) W.focus.focus({ preventScroll: true });
+      if (S) { S.wall.mesh.visible = false; faceShades(null); S.front.c.style.visibility = S.front.c.style.zIndex = ''; size(); flip(at()); render(); } if (W.focus && W.focus.focus) W.focus.focus({ preventScroll: true });
     }
 
     // ---------- playing a record ----------
@@ -430,7 +461,7 @@ const Dig3D = (() => {
       const t = r.t, open = soft(part(t, 0, 0.8)), f = r.from;
       look_(mixView(r.src ? r.src.view : crateView(f), deckView(r.area), soft(part(t, 0.2, 1.6))));
       if (r.clip !== open) { r.clip = open; stage.style.clipPath = open >= 1 ? 'none' : `inset(${(f.y * (1 - open)).toFixed(1)}px ${((innerWidth - f.x - f.w) * (1 - open)).toFixed(1)}px ${((innerHeight - f.y - f.h) * (1 - open)).toFixed(1)}px ${(f.x * (1 - open)).toFixed(1)}px round ${(20 * (1 - open)).toFixed(1)}px)`; }
-      if (r.src && open <= 0) clearCrate(); else flip(r.f);
+      if (r.src && open <= 0 && wall.z < 0.02) clearCrate(); else flip(r.f);
       if (r.src) { shelf(wall); wall.box.style.opacity = 1; wall.shadow.style.opacity = 0.55 * (1 - open); S.front.c.style.visibility = ''; }
       // The sleeve: up out of the crate, over to the turntable, then back against the wall.
       const p = stand(r.i - r.f); if (r.src) p.rise = r.src.rise; const P0 = r.src ? r.src.pos : v3([p.x, p.y, p.z]), P1 = r.src ? v3([P0.x, P0.y + 1.5, P0.z + 4]) : v3([p.x, p.y + 34, p.z + 3]), H = v3([103, 27, -4]), Z = v3([108, 0.1 + SLEEVE / 2 * Math.cos(0.29), -25.6 - SLEEVE / 2 * Math.sin(0.29) + 0.3]);
@@ -459,7 +490,7 @@ const Dig3D = (() => {
         const down = clamp(1 - (dp.y - PLATTER[1]) / 16) * fly; S.discShade.visible = down > 0; S.discShade.material.uniforms.a.value = 0.55 * down; S.discShade.material.uniforms.b.value = 1.2 + (1 - land) * 5; S.discShade.position.x = PLATTER[0] + 1.6 * (1 - land) + 0.4;
       } else S.discShade.visible = false;
       S.wallShade.visible = S.tableShade.visible = c > 0.3; S.wallShade.material.uniforms.a.value = 0.34 * part(c, 0.3, 1); S.tableShade.material.uniforms.a.value = 0.5 * part(c, 0.6, 1); S.wallShade.material.uniforms.b.value = 5;
-      S.front.c.style.zIndex = t < 0.6 ? '1500' : t < 2.45 || r.fl > 0 ? '1050' : '1500';
+      S.front.c.style.zIndex = r.src && t < 1.86 ? '1100' : t < 0.6 ? '1500' : t < 2.45 || r.fl > 0 ? '1050' : '1500';
       pose(r.k, r.r); render();
     }
     const area = (panel) => { // the part of the window the details card leaves free
@@ -499,7 +530,7 @@ const Dig3D = (() => {
       if (wall && r.then) endWall();
       if (wall) { wall.ui.style.opacity = ''; wall.ui.inert = false; if (wall.stale) { wall.stale = false; refitWall(); } showWall(); stir(); } else if (S) { size(); flip(at()); render(); } if (r.focus && r.focus.focus) r.focus.focus({ preventScroll: true }); if (r.then) r.then();
     }
-    function refitWall() { const W = wall; size(); fitWall(W); const [lo, hi] = limits(W); W.x = clamp(W.x, lo, hi); W.xTo = null; build(W); for (const m of W.out) if (W.spine[m.i]) W.spine[m.i].style.visibility = 'hidden'; W.clip = -1; }
+    function refitWall() { const W = wall; size(); fitWall(W); const [lo, hi] = limits(W); if (!W.z) W.x = clamp(W.x, lo, hi); W.xTo = null; build(W); for (const m of W.out) if (W.spine[m.i]) W.spine[m.i].style.visibility = 'hidden'; W.clip = -1; }
     const onResize = () => { if (wall && !run) { refitWall(); showWall(); return stir(); } if (!run) return; run.area = run.areaTo = area(run.panel.el); if (run.src) { wall.stale = true; size(); fitWall(wall); run.src.view = wallView(wall); run.clip = -1; return show(run); } const b = run.hold.parentNode.getBoundingClientRect(); run.from = { x: b.left, y: b.top, w: b.width, h: b.height }; run.clip = -1; size(); show(run); };
     window.addEventListener('resize', onResize);
     const gone = () => { if (active !== me) return window.removeEventListener('hashchange', gone); if (wall) { if (run) { run.then = null; finish(); } shut(true); } }; window.addEventListener('hashchange', gone); // another page of the app
@@ -510,7 +541,7 @@ const Dig3D = (() => {
       lost() { close(true); scroller.classList.remove('is-3d'); frame.classList.remove('is-3d'); S = null; onLost(); },
       seek(t, k = 0) { if (!run) return; cancelAnimationFrame(raf); raf = 1; run.t = t; run.k = k; run.r = run.rTo; run.area = run.areaTo; show(run); }, // for tests
       turnTo(u) { if (!run) return; cancelAnimationFrame(raf); raf = 1; run.t = END; run.k = 0; run.fl = u; show(run); },
-      get shelf() { return wall && { t: wall.t, x: wall.x, s: wall.s, held: held() && held().i, p: wall.out.map((m) => +m.p.toFixed(2)), idle: !wraf, order: wall.order, at: wall.at, lens, closing: !!wall.closing }; }, pull, step: (t, p) => { cancelAnimationFrame(wraf); wraf = 1; if (t != null) wall.t = t; if (p != null) wall.out.forEach((m) => { m.p = p; }); showWall(); },
+      get shelf() { return wall && { t: wall.t, x: wall.x, s: wall.s, z: wall.z, held: held() && held().i, p: wall.out.map((m) => +m.p.toFixed(2)), idle: !wraf, order: wall.order, at: wall.at, lens, closing: !!wall.closing }; }, pull, walk, step: (t, p) => { cancelAnimationFrame(wraf); wraf = 1; if (t != null) wall.t = t; if (p != null) wall.out.forEach((m) => { m.p = p; }); showWall(); },
       debug: () => run && { t: run.t, k: run.k, speed: run.speed, idle: !raf },
     };
     return me;

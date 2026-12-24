@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
   <script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__site){document.documentElement.classList.add('ready','reveal-all')}},2500);</script>
 </head>
 <body>
@@ -300,50 +300,76 @@
       <!-- The server opens up while you scroll (lab.js). Without WebGL or with reduced motion: a plain card. -->
       <div class="lab" id="lab">
         <div class="lab-pin">
-          <img class="lab-still" src="lab/still.webp" width="1200" height="1207" loading="lazy" decoding="async" alt="A small server with its side panel off: cooler, graphics card, memory and drives" />
+          <img class="lab-still" src="lab/still.webp" width="1200" height="1038" loading="lazy" decoding="async" alt="A small server taken apart: cooler, graphics card, memory and drives floating beside the open case" />
           <div class="lab-steps">
           <article class="lab-step">
             <p class="kicker small">How it's run</p>
             <h3>Managed like a small production system.</h3>
-            <p>Every service runs in Docker behind an Nginx reverse proxy, with its configuration under version control. Scroll to open it up.</p>
+            <p>Every service runs in Docker behind an Nginx reverse proxy, with its configuration under version control. Scroll to take it apart.</p>
             <ul class="lab-stats" aria-label="Server facts"><li><strong>~60</strong><span>containers</span></li><li><strong>9</strong><span>public APIs</span></li><li><strong>24/7</strong><span>monitored</span></li></ul>
             <ul class="chips"><li>Ubuntu Linux</li><li>Docker Compose</li><li>NVIDIA GPU</li></ul>
           </article>
           <article class="lab-step">
+            <p class="kicker small">Inside</p>
+            <h3>Six parts, each with a job.</h3>
+            <p>Every part of the machine stands for a layer of the system: who gets in, what runs, and where the data lives. Pick one, or keep scrolling.</p>
+          </article>
+          <article class="lab-step">
             <p class="kicker small">Access control</p>
             <h3>Closed by default.</h3>
-            <p>Internal apps share one sign-in, and abusive IPs are blocked at the edge. Apart from the app APIs, one webhook and a read-only status page, nothing is open to the internet: the rest is reachable only at home or over a private Tailscale network.</p>
-            <ul class="chips"><li>Nginx</li><li>Authentik SSO (OIDC)</li><li>CrowdSec</li><li>Tailscale</li></ul>
+            <ul class="lab-items">
+              <li><button type="button"><b>Intrusion prevention</b><span>CrowdSec</span></button><div><p>Abusive IPs are blocked at the edge, before a request reaches any service.</p></div></li>
+              <li><button type="button"><b>Reverse proxy</b><span>Nginx</span></button><div><p>One entry point in front of every service. Only the app APIs, one webhook and a read-only status page are open to the internet.</p></div></li>
+              <li><button type="button"><b>Single sign-on</b><span>Authentik, OIDC</span></button><div><p>Internal apps share one sign-in instead of a password each.</p></div></li>
+              <li><button type="button"><b>Private network</b><span>Tailscale</span></button><div><p>Everything else is reachable only at home or through a private tunnel.</p></div></li>
+            </ul>
           </article>
           <article class="lab-step">
             <p class="kicker small">Containers</p>
             <h3>Around 60 isolated services, one processor.</h3>
-            <p>Each one is defined in code with Docker Compose, from the public APIs behind my apps to the machine-learning model that corrects bus arrival times.</p>
-            <ul class="chips"><li>Docker Compose</li><li>FastAPI</li><li>scikit-learn</li><li>Tailscale Funnel</li></ul>
+            <ul class="lab-items">
+              <li><button type="button"><b>Defined in code</b><span>Docker Compose</span></button><div><p>Each service has its own container and its own file, so it can be rebuilt or moved without touching the rest.</p></div></li>
+              <li><button type="button"><b>Public APIs</b><span>FastAPI, Tailscale Funnel</span></button><div><p>Nine of them are the back ends of my apps, published to the internet.</p></div></li>
+              <li><button type="button"><b>Arrival model</b><span>scikit-learn</span></button><div><p>A machine-learning model that corrects bus arrival times for Kerbside.</p></div></li>
+            </ul>
           </article>
           <article class="lab-step">
             <p class="kicker small">GPU computing</p>
             <h3>Local AI and video on one graphics card.</h3>
-            <p>Language models, face and object search over a photo library, and video transcoding all run on my own hardware instead of a rented cloud service.</p>
-            <ul class="chips"><li>Ollama</li><li>Local LLMs</li><li>Immich</li><li>GPU transcoding</li></ul>
+            <ul class="lab-items">
+              <li><button type="button"><b>Language models</b><span>Ollama</span></button><div><p>Local LLMs run on my own hardware instead of a rented cloud service.</p></div></li>
+              <li><button type="button"><b>Photo search</b><span>Immich</span></button><div><p>Face and object search over a whole photo library.</p></div></li>
+              <li><button type="button"><b>Transcoding</b><span>Jellyfin</span></button><div><p>Video is converted on the GPU, so it streams smoothly to phones and TVs.</p></div></li>
+            </ul>
           </article>
           <article class="lab-step">
             <p class="kicker small">Live data</p>
             <h3>Fast storage for what changes every second.</h3>
-            <p>Databases and running apps sit on the solid-state drive. Everything bulky is kept off it, so the slow work never holds up the live work.</p>
-            <ul class="chips"><li>SQLite</li><li>SSD tier</li><li>Data tiering</li></ul>
+            <ul class="lab-items">
+              <li><button type="button"><b>Memory</b><span>Working set</span></button><div><p>Running services keep the data they are using right now here.</p></div></li>
+              <li><button type="button"><b>Live databases</b><span>SQLite</span></button><div><p>Databases and running apps sit on the solid-state drive.</p></div></li>
+              <li><button type="button"><b>Data tiering</b><span>SSD tier</span></button><div><p>Everything bulky is kept off it, so the slow work never holds up the live work.</p></div></li>
+            </ul>
           </article>
           <article class="lab-step">
             <p class="kicker small">Storage and backup</p>
             <h3>A second tier for everything else.</h3>
-            <p>A separate hard drive takes bulk files and caches and shares them with the home network. Backups are scheduled and encrypted, and disk health is tracked.</p>
-            <ul class="chips"><li>Kopia</li><li>Samba</li><li>NFS</li><li>Scrutiny</li></ul>
+            <ul class="lab-items">
+              <li><button type="button"><b>Bulk tier</b><span>Hard disk</span></button><div><p>Bulk files and caches live here, away from the live databases.</p></div></li>
+              <li><button type="button"><b>Disk health</b><span>Scrutiny</span></button><div><p>The drive's health is tracked, and a problem reaches my phone.</p></div></li>
+              <li><button type="button"><b>Encrypted backups</b><span>Kopia</span></button><div><p>Backups are scheduled and encrypted.</p></div></li>
+              <li><button type="button"><b>File shares</b><span>Samba, NFS</span></button><div><p>The same files are shared with the home network.</p></div></li>
+            </ul>
           </article>
           <article class="lab-step">
             <p class="kicker small">Operations</p>
             <h3>Deployed, logged, easy to roll back.</h3>
-            <p>A push to my own Forgejo server deploys the change, so every step is on record. Uptime checks and job heartbeats run around the clock, and an alert reaches my phone when something breaks.</p>
-            <ul class="chips"><li>Forgejo Actions</li><li>Uptime Kuma</li><li>Healthchecks</li><li>Diun</li></ul>
+            <ul class="lab-items">
+              <li><button type="button"><b>Push to deploy</b><span>Forgejo Actions</span></button><div><p>A push to my own git server deploys the change.</p></div></li>
+              <li><button type="button"><b>On record</b><span>Git history</span></button><div><p>Every step is logged as a commit, so going back is one more push.</p></div></li>
+              <li><button type="button"><b>Health checks</b><span>Uptime Kuma, Healthchecks</span></button><div><p>Uptime checks and job heartbeats run around the clock.</p></div></li>
+              <li><button type="button"><b>Alerts</b><span>Telegram, Diun</span></button><div><p>A message reaches my phone when something breaks or an update is out.</p></div></li>
+            </ul>
           </article>
           </div>
           <a class="lab-skip" href="#hosts">Skip to the full list ↓</a>
@@ -604,6 +630,7 @@
   </footer>
 
   <script src="/personal/script.js?v=2"></script>
-  <script src="lab.js?v=1"></script>
+  <script src="deck.js?v=1"></script>
+  <script src="lab.js?v=2"></script>
 </body>
 </html>
