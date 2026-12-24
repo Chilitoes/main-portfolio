@@ -125,6 +125,9 @@ const Dig = (() => {
   // screen and a third of the memory per record. The pulled-out record still uses the full size.
   const sleeveArt = (url) => (url ? String(url).replace(/\/\d{3,4}x\d{3,4}bb\.(jpg|png|webp)$/, '/800x800bb.$1') : url);
 
+  // Small covers for the spines on the shelf.
+  const spineArt = (r) => { const u = r.hdCover || ''; return /\/\d{3,4}x\d{3,4}bb\./.test(u) ? u.replace(/\/\d{3,4}x\d{3,4}bb\.(jpg|png|webp)$/, '/200x200bb.$1') : r.thumb || r.cover || u; };
+
   function mount(root, records, { art, esc, money, pctHtml, pct, onDetails, tracks, maxHeight }) {
     if (!records.length) {
       root.innerHTML = '<div class="empty"><h3>Nothing to dig through</h3><p>Add some records first.</p></div>';
@@ -141,6 +144,7 @@ const Dig = (() => {
           <span class="dig-count"></span>
           <button type="button" class="dig-step dig-next" aria-label="Next record">›</button>
         </div>
+        <button type="button" class="dig-wall" hidden><svg viewBox="0 0 20 16" width="18" height="15" aria-hidden="true"><path d="M1 15h18M2.5 13V2.5h2.2V13zM6 13V1.5h2.2V13zM9.5 13V3h2.2V13zM13.2 12.9l1.6-10.2 2.2.4-1.6 10.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>All on the shelf</button>
         <div class="dig-scroller" tabindex="0" aria-label="Crate: scroll to flip through records, press Enter to pull one out">
           <div class="dig-stage">
             ${records.map((r, i) => `<div class="dig-sleeve" data-i="${i}"><div class="peek"><div class="peek-label"></div><div class="peek-sheen"></div></div><div class="face">${art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title)}</div><div class="spine-flat"><span>${esc(r.title)} · ${esc(r.artist)}</span></div><div class="shade"></div></div>`).join('')}
@@ -451,15 +455,18 @@ const Dig = (() => {
       const audio = quietStart();
       scene.play(i, pos(), audio);
     };
+    const wallBtn = root.querySelector('.dig-wall'); wallBtn.addEventListener('click', () => { if (scene && !scene.open) { endShuffle(); scene.wall(wallBtn); } });
     if (typeof Dig3D !== 'undefined') {
       Dig3D.attach({
         frame: root.querySelector('.dig-frame'), scroller, stage, sleeves, peeks, shades, records, at: pos,
         look: (r) => vinylLook(r.colored ? r.color || r.format : '', r.cover),
         panelFor: (r, overlay, deck, close) => deckPanel(r, overlay, deck, close, parts),
-        onLost: () => { scene = null; sleeves.forEach((el, i) => { el.style.transform = ''; el.style.display = ''; shown[i] = true; risen[i] = true; }); sizeTail(); layout(); },
+        art: (r) => art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title), spineArt, esc, startAudio: quietStart, showAt: (i) => { wanted = null; scroller.style.scrollSnapType = ''; goTo(i, false); },
+        caption: (r) => `<div class="t">${esc(r.title)}</div><div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div><div class="v">${r.value != null ? money(r.value) : 'No listings'}</div>`,
+        onLost: () => { wallBtn.hidden = true; scene = null; sleeves.forEach((el, i) => { el.style.transform = ''; el.style.display = ''; shown[i] = true; risen[i] = true; }); sizeTail(); layout(); },
       }).then((s) => {
         if (!s || !root.contains(scroller)) return;
-        scene = s;
+        scene = s; wallBtn.hidden = false;
         sleeves.forEach((el, i) => { el.style.display = ''; shown[i] = true; });
         sizeTail();
         if (!reduced() && stage.animate) stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });

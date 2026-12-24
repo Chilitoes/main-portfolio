@@ -40,8 +40,8 @@ RewriteRule ^personal/prototype-terminal\.html$ /personal/ [R=301,L]
 RewriteRule ^redesign(/.*)?$ / [R=301,L]
 # The drafts are finished: Japan 47 and Crate in 3D are the apps themselves now. The upload never deletes, so the
 # old draft files can still be on the host; these rules keep them out of reach. Not permanent, so /draft can be used again.
-# Open again for the four elements of 24 December: portfolio, records, warranty, kerbside.
-RewriteRule ^draft/(draft\.js|(portfolio|records|warranty|kerbside)/.*)$ - [L]
+# Open again for the homelab part of the portfolio only (24 December).
+RewriteRule ^draft/(draft\.js|portfolio/.*)$ - [L]
 RewriteRule ^draft/(japan|japan47)(/.*)?$ /japan/ [R=302,L]
 RewriteRule ^draft/(crate|records)(/.*)?$ /vinyl/ [R=302,L]
 RewriteRule ^draft/kerbside(/.*)?$ /bus/ [R=302,L]
