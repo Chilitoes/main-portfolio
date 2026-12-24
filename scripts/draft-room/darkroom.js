@@ -66,14 +66,14 @@ export function makeDark(o, g, Lq, Lr) {   // g: dark.glb, Lq Lr: the two lights
     if (t >= 1) { s.mv = null; s.at = v.to; s.n = v.n; lay(s); v.then && v.then(); } };
 
   // ───────── what happens: idle → in → rise → shown (the light comes on)
-  const TIME = 9500; let st = 'idle', k = -1, dev = 0, cur = null, here = false, light = 0, white = false, wait = 0, asked = null; const pics = new Map(), api = { on: null };
+  const TIME = 9500; let st = 'idle', k = -1, dev = 0, cur = null, here = false, light = 0, white = false, wait = 0, asked = null, lampWas = 0; const pics = new Map(), api = { on: null };
   const get = (i) => { const f = DARK[(i + DARK.length) % DARK.length]; if (!pics.has(f)) pics.set(f, image(src(f, 960)).then(async (im) => { await calm(); const c = document.createElement('canvas'); c.width = 1110; c.height = 750; const x = c.getContext('2d'), z = Math.max(1110 / im.width, 750 / im.height); x.drawImage(im, (1110 - im.width * z) / 2, (750 - im.height * z) / 2, im.width * z, im.height * z); const t = tex(c); t.flipY = false; o.R.initTexture(t); return t; }).catch(() => { pics.delete(f); return null; })); return pics.get(f); };
   const fresh = () => { const s = pool.find((q) => q.at === -1 && !q.mv && q.m.visible) || pool.find((q) => !q.m.visible); s.at = -1; s.n = 0; s.q.dv.value = 0; s.q.map.value = one; s.f = null; s.m.visible = true; lay(s); return s; };
   const tell = () => api.on && api.on(), inTray = (i) => pool.filter((s) => s.m.visible && s.at === i && !s.mv);
   let next = fresh();
   const start = () => { if (st === 'in' || st === 'rise') return; white = false; wait = 0;
     // the sheets before move one tray on; in the last one they lie on each other
-    const c = inTray(0)[0], b = inTray(1)[0]; if (b) { const old = inTray(2); if (old.length > 1) { old[0].m.visible = false; old[0].sh.visible = false; old[1].n = 0; lay(old[1]); } go(b, 2, old.length ? 1 : 0, 1500); } if (c) go(c, 1, 0, 1700);
+    const c = inTray(0)[0], b = inTray(1)[0]; if (b) { const old = inTray(2).sort((x, y) => x.n - y.n); if (old.length > 1) { old[0].m.visible = false; old[0].sh.visible = false; old[1].n = 0; lay(old[1]); } go(b, 2, old.length ? 1 : 0, 1500); } if (c) go(c, 1, 0, 1700);
     k++; st = 'in'; dev = 0; cur = next; const mine = cur; asked = get(k); wait = c ? 750 : 0; mine.wait = () => go(mine, 0, 0, 2100, () => { asked.then((t) => { if (!t) { k++; asked = get(k); return asked.then((q) => ready_(mine, q)); } return ready_(mine, t); }); next = fresh(); get(k + 1); }); if (!wait) { mine.wait(); mine.wait = null; } o.again(); setTimeout(tell, 0); };
   const ready_ = (s, t) => { if (!t) { st = 'idle'; return tell(); } s.q.map.value = t; s.f = DARK[(k + DARK.length) % DARK.length]; st = 'rise'; tell(); };
   const step = (dt) => { dt = Math.min(dt, 60); own.t.value = (own.t.value + dt / 1000) % 628.3; if (st === 'in' && cur.wait) { wait -= dt; if (wait <= 0) { const f = cur.wait; cur.wait = null; f(); } }
@@ -81,11 +81,13 @@ export function makeDark(o, g, Lq, Lr) {   // g: dark.glb, Lq Lr: the two lights
     if (st === 'rise') { dev += dt / TIME; cur.q.dv.value = clamp(dev); if (dev >= 1.10) { st = 'shown'; white = true; tell(); } }
     const rock = st === 'rise' ? .0011 * (1 - soft(part(dev, .92, 1.08))) : 0; for (const [i, c] of ['x', 'y', 'z'].entries()) { const g_ = i ? 0 : rock; amp[c] = g_ + (amp[c] - g_) * Math.exp(-dt / 850); if (amp[c] < 2e-6) amp[c] = 0; }
     // red while you are here, white when the picture is done; the room comes back when you leave
-    const red = here && !white ? 1 : 0, wht = here && white ? 1 : 0, d = here ? (white ? .50 : .10) : 1, to = (u_, g_, ms) => { const x = u_.value, z = x + clamp(g_ - x, -dt / ms, dt / ms); u_.value = Math.abs(z - g_) < 1e-4 ? g_ : z; }; to(U.rd, red, 900); to(own.wh, wht, 1500); to(U.dm, d, 1100); if (U.rd.value !== light) { light = U.rd.value; for (const s of pool) if (s.m.visible && !s.mv) lay(s); } };
+    const red = here && !white ? 1 : 0, wht = here && white ? 1 : 0, d = here ? (white ? .50 : .10) : 1, to = (u_, g_, ms) => { const x = u_.value, z = x + clamp(g_ - x, -dt / ms, dt / ms); u_.value = Math.abs(z - g_) < 1e-4 ? g_ : z; }; to(U.rd, red, 900); to(own.wh, wht, here ? 1500 : 800); to(U.dm, d, here ? 1100 : 800); if (U.rd.value !== light) { light = U.rd.value; for (const s of pool) if (s.m.visible && !s.mv) lay(s); } };
+  // out of the room nothing is drawn step by step any more: the light of the room is back at once
+  const rest = () => { if (here) return; U.rd.value = own.wh.value = light = 0; U.dm.value = 1; };
   const hitB = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.set(x, y, z); m.updateMatrixWorld(true); return m; };
   const place = { id: 'darkroom', name: 'Darkroom', dot: V3(-4.62, 1.10, -3.62), hit: [hitB(.70, 1.0, 2.66, -4.75, .5, -3.85), hitB(.34, .66, .36, -4.78, 1.24, -2.80), hitB(.24, .22, .24, -4.88, 1.60, -3.95)], tap: () => start(),
     pose: () => { const tall = o.asp() < 1; return st === 'idle' ? o.pose(V3(-4.74, tall ? .98 : 1.04, tall ? -3.30 : -3.80), V3(1, tall ? .95 : .66, 0), tall ? 1.18 : 2.75, tall ? 1.0 : 1.22) : o.pose(V3(TX, .875, TZ[0]), V3(1, 1.55, 0), tall ? .47 : .86, tall ? .40 : .43); },
-    enter: () => { here = true; own.t.value = 0; get(k + 1); if (st === 'shown') white = true; o.lamp(false); }, leave: () => { here = false; if (st === 'shown') white = false; },
+    enter: () => { if (!here) lampWas = o.lampOn(); here = true; own.t.value = 0; get(k + 1); if (st === 'shown') white = true; o.lamp(false); }, leave: () => { here = false; if (lampWas) o.lamp(true); lampWas = 0; if (st === 'shown') white = false; },
     card: () => { if (st === 'in' || st === 'rise') return { t: st === 'in' ? 'Into the developer' : 'Developing', p: 'The dark parts come first. Give it a few seconds.', b: [] }; if (st === 'shown') { const f = cur.f, n = note(f); return { t: n ? n.t : title(f), p: n ? `${n.p}. ${n.d}.` : f.split('/')[0] + '.', b: [['Another sheet', start], ['Open photo', () => o.open(f, 1.5, () => null), false, true], [white ? 'Red light' : 'White light', () => { white = !white; }, false, true]] }; } return { t: 'Darkroom', p: 'Put a blank sheet into the first tray and watch a photograph appear.', b: [['Put in the paper', start]] }; } };
-  return { spot: place, step, api, info: () => ({ st, dev, k, f: cur && cur.f, red: U.rd.value, white: own.wh.value, room: U.dm.value, amp: amp.toArray(), sheets: pool.map((s) => [s.m.visible, s.at, s.n]) }) };
+  return { spot: place, step, rest, api, info: () => ({ st, dev, k, f: cur && cur.f, red: U.rd.value, white: own.wh.value, room: U.dm.value, amp: amp.toArray(), sheets: pool.map((s) => [s.m.visible, s.at, s.n]) }) };
 }

@@ -281,6 +281,7 @@ function applyTheme(t) {
   const meta = document.getElementById("theme-color-meta");
   if (meta) meta.content = t === "light" ? "#f2f3f5" : "#0d0e10";
   if (typeof _syncTileTheme === "function" && typeof L !== "undefined") _syncTileTheme();
+  window.SgSky?.refresh();
 }
 function initTheme() {
   const saved = localStorage.getItem(THEME_KEY);
@@ -5690,6 +5691,7 @@ function _syncTileTheme() {
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
   if (typeof L !== "undefined") _syncTileTheme();
+  window.SgSky?.refresh();
 });
 
 // Tune OpenFreeMap's "liberty" style for a transit app: drop clutter (shop

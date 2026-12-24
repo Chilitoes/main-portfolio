@@ -3394,7 +3394,7 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 #saved-auth-prompt .bigbtn { margin-top: 1rem; }
 
 /* Light theme over a night map (sky.js): the see-through panels turn nearly solid, so their text stays readable. */
-html[data-sky="dusk"] { --glass: rgba(247, 247, 250, .88); --glass-strong: rgba(255, 255, 255, .93); }
+html[data-theme="light"][data-sky="dusk"] { --glass: rgba(247, 247, 250, .88); --glass-strong: rgba(255, 255, 255, .93); }
 
 /* Opened from the Apps page: the app's icon there grows over the screen in this app's colour, then the app
    appears. The same block is in every app; the other half is apps/open.js. index.html opts in with an inline

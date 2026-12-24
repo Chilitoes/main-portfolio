@@ -13,7 +13,7 @@
   // The icon that stands for a link.
   const iconOf = (a) => [...a.closest('.hero-app, .app-head, .hobby').querySelectorAll('.icon, .hobby-icon, .hero-app-main img')].find((n) => shown(n) > 0.6);
   let clicked = null;
-  addEventListener('click', (e) => { clicked = e.target.closest && e.target.closest('a[href]'); }, true);
+  addEventListener('click', (e) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; clicked = e.target.closest && e.target.closest('a[href]'); }, true);
   const find = (url) => {
     const all = [...document.querySelectorAll('.open, .hero-app-go')].filter((a) => page(a.href) === page(url));
     for (const a of all.includes(clicked) ? [clicked, ...all] : all) { const icon = iconOf(a); if (icon) return icon; }
@@ -28,13 +28,21 @@
     icon.style.cssText += `;margin:0;width:100%;height:100%;border-radius:23%`;
     icon.replaceWith(hold);
     n.append(icon);
-    vt.finished.catch(() => {}).then(() => { icon.style.cssText = look; hold.replaceWith(icon); n.remove(); });
+    tidy(vt, () => { icon.style.cssText = look; hold.replaceWith(icon); n.remove(); });
   }
   function layer(x, y, size, name, k = 1) {
     const n = document.createElement('div');
     n.style.cssText = `position:fixed;left:0;top:0;width:${size}px;height:${size}px;transform-origin:0 0;transform:translate(${x}px,${y}px) scale(${k});view-transition-name:${name}`;
     document.body.append(n);
     return n;
+  }
+
+  // What was lifted goes back when the movement ends, or at the latest when the page is shown again.
+  const lifted = new Set();
+  function tidy(vt, f) {
+    const once = () => { if (lifted.delete(once)) f(); };
+    lifted.add(once);
+    vt.finished.catch(() => {}).then(once);
   }
 
   const skip = (vt) => { vt.ready.catch(() => {}); vt.skipTransition(); };
@@ -49,18 +57,19 @@
     const icon = to && find(to);
     if (!icon) { skip(vt); return; }
     const r = box(icon), side = 1.2 * Math.max(innerWidth, innerHeight), sheet = layer(r.left, r.top, side, 'app-tile', r.width / side);
-    vt.finished.catch(() => {}).then(() => sheet.remove());
+    tidy(vt, () => sheet.remove());
     lift(vt, icon, 'app-icon', r.width * 2.4);
   });
 
   // Coming back: the page is at once as it was left (no entrance, no glide down to the old place), and the
   // app's page shrinks into the icon (styles.css, "coming back").
-  const root = document.documentElement, again = performance.getEntriesByType('navigation')[0].type === 'back_forward';
+  const root = document.documentElement, again = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
   if (again) {
     root.classList.add('back', 'arriving');
     addEventListener('load', () => setTimeout(() => root.classList.remove('arriving'), 1000));
   }
   addEventListener('pagereveal', (e) => {
+    lifted.forEach((f) => f());
     const vt = e.viewTransition;
     if (!vt) return;
     let from = clicked && clicked.href;

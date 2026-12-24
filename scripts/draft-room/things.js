@@ -112,7 +112,7 @@ export function makeThings(o) {   // o: R, scene, ready, src, image, tex, note, 
     spots.push({ id: 'tripod', name: 'Take a picture', dot: V3(3.6, 1.80, -11.7), hit: [zone(.42, .42, .50, 3.6, 1.55, -11.75), zone(.55, 1.35, .55, 3.6, .66, -11.7)], pose: () => pose(V3(3.6, 1.55, -11.7), V3(.60, .10, .80), 1.0, .72), tap: go, card: () => ({ t: 'Take a picture', p: 'The camera is pointed at the big picture. Change the slide first, if you like.', b: [['Press the shutter', go], ['Next slide', () => o.slide.go(1)]] }) }); return G; }).catch((e) => { console.warn('gear', e); });
 
   // ───────── the darkroom bench under the prints
-  const DK = { api: { on: null }, info: () => null }, dark = o.dark().then(async ([g, q, r]) => { await calm(); const d = makeDark({ ...o, pose }, g, q, r); Object.assign(DK, { info: d.info }); d.api.on = () => DK.api.on && DK.api.on(); steps.push(d.step); spots.push(d.spot); }).catch((e) => { console.warn('darkroom', e); });
+  const DK = { api: { on: null }, info: () => null, rest() {} }, dark = o.dark().then(async ([g, q, r]) => { await calm(); const d = makeDark({ ...o, pose }, g, q, r); Object.assign(DK, { info: d.info, rest: d.rest }); d.api.on = () => DK.api.on && DK.api.on(); steps.push(d.step); spots.push(d.spot); }).catch((e) => { console.warn('darkroom', e); });
 
   const step = (dt) => { for (const f of steps) f(dt); };
   return { spots, step, AL, DK, all: Promise.all([globe, line, gear, dark]) };

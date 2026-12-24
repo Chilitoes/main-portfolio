@@ -236,8 +236,8 @@
     J.replace(main);
     window.scrollTo(0, 0);
     opening = true;
-    const shown = view(main, ...args);
-    opening = false;
+    let shown;
+    try { shown = view(main, ...args); } catch (e) { shown = Promise.reject(e); } finally { opening = false; }
     Promise.resolve(shown).catch((e) => {
       console.error(e);
       J.replace(main, el('div', { class: 'card' }, el('p', { text: J.t('loadFailed') }),

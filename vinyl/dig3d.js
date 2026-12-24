@@ -309,7 +309,7 @@ const Dig3D = (() => {
     }
     function close(now, then) {
       const r = run; if (!r) return; if (then) r.then = then; if (r.closing && !now) return;
-      if (!r.closing) { r.closing = true; r.want = false; r.panel.close(); }
+      if (!r.closing) { r.closing = true; r.want = false; if (!r.fl) r.sideTo = r.side; r.panel.close(); }
       if (now || reduced()) finish(); else wake();
     }
     function finish() {

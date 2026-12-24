@@ -165,6 +165,7 @@
       J.replace(box, el('p', { class: 'fine', text: t('noStrokes') }));
       return;
     }
+    if (!box.isConnected) return;      // closed while the strokes were on their way
     const paths = d.p.map((p) => J.svg('path', { d: p, class: 'stroke' }));
     J.append(svg, ...paths);
     d.n.forEach(([x, y], i) => { const n = J.svg('text', { x, y, class: 'num' }); n.textContent = String(i + 1); J.append(svg, n); });

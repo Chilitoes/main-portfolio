@@ -50,7 +50,7 @@
   const panels = () => { const r = document.documentElement; if (on && light.night > .1 && !themeDark()) r.dataset.sky = "dusk"; else delete r.dataset.sky; };
   const tell = () => { panels(); for (const f of subs) try { f(); } catch (e) { console.warn("sky", e); } };
   const flat = (night) => ({ amb: DAY.amb, sunC: DAY.sun, fog: night ? NFOG : DAY.fog, h: DAY.h, z: DAY.z, glow: DAY.glow, night, az: [-1, 0], sun: REST, no: -1, lit: 1, dusk: 0 });
-  const themeDark = () => typeof _isDark === "function" && _isDark();
+  const themeDark = () => { const t = document.documentElement.dataset.theme; return t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches); };
 
   const S = window.SgSky = {
     get on() { return on; },
@@ -59,7 +59,7 @@
     sub(f) { subs.add(f); return () => subs.delete(f); },
     set(hour) { forced = hour; work(); },           // try another hour (0-24); null = now
     turn(v) { on = !!v; try { on ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, "0"); } catch {} work(); tell(); mark(); },
-    sunAt, panels,
+    sunAt, panels, refresh: () => tell(),            // refresh: the theme changed, so everything takes its light again
     // the strip of sky above the map: coloured like the haze, warmer towards the sunset
     back(el, bearing) {
       if (!on) { el.style.background = ""; return; }
