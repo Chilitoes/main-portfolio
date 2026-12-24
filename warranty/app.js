@@ -56,6 +56,8 @@
   const photoFetches = new Map();      // photoId -> Promise<string|null>
   let toastTimer = null;
 
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
   // ── Pure DOM helpers (zero innerHTML anywhere) ──────────────────────────────
 
   function el(tag, attrs, ...children) {
@@ -796,10 +798,20 @@
         ),
         state.authErr ? el('div', { class: 'errbox', role: 'alert', text: state.authErr }) : null,
         gSlot,
+        window.WARRANTY_SAMPLE ? el('button', { type: 'button', class: 'ghost', text: 'Try a sample receipt', onclick: openSample }) : null,
         el('p', { class: 'fine', text: 'Same Google sign-in as Kerbside, ChartDesk, Crate and Board.' }),
       ),
       el('section', { class: 'si-art', 'aria-hidden': 'true' }, el('div', { class: 'keeps' }, ...artCards)),
     );
+  }
+
+  // A draft page can offer a made-up receipt to people who are not signed in (window.WARRANTY_SAMPLE).
+  function openSample() {
+    state.view = 'form';
+    state.routeParams = { mode: 'create' };
+    state.currentItem = null;
+    render();
+    window.scrollTo(0, 0);
   }
 
   // ── 2. Home View (Coming up stacked top to bottom) ──────────────────────────
@@ -1351,6 +1363,12 @@
     let scanPhoto = null;   // the pending photo that came from the scan
     let scanRun = null;     // the scan whose answer is still wanted
     let scannedCurrency = false;
+    // The large photo, the marks and the travelling values (receipt.js). The form works without it too.
+    const stage = window.ReceiptStage ? window.ReceiptStage(scanCard, formEl) : {
+      load: async () => false, slot: () => null, begin: (draw) => draw(), open() {}, say: () => false,
+      slide: (change) => change(), close: (draw) => draw(), play: async () => ({ ok: true }), leave() {},
+    };
+    const sample = window.WARRANTY_SAMPLE;               // only a draft page sets this: a made-up receipt to try
 
     const scanFields = {
       name: nameInput, brand: brandInput, model: modelInput, serialNumber: serialInput,
@@ -1447,52 +1465,67 @@
       renderPendingPhotos();
     }
 
-    function drawScan(kind, title, text) {
+    function drawScan(kind, title, text, back) { stage.close(() => drawCard(kind, title, text), back); }
+    function drawCard(kind, title, text) {
       const again = kind !== 'idle';
       scanCard.className = `scan ${kind}`;
       scanCard.replaceChildren(
         scanInput,
         el('div', { class: 'scan-top' },
           scanPhoto && again
-            ? el('img', { class: 'scan-img', src: scanPhoto.previewUrl, alt: 'Your receipt' })
+            ? stage.slot(scanPhoto.previewUrl) || el('img', { class: 'scan-img', src: scanPhoto.previewUrl, alt: 'Your receipt' })
             : el('span', { class: 'scan-ic' }, icon('receipt')),
           el('div', { class: 'scan-txt', role: kind === 'error' ? 'alert' : 'status' },
             el('h2', { id: 'scan-h', text: title }), el('p', { text }))),
         kind === 'busy'
           ? el('div', { class: 'scan-bar', 'aria-hidden': 'true' }, el('i'))
-          : el('button', { type: 'button', class: again ? 'ghost sm' : 'primary', onclick: () => scanInput.click() },
-              icon('camera'), again ? 'Scan another photo' : 'Scan a receipt'),
+          : el('button', { type: 'button', class: again ? 'ghost sm' : 'primary', onclick: () => (sample ? trySample() : scanInput.click()) },
+              icon('camera'), sample ? 'Try a sample receipt' : again ? 'Scan another photo' : 'Scan a receipt'),
       );
     }
 
     const kept = () => (scanPhoto ? ' The photo will be kept with this item.' : '');
 
-    async function runScan(file) {
+    async function trySample() {
+      const blob = await (await fetch(sample.file)).blob();
+      runScan(new File([blob], 'sample-receipt.jpg', { type: blob.type }), wait(2600).then(() => sample.answer));
+    }
+
+    async function runScan(file, answer) {
       const run = {};
       scanRun = run;
       setScanPhoto(file);
-      drawScan('busy', 'Reading your receipt…', 'This usually takes a few seconds.');
+      stage.begin(() => drawCard('busy', 'Reading your receipt…', 'This usually takes a few seconds.'));
       const slow = setTimeout(() => {
-        if (scanRun === run) drawScan('busy', 'Still reading…', 'The first scan after a while takes a little longer.');
+        const words = ['Still reading…', 'The first scan takes a little longer.'];
+        if (scanRun === run && !stage.say(...words)) drawScan('busy', ...words);
       }, 8000);
       const current = () => scanRun === run && formEl.isConnected;
+      if (scanPhoto) {
+        stage.load(scanPhoto.previewUrl).then((ok) => { if (ok && current()) stage.open('Reading your receipt…', 'This usually takes a few seconds.'); });
+      }
       try {
         const fd = new FormData();
         fd.append('file', file);
         await scanWait;           // an earlier scan nobody waits for any more
         if (!current()) return;
-        const sent = api('POST', '/scan', fd);
+        const sent = answer || api('POST', '/scan', fd);
         scanWait = sent.then(() => {}, () => {});
         const res = await sent;
         if (!current()) return;
         const f = res.fields || {};
-        const filled = applyScan(f);
+        let filled = 0;
+        stage.slide(() => { filled = applyScan(f); });
         const missing = [['shop', 'shop'], ['purchaseDate', 'purchase date'], ['price', 'price'], ['warrantyMonths', 'warranty length']]
           .filter(([k]) => !f[k] && !touched.has(k === 'warrantyMonths' ? 'warranty' : k)).map(([, label]) => label);
         if (!filled) {
           drawScan('error', 'Couldn’t read much from that', 'Try again in good light with the whole receipt in view, or fill in the details below.' + kept());
         } else {
-          drawScan('done', 'Filled in from your receipt', `Check the highlighted details before you save.${missing.length ? ` Not found: ${missing.join(', ')}.` : ''}${!f.purchaseDate && !touched.has('purchaseDate') ? ' The purchase date is still set to today.' : ''}`);
+          clearTimeout(slow);
+          stage.say('Filled in from your receipt', 'Check the details before you save.');
+          const shown = await stage.play(res.places, Object.entries(scanFields).filter(([k]) => !touched.has(k)));
+          if (!shown.ok || !current()) return;
+          drawScan('done', 'Filled in from your receipt', `Check the highlighted details before you save.${missing.length ? ` Not found: ${missing.join(', ')}.` : ''}${!f.purchaseDate && !touched.has('purchaseDate') ? ' The purchase date is still set to today.' : ''}`, shown.back);
         }
       } catch (e) {
         if (!current()) return;
@@ -1512,11 +1545,13 @@
     });
     window.addEventListener('hashchange', () => { // leaving the form
       scanRun = null;
+      stage.leave();
       for (const p of draft.pendingPhotos) URL.revokeObjectURL(p.previewUrl);
     }, { once: true });
     if (!isEdit) {
       drawScan('idle', 'Have the receipt?', 'Take a photo and we’ll fill in what we can. You check it before saving.');
       ensureConfig().then((c) => { if (c && c.receiptScan) scanCard.hidden = false; }).catch(() => {});
+      if (sample) scanCard.hidden = false;
     }
 
     formEl.append(
@@ -1576,6 +1611,7 @@
 
     async function submitForm() {
       if (state.busy) return;
+      if (sample && !state.user) { toast('This is only a sample, so nothing is saved.'); return; }
       errSlot.replaceChildren();
       const name = nameInput.value.trim();
       if (!name) {
