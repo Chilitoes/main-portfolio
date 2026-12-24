@@ -225,7 +225,7 @@
       // Ahead of what's drawn: drive towards it, a bit faster than cruise.
       // (proportional to the gap, so a big correction closes in ~3 s
       // instead of the bus lagging further and further behind)
-      b.sDisp = Math.max(target, b.sDisp - Math.max(1.6 * b.v, 10, (b.sDisp - target) / 3) * dt);
+      b.sDisp = Math.max(target, b.sDisp - (LB.street ? 20 : Math.max(1.6 * b.v, 10, (b.sDisp - target) / 3)) * dt);
     } else if (target > b.sDisp + 0.5) {
       // Behind what's drawn: never reverse. Roll up to a stop just ahead and
       // wait there; otherwise creep on at a quarter speed (like traffic) so
@@ -414,8 +414,10 @@
   }
   // Following a bus moves the whole map: then a frame for every refresh of the
   // screen, otherwise FPS a second is enough.
-  let _lastRaf = 0;
-  function smooth(t) { if (!LB.follow) { LB.raf = null; return; } LB.raf = requestAnimationFrame(smooth); if (t - _lastRaf < 12) return; _lastRaf = t; tick(true); }
+  // The time of the frame, not the moment the code gets to run: that differs a few ms from frame to frame and would show as tremble.
+  let _lastRaf = 0, _clock = null;
+  const frameNow = (t) => { const d = Date.now() - t; if (_clock == null || d < _clock || d > _clock + 1000) _clock = d; return t + _clock; };
+  function smooth(t) { if (!LB.follow && !LB.street) { LB.raf = null; return; } LB.raf = requestAnimationFrame(smooth); if (t - _lastRaf < 12) return; _lastRaf = t; tick(true, frameNow(t)); }
 
   // Same rounding as the arrivals list (app.js fmtMin: whole minutes rounded down, "Arr" when due),
   // so a bus never says 5 min on the map and 4 in the list.
@@ -439,10 +441,10 @@
     });
   }
 
-  function tick(full) {
+  function tick(full, at) {
     if (LB.raf && full !== true) return;
     if (!_arrMap || (!LB.buses.length && !LB.ride) || document.hidden || S.view !== "arrivals") return;
-    const now = Date.now();
+    const now = full === true && at ? at : Date.now();
     rideStep(now);
     if (LB.mode === "nearby" && S.stop) { followFrame(now); if (LB.layer && _arrMap._gl) _arrMap._gl.triggerRepaint(); return; }
     for (const b of LB.buses.filter((x) => x.leaving && now - x.leaving > LEAVE_MS)) dropBus(b);
@@ -760,7 +762,7 @@
           .multiply(new THREE.Matrix4().makeScale(u, -u, u));
         // Larger than life so a 12 m bus stays readable: ×2.4 at street level,
         // growing as you zoom out (about ×6 at the usual stop view, up to ×12).
-        const k = Math.min(12, Math.max(2.4, Math.pow(2, 17.6 - map.getZoom())));
+        const k0 = Math.min(12, Math.max(2.4, Math.pow(2, 17.6 - map.getZoom()))), k = LB.street ? LB.street.scale(k0) : k0;
         const K = T.K, zoom = map.getZoom(), now = Date.now(); let w0 = 1;
         if (K) {
           K.G.sky(SgSky.view());
@@ -779,8 +781,9 @@
             // Off the screen: nothing to draw. Small on the screen: the simple version of the model.
             const c4 = T.v4.set(b.pos.x, b.pos.y, 0, 1).applyMatrix4(T.camera.projectionMatrix), len = Math.pow(2, zoom) / 78271.5 * 12 * k * (w0 / c4.w), edge = 1 + 1.6 * len / Math.min(innerWidth, innerHeight), low = len < (b.obj.userData.lo.visible ? 74 : 62);
             if (c4.w <= 0 || Math.abs(c4.x / c4.w) > edge || Math.abs(c4.y / c4.w) > edge) { b.obj.visible = false; if (b.anim) b.anim.moved = 0; continue; }
-            const a = b.anim || { roll: 0, door: 0, brake: 0, v: 0 }, big = 1 + 0.25 * (b.selK = (b.selK || 0) + ((LB.sel === b.id ? 1 : 0) - (b.selK || 0)) * 0.12), sc = k * big, ax = K.head[b.type].axles;
-            const st = b.sVis == null && !b.isRide ? { ...b.pos, steer: 0 } : stance(b, 3.1 * sc, b.type === "BD" ? [6.4 * sc, 11 * sc] : null);
+            const a = b.anim || { roll: 0, door: 0, brake: 0, v: 0 }, big = 1 + 0.25 * (b.selK = (b.selK || 0) + ((LB.sel === b.id ? 1 : 0) - (b.selK || 0)) * 0.12) * (1 - (LB.street?.e || 0)), sc = k * big, ax = K.head[b.type].axles;
+            let st = b.sVis == null && !b.isRide ? { ...b.pos, steer: 0 } : stance(b, 3.1 * sc, b.type === "BD" ? [6.4 * sc, 11 * sc] : null);
+            st = LB.street?.stance(b, st, b.type === "BD") || st;
             a.roll = (a.roll + (a.moved || 0) / (0.5 * sc)) % (Math.PI * 2); a.moved = 0;
             const blink = Math.sin(now / 1000 * Math.PI * 2 * 1.4 + b.id) > -0.1 ? 1 : 0, mid = (ax[0] + ax[1]) / 2, h = Math.PI / 2 - st.heading;
             b.obj.position.set(st.x - Math.cos(h) * mid * sc, st.y - Math.sin(h) * mid * sc, 0);
@@ -790,7 +793,7 @@
               const up = Math.round(px * ((b.type === "DD" ? 4.5 : 3.2) * Math.sin(pt) + 0.42 * K.head[b.type].len * Math.abs(Math.cos(rel - Math.PI / 2)) * Math.cos(pt) * 0.5) - 8);
               if (c && b.lift !== up) { b.lift = up; } if (c) c.style.marginTop = `${-Math.max(0, Math.min(up, 150))}px`;
             }
-            K.pose(b.obj, { door: a.door, steer: st.steer, bend: st.bend, roll: a.roll, brake: a.brake, left: a.left ? blink : 0, right: a.right ? blink : 0, alpha: b.leaving ? leaveFade(b, now) : 1, low, load: b.load,
+            K.pose(b.obj, { door: a.door, steer: st.steer, bend: st.bend, roll: a.roll, brake: a.brake, left: a.left ? blink : 0, right: a.right ? blink : 0, alpha: (b.leaving ? leaveFade(b, now) : 1) * (LB.street?.fade(b) ?? 1), low, load: b.load,
               crowd: !low && (LB.sel === b.id || LB.follow === b.id || (len > 95 && !window.City3D?.state(map)?.level)) });   // people: only where you can see them
             continue;
           }
@@ -814,6 +817,8 @@
             }
           }
         }
+        // Close to the road the numbers must be exact: draw around the middle of the map, not around the centre of Singapore.
+        { const mid = map.getCenter(), [mx, my] = toXY(mid.lat, mid.lng, LB.ref), ox = Math.round(mx / 200) * 200, oy = Math.round(my / 200) * 200; T.scene.position.set(-ox, -oy, 0); T.camera.projectionMatrix.multiply(new THREE.Matrix4().makeTranslation(ox, oy, 0)); if (K) { K.G.uEye.value.x -= ox; K.G.uEye.value.y -= oy; } }
         T.renderer.resetState();
         // Buses are drawn over the buildings (depth cleared first) so a bus
         // behind an HDB block is still findable; they still sort correctly
@@ -822,9 +827,11 @@
         // hidden part then shines through faintly (fully when zoomed out).
         const city = K && window.City3D?.active(map);
         if (city) {
-          window.City3D.focus(map, focusSpot());
+          window.City3D.focus(map, LB.street && !LB.street.focus() ? null : focusSpot());
           T.renderer.render(T.scene, T.camera);
-          K.G.uGhost.value = 1 - 0.62 * Math.max(0, Math.min(1, (zoom - 15.2) / 0.8));
+          const through = 1 - (LB.street?.e || 0) / .6;   // at street level nothing shines through a building
+          if (through <= 0) return;
+          K.G.uGhost.value = (1 - 0.62 * Math.max(0, Math.min(1, (zoom - 15.2) / 0.8))) * through;
           if (K.G.uGhost.value < 1) ghost(T, true);
         }
         T.renderer.clearDepth();
@@ -872,7 +879,7 @@
     const on = LB.stopFor === code && code; g.visible = !!on;
     if (!on) return;
     const a = LB.stopAt, d = Math.max(Math.min(a.side, 14), 2.1 * k), s = k * 0.86;
-    g.position.set(a.x - Math.sin(a.h) * d, a.y + Math.cos(a.h) * d, 0); g.rotation.z = a.h; g.scale.setScalar(s);
+    g.position.set(a.x - Math.sin(a.h) * d, a.y + Math.cos(a.h) * d, 0); g.rotation.z = a.h; g.scale.setScalar(s); LB.street?.shelter(g);
   }
 
   // ── Timeline strip in the stop sheet ──
@@ -981,6 +988,7 @@
   const FOLLOW_SIDE = 34;      // degrees off straight behind, on the side of the doors
   function startFollow(b) {
     if (!_arrMap || !b?.pos) return;
+    if (LB.street) { LB.follow = b.id; LB.street.again(b); renderFollowChip(b); return; }
     LB.follow = b.id; LB.followBear = null;
     const gl = _arrMap instanceof GLMap ? _arrMap._gl : null;
     if (gl) {
@@ -1023,7 +1031,9 @@
     const h = b.pos.heading;
     return fromXY(b.pos.x + Math.sin(h) * AHEAD_M, b.pos.y + Math.cos(h) * AHEAD_M, LB.ref);
   }
+  const followPose = (b) => ({ at: { x: b.pos.x + Math.sin(b.pos.heading) * AHEAD_M, y: b.pos.y + Math.cos(b.pos.heading) * AHEAD_M }, zoom: FOLLOW_ZOOM, pitch: FOLLOW_PITCH, bear: b.pos.heading * 180 / Math.PI + FOLLOW_SIDE });
   function followFrame(now) {
+    if (LB.street) { LB.street.frame(now); streetButton(); return; }
     if (!LB.follow) return;
     const b = allBuses().find((x) => x.id === LB.follow);
     if (!b || b.hidden || !b.pos) { stopFollow(); return; }
@@ -1043,11 +1053,14 @@
     cur += d * (1 - Math.exp(-dt * 2.4));
     LB.followBear = cur;
     _arrMap._gl.jumpTo({ center: [c.lng, c.lat], bearing: cur });
+    streetButton();
   }
   function stopFollow() {
     if (!LB.follow) return;
     LB.follow = null;
     if (!LB.ride) $("follow-chip")?.classList.add("hidden");
+    streetButton();
+    if (LB.street) { LB.street.leave(); return; }   // it flies back up and puts everything right
     if (_arrMap instanceof GLMap) {
       const gl = _arrMap._gl;
       gl.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
@@ -1077,6 +1090,32 @@
       <button type="button" class="route-chip-x" data-follow-stop aria-label="${ride ? "Stop riding" : "Stop following"}">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
     chip.classList.remove("hidden");
+    streetButton();
+  }
+
+  // ── Street level ──
+  // The camera behind the bus, at the height of the road (street.js, loaded on
+  // the first tap). Only with the 3D city; the flat map has no such view.
+  let streetBtn = null, streetP = null;
+  const streetOK = () => !!(LB.follow && _arrMap instanceof GLMap && LB.three?.K && window.City3D?.active(_arrMap._gl));
+  function streetButton() {
+    const on = streetOK(), down = !!LB.street?.on; if (!on && !streetBtn) return;
+    if (!streetBtn) {
+      streetBtn = document.createElement("button"); streetBtn.type = "button"; streetBtn.className = "street-btn"; streetBtn.addEventListener("click", streetTap);
+      $("follow-chip").after(streetBtn);
+    }
+    if (streetBtn.hidden === on) streetBtn.hidden = !on;
+    if (streetBtn._down === down) return; streetBtn._down = down;
+    streetBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${down ? '<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"/>' : '<path d="M4 21L9 5M20 21L15 5M12 6v2M12 12v2.5M12 18.5V21"/>'}</svg>${down ? "Overview" : "Street level"}`;
+  }
+  async function streetTap() {
+    if (LB.street?.on) { LB.street.leave(); streetButton(); return; }
+    const b = allBuses().find((x) => x.id === LB.follow); if (!b) return;
+    try {
+      await (streetP ||= window.StreetLevel ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = `street.js?v=${APP_VERSION}`; s.onload = ok; s.onerror = () => { streetP = null; s.remove(); no(); }; document.head.appendChild(s); }));
+    } catch { toast("Couldn't load the street view. Check your connection and try again"); return; }
+    if (LB.follow !== b.id || !streetOK()) return;
+    LB.followAnimUntil = 0; await StreetLevel.open(b); streetButton();
   }
 
   // ── Ride mode: you're on the bus ──
@@ -1094,9 +1133,9 @@
     const [data, shape] = await Promise.all([_routeData(svc), shapeFor(svc)]);
     const { d, i } = _routeDirFor(data, stop);
     const sh = shape?.directions?.find((x) => x.direction === d.direction);
-    let lls, idx;
+    let lls, idx, road;
     if (sh && sh.stop_index.length === d.stops.length) {
-      lls = sh.coords.map(([lat, lng]) => ({ lat, lng })); idx = sh.stop_index;
+      lls = road = sh.coords.map(([lat, lng]) => ({ lat, lng })); idx = sh.stop_index;
     } else {
       lls = []; idx = [];
       d.stops.forEach((x) => { const ll = stopLL(x.code); idx.push(lls.length); if (ll) lls.push(ll); });
@@ -1105,7 +1144,7 @@
     const cum = [0];
     for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
     const stops = d.stops.map((x, k) => ({ code: x.code, name: x.name || x.code, s: cum[Math.min(idx[k], cum.length - 1)] }));
-    return { pts, cum, len: cum[cum.length - 1], stops, from: i };
+    return { pts, cum, len: cum[cum.length - 1], stops, from: i, road: lls === road };
   }
   // Point and heading (direction of travel) at s metres from the route start.
   function rideAt(p, s) {
@@ -1140,7 +1179,9 @@
     LB.buses = LB.buses.filter((x) => x !== b);
     bus.chip = SGL.marker([LB.ref.lat, LB.ref.lng], { icon: rideIcon(bus.svc, ""), zIndexOffset: 1000 }).addTo(_arrMap);
     bus.chip.on("click", () => startFollow(bus));
-    LB.ride = { bus, path, sDisp: at, anchor: { s: at, t: Date.now() }, gpsAt: 0, next: "" };
+    // It keeps the speed it has (what is drawn runs 1.1 s behind, see glide).
+    const v = Math.max(0, b.anim?.v || 0), lead = at + 1.1 * v; if (b.anim) bus.anim = b.anim;
+    LB.ride = { bus, path, sDisp: lead, sMid: at + 0.55 * v, sVis: at, anchor: { s: lead, t: Date.now() }, gpsAt: 0, next: "" };
     if (!LB.timer) LB.timer = setInterval(tick, 1000 / FPS);
     // Your own position is the bus's position.
     if (navigator.geolocation) {
@@ -1186,8 +1227,8 @@
     const passed = R.path.stops.filter((x) => x.s > R.anchor.s + 5 && x.s < target).length;
     target = Math.max(R.anchor.s, target - RIDE_SPEED * RIDE_DWELL * passed);
     const step = Math.min(0.25, (now - (R.last || now)) / 1000); R.last = now;
-    // Catch up in ~2 s however far behind (GPS says where you really are).
-    if (target > R.sDisp) R.sDisp = Math.min(target, R.sDisp + Math.max(18, (target - R.sDisp) / 2) * step);
+    // Catch up in ~2 s however far behind (GPS says where you really are); at street level no faster than a bus can drive.
+    if (target > R.sDisp) R.sDisp = Math.min(target, R.sDisp + (LB.street ? 20 : Math.max(18, (target - R.sDisp) / 2)) * step);
     const bus = R.bus;
     if (R.sVis == null || Math.abs(R.sVis - R.sDisp) > 120) R.sVis = R.sMid = R.sDisp;
     { const e = 1 - Math.exp(-step / 0.55), was = R.sVis; R.sMid += (R.sDisp - R.sMid) * e; R.sVis = settle(R.sVis, R.sMid, R.sDisp, e, step); bus.atStop = R.path.stops.some((x) => Math.abs(x.s - R.sVis) < 9); animate(bus, R.sVis - was, step, now); }
@@ -1251,7 +1292,7 @@
   }, 2000);
 
   window.SGLoadThree = loadThree;   // shared with trees.js
-  window.LiveBuses = { update, nearby, clear, focusBus, focusSvc, stopFollow, startRide, endRide, _state: LB, _buildBus: buildBus, _signTexture: signTexture, _motion: { plan, sModel, step, estimateS } };
+  window.LiveBuses = { update, nearby, clear, focusBus, focusSvc, stopFollow, startRide, endRide, _state: LB, _layer: ensureLayer, _follow: startFollow, _geo: { toXY, stopLL, ridePath, rideAt, followPadding, followPose }, _buildBus: buildBus, _signTexture: signTexture, _motion: { plan, sModel, step, estimateS } };
 
   // Bus times may have come in before this file was loaded: start with them now.
   if (S.stop && S.lastArrivals?.stop === S.stop) update(S.stop, S._rawArrivals || S.lastArrivals.data);

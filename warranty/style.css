@@ -212,12 +212,44 @@ ol,ul{padding:0;list-style:none}
 .scan p{margin-top:4px;font-size:15px;line-height:1.45;color:var(--dim)}
 .scan.done{background:var(--scan-done);border-color:rgba(200,162,101,.55)}
 .scan.error p{color:var(--danger-fg)}
+/* While it is read the photo is large, and stays at the top of the screen when the form moves under it. */
+.form.scanning{overflow-anchor:none}
+.scan.large{position:sticky;top:8px;z-index:14}
+.scan.moving{z-index:14}
+.scan.large,.scan.moving{background:none;border-color:transparent}
+.scan.large::before{content:"";position:absolute;inset:-60px -18px calc(100% - 30px);background:var(--bg);z-index:-2}
+.scan-bg{position:absolute;left:-1px;right:-1px;top:-1px;height:18px;z-index:-1;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0}
+.scan-bg.mid{top:16px;height:calc(100% - 32px);border-width:0 1px;border-radius:0;transform-origin:top}
+.scan-bg.cap{top:auto;bottom:-1px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px}
+.scan.done .scan-bg{background:var(--scan-done);border-color:rgba(200,162,101,.55)}
+.large .scan-top{flex-direction:column;align-items:stretch}
+.large .scan-img{--h:42vh;--h:42svh;width:min(100%,calc(var(--h)*var(--r)));height:auto;aspect-ratio:var(--r);margin:0 auto}
+.large .scan-txt{text-align:center}
+div.scan-img{position:relative;background:none;border-radius:0}
+.scan-paper{position:absolute;left:50%;top:50%;transform-origin:50% 50%;isolation:isolate}
+.large .scan-paper{inset:0;clip-path:inset(0 round 10px)}
+.scan-paper canvas{display:block;width:100%;height:100%}
+.scan-light{position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 22%,rgba(255,244,214,.5) 50%,transparent 78%)}
+.scan-mark{position:absolute;pointer-events:none}
+.scan-mark.light{mix-blend-mode:color-dodge}
+.scan-mark.ink{mix-blend-mode:multiply}
+.scan-mark svg{display:block;width:100%;height:100%;overflow:visible}
+.scan-fly{position:fixed;left:0;top:0;z-index:16;pointer-events:none;border-radius:3px}
+@media (min-width:560px){
+  .large .scan-top{flex-direction:row;align-items:center;gap:24px}
+  .large .scan-img{margin:0;width:min(56%,calc(var(--h)*var(--r)))}
+  .large .scan-txt{text-align:left}
+}
 .scan-bar{height:6px;border-radius:99px;background:var(--track);overflow:hidden}
 .scan-bar i{display:block;width:38%;height:100%;border-radius:99px;background:var(--gold);animation:scanbar 1.4s ease-in-out infinite alternate}
 @keyframes scanbar{from{transform:translateX(0)}to{transform:translateX(163%)}}
 .from-scan{display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--soon-bg);color:var(--soon-fg)}
 .field.scanned .opt{display:none}
 .field.scanned input:not(.sr-only){background:var(--scanned);border-color:var(--gold)}
+/* The value is there, but still on its way to be seen */
+.field.arriving input:not(.sr-only){color:transparent;background:var(--card);border-color:var(--field-line)}
+.field.arriving .opt{display:inline-flex}
+.field.arriving .from-scan{display:none}
 
 /* Pending photo list inside form */
 .pending-photos{display:flex;flex-direction:column;gap:10px;margin-top:10px}
@@ -386,10 +418,11 @@ ol,ul{padding:0;list-style:none}
    Desktop (900 px and up) keeps its own sizes. */
 @media (max-width:899px){
   .brand small,.tabbar button,.cnt,.fine,.errbox,.cu-text span,.seg button,.chip,.group h3 span,
-  .it-text small,.opt,.fhint,.iroom,.pphoto-info select,.pphoto-name,.ph,.ph-cap,.ring small,.ctext p,.extra,
+  .it-text small,.scan p,.from-scan,.opt,.fhint,.iroom,.pphoto-info select,.pphoto-name,.ph,.ph-cap,.ring small,.ctext p,.extra,
   .remindline,.nlabel,.every,.hkind,.hist small,.ctrow b,.rem-when,.rem-set,.acct-box span,.toast,
   .tag,.primary.sm,.ghost.sm,.danger-ghost.sm,.acts .primary,.acts .ghost{font-size:16px}
-  .opt,.hkind{padding:1px 10px}
+  .opt,.from-scan,.hkind{padding:1px 10px}
+  .flab{min-height:26px}
   .ph-cap{padding:3px 10px}
   .badge{min-width:24px;height:24px;font-size:16px}
   .tabbar .badge{top:0;left:calc(50% + 6px)}

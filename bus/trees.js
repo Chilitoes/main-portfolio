@@ -221,7 +221,10 @@
   // Leaves take the colour of their tree, bark keeps its own. The shade
   // between the leaves was worked out in Blender.
   const TREE_V = `attribute vec4 aCol; attribute vec4 aKind; varying vec3 vC, vN; varying float vA;
-    void main() { mat3 m = mat3(instanceMatrix); vN = normalize(m * normal); vA = aCol.a; vC = aKind.x > .5 ? instanceColor : aCol.rgb; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
+    uniform vec4 uCam; uniform float uLeaf;
+    void main() { mat3 m = mat3(instanceMatrix); vN = normalize(m * normal); vA = aCol.a; vC = aKind.x > .5 ? instanceColor * mix(1., .5, uLeaf) : aCol.rgb; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.);
+      vec3 t = (modelMatrix * instanceMatrix * vec4(0., 0., 6., 1.)).xyz; w.z *= mix(1., smoothstep(9., 24., distance(t, uCam.xyz)), uCam.w);   // a tree the camera flies past makes itself small (street.js)
+      gl_Position = projectionMatrix * viewMatrix * w; }`;
   const TREE_F = `precision highp float; uniform float uNight; uniform vec3 uSun, uAmb, uSunC; varying vec3 vC, vN; varying float vA;
     void main() { vec3 n = normalize(vN), s = uSun; float d = clamp(dot(n, s) * .62 + .38, 0., 1.), h = n.z * .5 + .5;
       vec3 day = mix(vec3(.46, .50, .55), vec3(.80, .84, .86), h) * vA * uAmb + vec3(.62, .58, .42) * uSunC * d * d * smoothstep(.1, .7, vA), nt = mix(vec3(.42, .42, .46), vec3(.74, .80, .92), h) * vA;
@@ -275,7 +278,8 @@
         T.camera = new THREE.Camera();
         T.K = window.Kerb3D && !window.Kerb3D.old ? await window.Kerb3D.load(THREE).catch(() => null) : null;
         if (T.K) {
-          T.leaf = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { uNight: { value: 0 }, uSun: { value: new THREE.Vector3(-.6, -.8, 1.4).normalize() }, uAmb: { value: [1, 1, 1] }, uSunC: { value: [1, 1, 1] } } });
+          T.leaf = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { uNight: { value: 0 }, uSun: { value: new THREE.Vector3(-.6, -.8, 1.4).normalize() }, uAmb: { value: [1, 1, 1] }, uSunC: { value: [1, 1, 1] }, uCam: { value: new THREE.Vector4() }, uLeaf: { value: 0 } } });
+          T.leafNear = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { ...T.leaf.uniforms, uLeaf: { value: 0 } } });
           T.shadeGeo = new THREE.PlaneGeometry(10.5, 9); T.shadeGeo.translate(0.9, 1.2, 0.05);
           T.shadeMat = new THREE.MeshBasicMaterial({ map: shadeTexture(THREE), transparent: true, depthWrite: false });
         }
@@ -313,8 +317,8 @@
         const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), near = map.getZoom() > 16.3 ? 230 : 0, kinds = [[], [], [], [], [], []];
         for (const t of trees) kinds[(t.c < 0.55 ? 0 : t.c < 0.85 ? 1 : 2) + (Math.hypot(t.x - cx, t.y - cy) < near ? 0 : 3)].push(t);
         T.mesh = T.shade = plant(T.shadeGeo, T.shadeMat, trees, null, false);
-        kinds.forEach((list, i) => { if (!list.length && i) return; T.mesh = plant(T.K.geo[`tree${i % 3}${i < 3 ? "" : "lo"}`], T.leaf, list, (t) => { const h = (t.c * 7.3) % 1; return col.setHSL(0.255 + 0.07 * h, 0.44, 0.33 + 0.09 * ((t.c * 13.7) % 1)); }); });
-        T.count = trees.length;
+        kinds.forEach((list, i) => { if (!list.length && i) return; T.mesh = plant(T.K.geo[`tree${i % 3}${i < 3 ? "" : "lo"}`], i < 3 ? T.leafNear : T.leaf, list, (t) => { const h = (t.c * 7.3) % 1; return col.setHSL(0.255 + 0.07 * h, 0.44, 0.33 + 0.09 * ((t.c * 13.7) % 1)); }); });
+        T.near = T.trees.slice(1, 4); T.count = trees.length; dress();
       } else {
         // canopy greens vary a little; the brown trunk is tinted the same way (barely visible)
         T.mesh = plant(T.geo, T.mat, trees, (t) => col.setHSL(0.27 + 0.06 * t.c, dark ? 0.32 : 0.45, (dark ? 0.24 : 0.36) + 0.08 * t.c));
@@ -337,6 +341,15 @@
       map.triggerRepaint();
     }
 
+    // At street level (street.js) the trees nearby get leaves; from above their simple shape is enough.
+    function dress() {
+      for (const o of T.leaves || []) T.scene.remove(o);
+      T.leaves = []; const L = T.dressed = glm._leaves; if (!T.leaf) return;
+      if (!L) { T.leaf.uniforms.uCam.value.w = 0; T.leafNear.uniforms.uLeaf.value = 0; return; }
+      L.mat ||= L.make(T.leafNear.uniforms);
+      (T.near || []).forEach((m, i) => { if (!m.count) return; const o = new T.THREE.InstancedMesh(L.geo[i], L.mat, 0); o.count = m.count; o.instanceMatrix = m.instanceMatrix; o.instanceColor = m.instanceColor; o.frustumCulled = false; T.scene.add(o); T.leaves.push(o); });
+    }
+
     function addLayer() {
       if (!T.ok || map.getLayer("sg-trees")) return;
       const layer = {
@@ -353,6 +366,11 @@
           T.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix)
             .multiply(new THREE.Matrix4().makeTranslation(mc.x, mc.y, mc.z))
             .multiply(new THREE.Matrix4().makeScale(u, -u, u));
+          // Drawn around the middle of the map, so close views don't shimmer from rounding.
+          const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), ox = Math.round(cx / 200) * 200, oy = Math.round(cy / 200) * 200;
+          if (T.dressed !== glm._leaves) dress();
+          const L = glm._leaves; if (L && T.leaf) { T.leafNear.uniforms.uLeaf.value = L.k; T.leaf.uniforms.uCam.value.set(L.eye.x - ox, L.eye.y - oy, L.eye.z, L.high); for (const o of T.leaves) o.visible = L.k > 0; }
+          T.scene.position.set(-ox, -oy, 0); T.camera.projectionMatrix.multiply(new THREE.Matrix4().makeTranslation(ox, oy, 0));
           T.renderer.resetState();
           T.renderer.render(T.scene, T.camera);
         },
@@ -367,7 +385,7 @@
     const build = () => { clearTimeout(pending); pending = null; fresh = 0; const c = map.getCenter(); at = toXY(c.lng, c.lat); return rebuild(); };
     const schedule = (news) => {
       if (news === true) fresh ||= performance.now();   // new map tiles: their trees are missing until the next build
-      if (pending && at) { const c = map.getCenter(), [x, y] = toXY(c.lng, c.lat); if (Math.hypot(x - at[0], y - at[1]) > 140 || (fresh && performance.now() - fresh > 900)) { build(); return; } }
+      if (pending) { const c = map.getCenter(), [x, y] = toXY(c.lng, c.lat); if ((at && Math.hypot(x - at[0], y - at[1]) > 140) || (fresh && performance.now() - fresh > 900)) { build(); return; } }
       clearTimeout(pending); pending = setTimeout(build, 350);
     };
     map.on("moveend", () => schedule());
