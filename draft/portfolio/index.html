@@ -7,7 +7,7 @@
   <!-- ── Primary SEO ────────────────────────────────────────── -->
   <meta name="robots" content="noindex, nofollow">
 <title>Draft · Alston Shi — Software Engineer &amp; UX Designer | Singapore</title>
-<script src="/draft/draft.js?v=3"></script>
+<script src="/draft/draft.js?v=4"></script>
   <meta name="description" content="Alston Shi is a Singapore-based software engineer and UX designer. He builds and runs his own apps end to end (Kerbside, ChartDesk, Crate, Warranty, Clock), with a background in cybersecurity and GRC. CEH certified, Nanyang Polytechnic graduate." />
   <meta name="keywords" content="Alston Shi, alstonshi, software engineer Singapore, UX UI designer Singapore, cybersecurity Singapore, CEH, GRC, Nanyang Polytechnic, full-stack developer, FastAPI, Python, Kerbside, ChartDesk, Crate, Warranty, Clock, Japan 47, homelab, Docker" />
   <meta name="author" content="Alston Shi" />
@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=10" />
   <script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__site){document.documentElement.classList.add('ready','reveal-all')}},2500);</script>
 </head>
 <body>
@@ -292,7 +292,7 @@
     <section class="block" id="homelab" aria-labelledby="homelab-h">
       <div class="block-head reveal">
         <p class="kicker"><span>02</span>Homelab</p>
-        <h2 id="homelab-h">One server at home, running my apps and my household.</h2>
+        <h2 id="homelab-h">One server and a NAS at home, running my apps and my household.</h2>
         <p class="sub">I built it, set it up and look after it myself. Besides the app APIs above, it runs the services I'd otherwise rent from big
           cloud companies: photos, files, passwords, smart home and media, plus the tooling that keeps it all secure, backed up and watched.</p>
       </div>
@@ -352,13 +352,22 @@
             </ul>
           </article>
           <article class="lab-step">
-            <p class="kicker small">Storage and backup</p>
+            <p class="kicker small">Bulk storage</p>
             <h3>A second tier for everything else.</h3>
             <ul class="lab-items">
               <li><button type="button"><b>Bulk tier</b><span>Hard disk</span></button><div><p>Bulk files and caches live here, away from the live databases.</p></div></li>
               <li><button type="button"><b>Disk health</b><span>Scrutiny</span></button><div><p>The drive's health is tracked, and a problem reaches my phone.</p></div></li>
-              <li><button type="button"><b>Encrypted backups</b><span>Kopia</span></button><div><p>Backups are scheduled and encrypted.</p></div></li>
               <li><button type="button"><b>File shares</b><span>Samba, NFS</span></button><div><p>The same files are shared with the home network.</p></div></li>
+            </ul>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">Network storage</p>
+            <h3>A managed NAS for photos, media and backups.</h3>
+            <ul class="lab-items">
+              <li><button type="button"><b>Network volumes</b><span>Synology, NFS</span></button><div><p>The server mounts its volumes over the private network.</p></div></li>
+              <li><button type="button"><b>Photo library</b><span>Immich</span></button><div><p>The NAS keeps the photo library, the server does the searching.</p></div></li>
+              <li><button type="button"><b>Nightly snapshots</b><span>Kopia</span></button><div><p>Every night, app data and configuration arrive here as encrypted snapshots.</p></div></li>
+              <li><button type="button"><b>Health watch</b><span>Scrutiny, Telegram</span></button><div><p>Disk health, temperature and space are watched, and problems reach my phone.</p></div></li>
             </ul>
           </article>
           <article class="lab-step">
@@ -423,8 +432,8 @@
         <article class="host reveal" data-delay="3">
           <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>
           <h4>Storage &amp; backups</h4>
-          <p>An SSD for live databases and apps, a separate hard drive for bulk files and caches, file shares for the home network, and scheduled encrypted backups.</p>
-          <ul class="chips"><li>Kopia</li><li>Samba</li><li>NFS</li><li>SSD + HDD tiers</li></ul>
+          <p>An SSD for live databases and apps, a hard drive for bulk files and caches, and a managed NAS for photos, media and the nightly encrypted backups.</p>
+          <ul class="chips"><li>Synology NAS</li><li>Kopia</li><li>Samba</li><li>NFS</li><li>SSD + HDD tiers</li></ul>
         </article>
       </div>
     </section>
@@ -630,7 +639,7 @@
   </footer>
 
   <script src="/personal/script.js?v=2"></script>
-  <script src="deck.js?v=1"></script>
-  <script src="lab.js?v=2"></script>
+  <script src="deck.js?v=3"></script>
+  <script src="lab.js?v=5"></script>
 </body>
 </html>
