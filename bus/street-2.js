@@ -299,8 +299,8 @@
       const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute("aCen", new THREE.Float32BufferAttribute(cen, 4)); q.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3)); q.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx); return q;
     });
     const make = (u) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...u, uTex: { value: tex } },
-      vertexShader: `attribute vec4 aCen; uniform vec4 uCam; uniform float uLeaf; varying vec3 vC, vN; varying vec2 vU; varying float vA;
-        void main() { vN = normalize(mat3(instanceMatrix) * normal); vC = instanceColor; vA = aCen.w; vU = uv; vec4 w = modelMatrix * instanceMatrix * vec4(aCen.xyz + position * uLeaf, 1.);
+      vertexShader: `attribute vec4 aCen; uniform vec4 uCam; uniform float uLeaf, uOnly; varying vec3 vC, vN; varying vec2 vU; varying float vA;
+        void main() { vN = normalize(mat3(instanceMatrix) * normal); vC = instanceColor; vA = aCen.w; vU = uv; vec4 w = modelMatrix * instanceMatrix * vec4((aCen.xyz + position * uLeaf) * mix(1., 1. - smoothstep(39.1, 46., distance((modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xy, uCam.xy)), uOnly), 1.);   // further away the city's own trees stand there
           vec3 t = (modelMatrix * instanceMatrix * vec4(0., 0., 6., 1.)).xyz; w.z *= mix(1., smoothstep(9., 24., distance(t, uCam.xyz)), uCam.w); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `precision highp float; uniform sampler2D uTex; uniform float uNight; uniform vec3 uSun, uAmb, uSunC; varying vec3 vC, vN; varying vec2 vU; varying float vA;
         void main() { vec4 t = texture2D(uTex, vU); vec2 q = fwidth(vU) * 512.; if (t.a * (1. + .22 * log2(max(1., max(q.x, q.y)))) < .5) discard; vec3 n = normalize(vN), c = vC * (t.rgb / max(t.a, .01)) * 1.75; float d = clamp(dot(n, uSun) * .62 + .38, 0., 1.), h = n.z * .5 + .5;

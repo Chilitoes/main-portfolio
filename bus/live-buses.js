@@ -1185,7 +1185,7 @@
   }
 
   // ── Street level ──
-  // The camera behind the bus, at the height of the road (street.js, loaded on
+  // The camera behind the bus, at the height of the road (street-2.js, loaded on
   // the first tap). Only with the 3D city; the flat map has no such view.
   let streetBtn = null, streetP = null;
   const streetOK = () => !!(LB.follow && S.view === "arrivals" && _arrMap instanceof GLMap && LB.three?.K && window.City3D?.active(_arrMap._gl));
@@ -1203,7 +1203,7 @@
     if (LB.street?.on) { LB.street.leave(); streetButton(); return; }
     const b = allBuses().find((x) => x.id === LB.follow); if (!b) return;
     try {
-      await (streetP ||= window.StreetLevel ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = `street.js?v=${APP_VERSION}`; s.onload = ok; s.onerror = () => { streetP = null; s.remove(); no(); }; document.head.appendChild(s); }));
+      await (streetP ||= window.StreetLevel ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = `street-2.js?v=${APP_VERSION}`; s.onload = ok; s.onerror = () => { streetP = null; s.remove(); no(); }; document.head.appendChild(s); }));
     } catch { toast("Couldn't load the street view. Check your connection and try again"); return; }
     if (LB.follow !== b.id || !streetOK()) return;
     LB.followAnimUntil = 0; await StreetLevel.open(b); streetButton();

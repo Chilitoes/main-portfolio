@@ -63,6 +63,7 @@ const GLASS = ["#b4c0c6", "#9fb0b8", "#c3cbce", "#93a6b2", "#a9b8b1", "#c9cac6",
 const KIND = ["hdb", "condo", "office", "ribbon", "mall", "factory", "school", "shophouse", "landed", "canopy", "carpark", "works", "worship", "station", "tank", "block"];
 // ---- our own data piece -> buildings, trees, walkways
 function piece(buf) {
+  if (!buf || buf.byteLength < 20 || new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "KCT1") throw new Error("not a map piece");
   const v = new DataView(buf), n = v.getUint32(4, true), nt = v.getUint32(8, true), nw = v.getUint32(12, true), u = new Uint8Array(buf), td = new TextDecoder(), out = []; let o = 20; const cols = [];
   for (let j = 0; j < 8; j++) { cols.push(u.subarray(o, o + n)); o += n; } const two = () => { const a = new Uint16Array(n); for (let i = 0; i < n; i++, o += 2) a[i] = v.getUint16(o, true); return a; }; const H = two(), M = two(), wc = u.subarray(o, o += n * 3), rc = u.subarray(o, o += n * 3), no = o; o += n * 5; const nr = u.subarray(o, o += n);
   const len = []; for (let i = 0; i < n; i++) for (let j = 0; j < nr[i]; j++, o += 2) len.push(v.getUint16(o, true)); const tot = len.reduce((a, b) => a + b, 0), X = new Float32Array(tot * 2);
@@ -74,6 +75,8 @@ function piece(buf) {
   if (o + 8 <= buf.byteLength && td.decode(u.subarray(o, o + 4)) === "LMK1") { const c = v.getUint32(o + 4, true); o += 8; for (let i = 0; i < c; i++) { const nv = v.getUint32(o, true), ni = v.getUint32(o + 4, true), b = { x: v.getUint16(o + 8, true) / 20 - 400, y: v.getUint16(o + 10, true) / 20 - 400, H: v.getUint16(o + 12, true) / 50 }; o += 16; const at = o, len = nv * 13, pad = (len + 3) & ~3; marks.push({ b, nv, ni, d: u.subarray(at, at + len), id: new Uint32Array(buf.slice(at + pad, at + pad + ni * 4)) }); o = at + pad + ni * 4; } }
   return { list: out, T, walk, marks };
 }
+// a damaged piece counts as none: that square is then built from the map tile
+const whole = (buf) => { try { return buf && piece(buf); } catch { return null; } };
 const TILES_ = [[255, 255, 255, 255], [255, 236, 226, 255], [232, 208, 200, 255], [186, 160, 152, 230], [196, 202, 208, 60], [150, 156, 166, 40], [235, 205, 180, 255]];   // roof tint, 4th = how much of the clay colour stays
 const HALF = { motorway: 7.2, trunk: 6.6, primary: 6.2, secondary: 5.4, tertiary: 4.8, minor: 3.4, service: 2.3, raceway: 4, busway: 3.6 };
 const LANES = { motorway: 4, trunk: 4, primary: 3, secondary: 3, tertiary: 2, minor: 2 };
@@ -334,16 +337,17 @@ async function pictures(url, mask, size) {
     x.drawImage(c, 0, i * c.width, c.width, c.width, 0, 0, size, size); const d = x.getImageData(0, 0, size, size).data;
     for (let p = 0; p < d.length; p += 4) d[p + 3] = a[p]; postMessage({ type: "pic", i, n: n + 1, size, data: d.buffer }, [d.buffer]);
   }
+  c.close(); m.close();
   // block-number characters, 4 x 4
   x.fillStyle = "#000"; x.fillRect(0, 0, size, size); x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = `700 ${size / 4 * .92}px system-ui, "Helvetica Neue", Arial, sans-serif`;
   [..."0123456789ABCDEF"].forEach((ch, i) => { x.save(); x.translate((i % 4 + .5) * size / 4, ((i >> 2) + .53) * size / 4); x.scale(1.18, 1); x.fillText(ch, 0, 0); x.restore(); }); const d = x.getImageData(0, 0, size, size).data; for (let p = 0; p < d.length; p += 4) d[p + 3] = d[p]; postMessage({ type: "pic", i: n, n: n + 1, size, data: d.buffer }, [d.buffer]);
 }
 // trees: colour with its outline, and shape (which way it faces, how open), 8 kinds x 5 views
-async function treePics(url, C) { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); const b = await createImageBitmap(await r.blob()), w = C * 8, h = C * 5, cv = new OffscreenCanvas(w, h * 3), x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, w, h * 3).data, n = w * h * 4, col = d.slice(0, n), shp = d.slice(n, n * 2); for (let p = 0; p < n; p += 4) col[p + 3] = d[n * 2 + p]; postMessage({ type: "trees", w, h, col: col.buffer, shp: shp.buffer }, [col.buffer, shp.buffer]); }
+async function treePics(url, C) { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); const b = await createImageBitmap(await r.blob()), w = C * 8, h = C * 5, cv = new OffscreenCanvas(w, h * 3), x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close(); const d = x.getImageData(0, 0, w, h * 3).data, n = w * h * 4, col = d.slice(0, n), shp = d.slice(n, n * 2); for (let p = 0; p < n; p += 4) col[p + 3] = d[n * 2 + p]; postMessage({ type: "trees", w, h, col: col.buffer, shp: shp.buffer }, [col.buffer, shp.buffer]); }
 if (typeof module === "undefined") onmessage = async (e) => { const m = e.data;
   try {
-    if (m.type === "pictures") { await pictures(m.url, m.mask, m.size); if (m.trees) await treePics(m.trees, m.cell); }
-    else { const [r, own_, gnd] = await Promise.all([fetch(m.url), m.own ? fetch(m.own).then((a) => a.ok ? new Response(a.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : null).catch(() => null) : null, m.gnd ? fetch(m.gnd).then(async (a) => a.ok ? createImageBitmap(await a.blob()) : null).catch(() => null) : null]); if (!r.ok) throw new Error("tile " + r.status); const b = await r.arrayBuffer(), t0 = performance.now(), o = build(b.byteLength ? mvt(b, WANT) : {}, m.x, m.y, own_ && piece(own_));
-      if (gnd) { const cv = new OffscreenCanvas(256, 512), x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(gnd, 0, 0); o.gnd = x.getImageData(0, 0, 256, 512).data.buffer; } o.stats.ms = Math.round(performance.now() - t0); postMessage({ type: "tile", id: m.id, ...o }, [o.walls, o.roofs, o.ri, o.props, o.ground, o.gi, o.trees, o.tr, ...(o.gnd ? [o.gnd] : [])]); }
+    if (m.type === "pictures") { await pictures(m.url, m.mask, m.size); if (m.trees) await treePics(m.trees, m.cell).catch(() => {}); }   // without them trees.js draws all trees itself
+    else { const [r, own_, gnd] = await Promise.all([fetch(m.url), m.own ? fetch(m.own).then((a) => a.ok ? new Response(a.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : null).catch(() => null) : null, m.gnd ? fetch(m.gnd).then(async (a) => a.ok ? createImageBitmap(await a.blob()) : null).catch(() => null) : null]); if (!r.ok) throw new Error("tile " + r.status); const b = await r.arrayBuffer(), t0 = performance.now(), o = build(b.byteLength ? mvt(b, WANT) : {}, m.x, m.y, whole(own_));
+      if (gnd) { const cv = new OffscreenCanvas(256, 512), x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(gnd, 0, 0); gnd.close(); o.gnd = x.getImageData(0, 0, 256, 512).data.buffer; } o.stats.ms = Math.round(performance.now() - t0); postMessage({ type: "tile", id: m.id, ...o }, [o.walls, o.roofs, o.ri, o.props, o.ground, o.gi, o.trees, o.tr, ...(o.gnd ? [o.gnd] : [])]); }
   } catch (err) { postMessage({ type: "error", what: m.type, id: m.id, message: String(err && err.message || err) }); } };
-else module.exports = { build, mvt, WANT, piece };
+else module.exports = { build, mvt, WANT, piece, whole };

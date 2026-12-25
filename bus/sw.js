@@ -29,6 +29,9 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes("/api/")) return;
+  // Pieces of the 3D map, about 20 MB in all: the browser's own cache keeps
+  // the ones you use and lets go of the rest.
+  if (url.pathname.includes("/city/t/") && !url.pathname.endsWith("list.json")) return;
 
   // Versioned assets (app.js?v=1.2.x, styles.css?v=…) never change for a
   // given URL, so serve them straight from cache: a version bump changes the
@@ -37,7 +40,7 @@ self.addEventListener("fetch", (e) => {
   if (url.searchParams.has("v")) {
     e.respondWith(
       caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => {
-        if (r.ok && r.type === "basic") { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+        if (r.ok && r.type === "basic") { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {}); }
         return r;
       }))
     );
@@ -54,7 +57,7 @@ self.addEventListener("fetch", (e) => {
     // fallback, masking the real asset.
     if (r.ok && r.type === "basic") {
       const copy = r.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
     }
     return r;
   });

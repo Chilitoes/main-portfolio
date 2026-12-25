@@ -225,7 +225,7 @@
   const TREE_V = `attribute vec4 aCol; attribute vec4 aKind; varying vec3 vC, vN; varying float vA;
     uniform vec4 uCam; uniform float uLeaf, uOnly;
     void main() { mat3 m = mat3(instanceMatrix); vN = normalize(m * normal); vA = aCol.a; vC = aKind.x > .5 ? instanceColor * mix(1., .5, uLeaf) : aCol.rgb; vec4 w = modelMatrix * instanceMatrix * vec4(position * mix(1., 1. - smoothstep(39.1, 46., distance((modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xy, uCam.xy)), uOnly), 1.);
-      vec3 t = (modelMatrix * instanceMatrix * vec4(0., 0., 6., 1.)).xyz; w.z *= mix(1., smoothstep(9., 24., distance(t, uCam.xyz)), uCam.w);   // a tree the camera flies past makes itself small (street.js)
+      vec3 t = (modelMatrix * instanceMatrix * vec4(0., 0., 6., 1.)).xyz; w.z *= mix(1., smoothstep(9., 24., distance(t, uCam.xyz)), uCam.w);   // a tree the camera flies past makes itself small (street-2.js)
       gl_Position = projectionMatrix * viewMatrix * w; }`;
   const TREE_F = `precision highp float; uniform float uNight; uniform vec3 uSun, uAmb, uSunC; varying vec3 vC, vN; varying float vA;
     void main() { vec3 n = normalize(vN), s = uSun; float d = clamp(dot(n, s) * .62 + .38, 0., 1.), h = n.z * .5 + .5;
@@ -343,7 +343,7 @@
       map.triggerRepaint();
     }
 
-    // At street level (street.js) the trees nearby get leaves; from above their simple shape is enough.
+    // At street level (street-2.js) the trees nearby get leaves; from above their simple shape is enough.
     function dress() {
       for (const o of T.leaves || []) T.scene.remove(o);
       T.leaves = []; const L = T.dressed = glm._leaves; if (!T.leaf) return;

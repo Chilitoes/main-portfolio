@@ -4,7 +4,7 @@
    this file paints over the flat layers with textured ground (sg-ground) and
    draws the buildings (sg-city) under the labels, trees and buses. Facades,
    roofs, ground surfaces and roof objects were modelled and rendered in
-   Blender (scripts/kerbside-3d/city_*.py -> city/); city3d-worker.js turns
+   Blender (scripts/kerbside-3d/city_*.py -> city/); city3d-worker-2.js turns
    the map's vector tiles into geometry. If anything here can't run, the old
    flat map with plain blocks stays. ?old3d=1 shows that version too.
    For Singapore, city/t/ holds data pieces of its own: real buildings, real
@@ -16,7 +16,7 @@
   const small = Math.min(screen.width, screen.height) < 600, weak = (navigator.deviceMemory || 8) < 4, MAX_TILES = weak ? 4 : small ? 7 : 14, SIZE = weak ? 256 : 512;
   const states = new WeakMap();
   let worker = null, jobs = new Map(), jobId = 0, tileUrl = null, propsP = null, piecesP = null;
-  function ask(msg, on) { if (!worker) { worker = new Worker(`city3d-worker.js?v=${V}`); worker.onmessage = (e) => { const m = e.data; if (m.type === "pic" || m.type === "trees") { for (const f of picOn) f(m); } else if (m.type === "tile") { jobs.get(m.id)?.ok(m); jobs.delete(m.id); } else if (m.type === "error") { if (m.id) { jobs.get(m.id)?.no(new Error(m.message)); jobs.delete(m.id); } else for (const f of picBad) f(new Error(m.message)); } }; worker.onerror = (e) => { for (const f of picBad) f(new Error(e.message || "worker")); }; }
+  function ask(msg, on) { if (!worker) { worker = new Worker(`city3d-worker-2.js?v=${V}`); worker.onmessage = (e) => { const m = e.data; if (m.type === "pic" || m.type === "trees") { for (const f of picOn) f(m); } else if (m.type === "tile") { jobs.get(m.id)?.ok(m); jobs.delete(m.id); } else if (m.type === "error") { if (m.id) { jobs.get(m.id)?.no(new Error(m.message)); jobs.delete(m.id); } else for (const f of picBad) f(new Error(m.message)); } }; worker.onerror = (e) => { for (const f of picBad) f(new Error(e.message || "worker")); }; }
     if (on) { msg.id = ++jobId; jobs.set(msg.id, on); } worker.postMessage(msg); }
   const picOn = new Set(), picBad = new Set();
 
@@ -212,11 +212,13 @@
 
   class City {
     constructor(glm) { this.glm = glm; this.map = glm._gl; this.tiles = new Map(); this.focus = null; this.fk = 0; this.gl = null; this.ready = false; this.dead = false; this.busy = 0; this.t = 0; this.fade = 0; this.cut = 0;
-      const m = this.map; this.onPic = (p) => { (this.pics ||= []).push(p); m.triggerRepaint(); }; this.onBad = (e) => this.fail(e); picOn.add(this.onPic); picBad.add(this.onBad);
+      const m = this.map; this.had = new Set(); this.onPic = (p) => { const k = p.type + (p.i ?? ""); if (this.had.has(k)) return; this.had.add(k); /* another map asked for them */ (this.pics ||= []).push(p); m.triggerRepaint(); }; this.onBad = (e) => this.fail(e); picOn.add(this.onPic); picBad.add(this.onBad);
       m.on("style.load", () => this.addLayers()); m.on("move", () => this.want()); m.on("moveend", () => this.want()); m.on("remove", () => this.stop());
-      m.getCanvas().addEventListener("webglcontextrestored", () => { for (const t of this.tiles.values()) t.gone = true; this.tiles.clear(); this.gl = null; this.win = this.nsh = this.fbo = null; this.ready = false; this.pics = null; this.fade = 0; this.hid = false; this.begin(); });
+      m.getCanvas().addEventListener("webglcontextrestored", () => { for (const t of this.tiles.values()) t.gone = true; this.tiles.clear(); this.gl = null; this.win = this.nsh = this.fbo = null; this.tex = this.leaf = null; this.full = false; this.got = 0; this.had.clear(); this.ready = false; this.pics = null; this.fade = 0; this.hid = false; this.begin(); });
       this.begin(); }
-    stop() { this.dead = true; picOn.delete(this.onPic); picBad.delete(this.onBad); this.tiles.clear(); }
+    stop() { this.dead = true; picOn.delete(this.onPic); picBad.delete(this.onBad); this.drop(); this.tiles.clear(); this.pics = null; }
+    // give everything back to the graphics card
+    drop() { const gl = this.gl; if (!gl || gl.isContextLost()) return; for (const t of this.tiles.values()) this.free(t); for (const x of [this.tex, ...(this.leaf || []), this.nsh?.sh]) if (x) gl.deleteTexture(x); if (this.fbo) gl.deleteFramebuffer(this.fbo); for (const k of this.kinds || []) { gl.deleteBuffer(k.vb); gl.deleteBuffer(k.ib); } for (const p of Object.values(this.P || {})) { gl.deleteProgram(p.p); for (const h of p.p.sh || []) gl.deleteShader(h); } this.tex = this.leaf = this.nsh = this.fbo = null; this.kinds = []; }
     fail(e) { if (this.dead) return; console.info("3D city off:", e && e.message || e); this.stop(); this.show(true); for (const [id, v] of this.lines || []) try { this.map.setPaintProperty(id, "line-opacity", v ?? null); } catch {} for (const l of ["sg-city", "sg-dusk", "sg-ground"]) try { if (this.map.getLayer(l)) this.map.removeLayer(l); } catch {} }
     async begin() { if (this.dead) return; if (this.map.getZoom() < MIN_Z) { this.map.once("moveend", () => this.begin()); return; }
       try { ask({ type: "pictures", url: `city/town-${SIZE}.webp?v=${V}`, mask: `city/town-mask.webp?v=${V}`, size: SIZE, trees: `city/trees-${small || weak ? 128 : 256}.webp?v=${V}`, cell: small || weak ? 128 : 256 }); piecesP ||= fetch(`city/t/list.json?v=${V}`).then((r) => r.ok ? r.json() : []).then((l) => new Set(l)).catch(() => new Set()); this.pieces = await piecesP; propsP ||= fetch(`city/props.json?v=${V}`).then((r) => { if (!r.ok) throw new Error("props " + r.status); return r.json(); }); this.propData = await propsP;
@@ -224,7 +226,7 @@
       if (this.map.isStyleLoaded() || this.map.getLayer("background")) this.addLayers(); this.want(); }
     show(on) { const m = this.map, L = "building-3d"; if (!m.getLayer(L)) return; if (!on && !this.hid) { this.op ??= m.getPaintProperty(L, "fill-extrusion-opacity"); m.setPaintProperty(L, "fill-extrusion-opacity", 0); this.hid = true; } else if (!on && performance.now() - (this.chk || 0) > 500) { this.chk = performance.now(); if (m.getPaintProperty(L, "fill-extrusion-opacity") !== 0) m.setPaintProperty(L, "fill-extrusion-opacity", 0); } else if (on && this.hid) { m.setPaintProperty(L, "fill-extrusion-opacity", this.op ?? .6); this.hid = false; } }
     addLayers() { const m = this.map; if (this.dead || !this.propData || !m.getLayer("background")) return; this.hid = false; const at = m.getLayer("building-3d") ? "building-3d" : undefined, self = this, low = m.getStyle().layers.find((l) => /^tunnel_.*rail$/.test(l.id) || l.id === "building-3d")?.id;
-      const mk = (id, mode, fn) => ({ id, type: "custom", renderingMode: mode, onAdd(_, gl) { if (self.gl !== gl) try { self.init(gl); } catch (e) { setTimeout(() => self.fail(e)); } }, render(gl, args) { if (self.gl && !self.dead) fn(gl, args?.defaultProjectionData?.mainMatrix || args); } });
+      const mk = (id, mode, fn) => ({ id, type: "custom", renderingMode: mode, onAdd(_, gl) { if (self.gl !== gl) try { self.init(gl); } catch (e) { setTimeout(() => self.fail(e)); } }, render(gl, args) { if (self.dead) return; if (self.gl !== gl) try { self.init(gl); } catch (e) { setTimeout(() => self.fail(e)); return; } fn(gl, args?.defaultProjectionData?.mainMatrix || args); } });
       if (!m.getLayer("sg-ground")) m.addLayer(mk("sg-ground", "2d", (gl, M) => self.drawGround(gl, M)), low);
       if (!m.getLayer("sg-city")) m.addLayer(mk("sg-city", "3d", (gl, M) => self.drawCity(gl, M)), at);
       // names of streets and rivers lie on the ground: buildings stand in front of them
@@ -258,8 +260,8 @@
       out.sort((p, q) => p[0] - q[0]); this.near = out.slice(0, this.level ? Math.min(4, MAX_TILES) : MAX_TILES).map(([, x, y]) => x + "/" + y); this.load(); }
     load() { const cap = small ? 1 : 2; for (const id of this.near) { if (this.busy >= cap) break; if (this.tiles.has(id)) continue; const [x, y] = id.split("/").map(Number), t = { id, x, y, state: "load" }; this.tiles.set(id, t); this.busy++;
         ask({ type: "tile", url: this.url.replace("{z}", Z).replace("{x}", x).replace("{y}", y), x, y, own: this.pieces?.has(id) ? new URL(`city/t/${x}-${y}.bin.gz?v=${V}`, location.href).href : null, gnd: this.pieces?.has(id) ? new URL(`city/t/${x}-${y}.webp?v=${V}`, location.href).href : null }, { ok: (d) => { this.busy--; if (this.dead || t.gone) return; t.d = d; t.state = "up"; this.map.triggerRepaint(); this.load(); }, no: () => { this.busy--; t.state = "bad"; setTimeout(() => { if (this.tiles.get(id) === t) this.tiles.delete(id); this.want(); }, 5000); this.load(); } }); }
-      const keep = new Set(this.near); if (this.tiles.size > MAX_TILES + 4) for (const [id, t] of this.tiles) if (!keep.has(id) && t.state === "on" && this.tiles.size > MAX_TILES + 3) { this.free(t); this.tiles.delete(id); } }
-    free(t) { const gl = this.gl; if (!gl || !t.b) return; for (const b of Object.values(t.b)) gl.deleteBuffer(b); for (const v of Object.values(t.v)) if (v) gl.deleteVertexArray(v); if (t.sh) gl.deleteTexture(t.sh); if (t.ur) gl.deleteTexture(t.ur); t.gone = true; }
+      const keep = new Set(this.near); if (this.tiles.size > MAX_TILES + 4) for (const [id, t] of this.tiles) if (!keep.has(id) && (t.state === "on" || t.state === "up") && this.tiles.size > MAX_TILES + 3) { this.free(t); this.tiles.delete(id); } }
+    free(t) { const gl = this.gl; t.gone = true; t.d = null; if (!gl || !t.b) return; for (const b of Object.values(t.b)) gl.deleteBuffer(b); for (const v of Object.values(t.v || {})) if (v) gl.deleteVertexArray(v); if (t.sh) gl.deleteTexture(t.sh); if (t.ur) gl.deleteTexture(t.ur); }
     // send one tile's buffers to the graphics card, one piece per frame
     upload() { const gl = this.gl; for (const id of this.near || []) { const t = this.tiles.get(id); if (!t || t.state !== "up") continue; const d = t.d, A = gl.ARRAY_BUFFER, E = gl.ELEMENT_ARRAY_BUFFER; t.step = (t.step || 0) + 1; t.b ||= {}; t.v ||= {};
         if (t.step === 1) { t.b.ground = this.buf(A, d.ground); t.b.gi = this.buf(E, new Uint8Array(d.gi)); }
