@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.8.1";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -1174,6 +1174,7 @@ function switchView(name) {
   });
   document.querySelectorAll(".view").forEach((v) =>
     v.classList.toggle("active", v.id === `view-${name}`));
+  if (mapMode) _setSheetH(_sheetSnaps()[_sheetSnapName]);   // the panel fits under this tab's own search bar
   if (name === "saved") { renderSaved(); window.SavedMap?.enter(); _cpLoadSaved(); _mrtLoadSaved(); }
   if (name === "data") loadData();
   if (name === "arrivals") { setTimeout(() => { _arrMap?.invalidateSize(); _arrSyncPins(); }, 60); if (!S.stop && window.LiveBuses?._state.mode !== "nearby") setTimeout(_liveNearby, 0); }
@@ -4963,14 +4964,18 @@ function _setSheetH(px) {
 function _sheetSnaps() {
   const sheet  = document.querySelector(".view.active .arr-sheet") || document.querySelector(".arr-sheet");
   const search = document.querySelector(".view.active .arr-search-wrap") || document.querySelector(".arr-search-wrap");
-  const bottomY = sheet ? sheet.getBoundingClientRect().bottom : innerHeight;
-  const searchBottom = search ? search.getBoundingClientRect().bottom : 80;
+  // On a tab without a search bar, or while its suggestions hide the Bus / MRT / Parking switch, it can't be
+  // measured: use the last real position, so the panel never ends up under it.
+  const bottomY = sheet?.offsetHeight ? sheet.getBoundingClientRect().bottom : innerHeight;
+  if (search?.querySelector(".map-modes")?.offsetHeight) _searchBottom = search.getBoundingClientRect().bottom;
+  const searchBottom = _searchBottom;
   const min = Math.round(innerHeight * 0.22);
   const mid = Math.round(innerHeight * 0.46);
   const max = Math.max(mid + 1, Math.round(bottomY - searchBottom - 12));
   return { min, mid, max };
 }
 let _sheetSnapName = "mid";
+let _searchBottom = 106;   // the bar and the switch under it, until the first real measurement
 function _snapSheet(name) {
   const s = _sheetSnaps();
   _sheetSnapName = name in s ? name : "mid";
