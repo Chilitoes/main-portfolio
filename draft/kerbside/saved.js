@@ -84,7 +84,7 @@
   function mark() {
     const i = index(); [...dots.children].forEach((d, k) => d.classList.toggle("on", k === i));
     [...rail.children].forEach((t, k) => { t.classList.toggle("on", k === i); if (k === i) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });
-    const t = rail.children[i]; if (t && rail.scrollHeight > rail.clientHeight) rail.scrollTo({ top: t.offsetTop - rail.clientHeight / 2 + t.offsetHeight / 2, behavior: calm.matches ? "auto" : "smooth" });
+    const t = rail.children[i]; if (t && rail.scrollHeight > rail.clientHeight) rail.scrollTo({ top: (i - 1) * t.offsetHeight, behavior: calm.matches ? "auto" : "smooth" });
     [...pager.children].forEach((c, k) => { c.inert = k !== i; }); pins.forEach((q) => q.el(q.key === key)); fit();
   }
   // Lists scroll only when the panel is all the way up; before that a finger moves the panel.

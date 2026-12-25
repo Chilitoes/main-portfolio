@@ -5543,8 +5543,8 @@ function _isDark() {
   return t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
-// The 3D map also turns dark after sunset (sky.js), whatever the theme is.
-function _mapDark() { return _isDark() || !!window.SgSky?.nightMap(); }
+// The 3D map follows the real sun (sky.js), whatever the theme is: bright by day, dark after sunset. With "Real sky" off it follows the theme.
+function _mapDark() { return window.SgSky?.on ? SgSky.nightMap() : _isDark(); }
 window.SgSky?.sub(() => {
   _syncTileTheme();
   _sgGLMaps.forEach((m) => { SgSky.back(m._el, m._gl.getBearing()); window.City3D?.state(m._gl)?.dusk?.(); m._gl.triggerRepaint(); });

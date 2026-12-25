@@ -3288,15 +3288,20 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 /* ── Side rail (screens with a status column on the right, e.g. iPhone Duo).
    Turned on by app.js only when iOS gives the app that column. ── */
 .stg-screen { font-size: .7rem; font-variant-numeric: tabular-nums; text-align: right; }
-:root.rail-right { --nav-h: 0px; --rail-w: env(safe-area-inset-right, 0px); }
+:root.rail-right {
+  --nav-h: 0px; --rail-w: env(safe-area-inset-right, 0px);
+  /* One even step down the whole column, on every page: the menu (4) and then the saved places (3 or more, saved.js). */
+  --rail-top: calc(env(safe-area-inset-top) + 246px);
+  --rail-step: clamp(54px, calc((100dvh - var(--rail-top) - env(safe-area-inset-bottom) - 10px) / 7), 72px);
+}
 .rail-right .bottomnav {
-  top: calc(env(safe-area-inset-top) + 250px); bottom: auto; left: auto; right: 0;
-  width: var(--rail-w); padding: 0; gap: 14px;
+  top: var(--rail-top); bottom: auto; left: auto; right: 0;
+  width: var(--rail-w); padding: 0; gap: 0;
   flex-direction: column; align-items: center; justify-content: flex-start;
   background: none; border: none;
 }
 .rail-right .nav-item {
-  flex: none; width: calc(var(--rail-w) - 6px); height: 54px; max-width: none; padding: 0;   /* "Checkpoints" is wider than a 54 px circle */
+  flex: none; width: calc(var(--rail-w) - 6px); height: var(--rail-step); max-width: none; padding: 0;   /* "Checkpoints" is wider than a 54 px circle */
 }
 .rail-right .nav-item::before { display: none; }
 .rail-right .nav-item.active { background: none; }
@@ -3408,6 +3413,8 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 
 /* Light theme over a night map (sky.js): the see-through panels turn nearly solid, so their text stays readable. */
 html[data-theme="light"][data-sky="dusk"] { --glass: rgba(247, 247, 250, .88); --glass-strong: rgba(255, 255, 255, .93); }
+/* And the other way round: dark theme over a daylight map. Smoked glass: the map still shows, the text stays readable. */
+html[data-theme="dark"][data-sky="day"] { --glass: rgba(24, 25, 28, .74); --glass-strong: rgba(24, 25, 28, .56); --glass-line: rgba(255, 255, 255, .12); --ink-3: #a4a4ab; }
 
 /* Opened from the Apps page: the app's icon there grows over the screen in this app's colour, then the app
    appears. The same block is in every app; the other half is apps/open.js. index.html opts in with an inline
@@ -3474,14 +3481,17 @@ html[data-theme="light"][data-sky="dusk"] { --glass: rgba(247, 247, 250, .88); -
 /* The status column of an iPhone Duo: below the menu, every saved place with its next time. */
 .rail-right #view-saved .sv-dots { height: 12px; visibility: hidden; }
 .rail-right #view-saved .sv-rail {
-  position: fixed; right: 0; bottom: calc(env(safe-area-inset-bottom) + 6px); z-index: 20; width: var(--rail-w);
-  top: calc(env(safe-area-inset-top) + 250px + 4 * 54px + 3 * 14px + 12px);
-  display: flex; flex-direction: column; gap: 4px; padding: 8px 4px 0; border-top: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
+  display: block; position: fixed; right: 0; z-index: 20; width: var(--rail-w); padding: 0 5px;
+  top: calc(var(--rail-top) + 4 * var(--rail-step)); bottom: calc(env(safe-area-inset-bottom) + 10px);
+  overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain;
 }
 .rail-right #view-saved .sv-rail::-webkit-scrollbar { display: none; }
-.sv-tile { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 46px; padding: 4px 6px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; }
-.sv-tile span { font-size: .72rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sv-tile em, .sv-tile i { font-style: normal; } .sv-tile em { font-size: .88rem; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sv-tile b { font-weight: 700; color: var(--ink); } .sv-tile i { font-weight: 700; }
-.sv-tile.on { background: var(--surface-2); color: var(--ink); }
+/* Built like a menu button: the time where the icon is, the name where the label is. */
+.sv-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: var(--rail-step); padding: 0 2px; border: 0; background: none; color: var(--ink-3); font: inherit; text-align: center; cursor: pointer; scroll-snap-align: start; position: relative; }
+.sv-tile::before { content: ""; position: absolute; inset: 4px 0; border-radius: 12px; }
+.sv-tile > * { position: relative; z-index: 1; max-width: 100%; }
+.sv-tile em { order: -1; font-style: normal; font-size: .88rem; letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sv-tile b { font-weight: 700; color: var(--ink); } .sv-tile i { font-style: normal; font-weight: 700; }
+.sv-tile span { font-size: 11px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-tile.on { color: var(--ink); } .sv-tile.on::before { background: var(--surface-2); }
 @media (min-width: 720px) and (orientation: landscape) { .sv-sheet { padding: 16px 0 6px; } }
