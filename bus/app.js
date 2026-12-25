@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.7.3";
+const APP_VERSION = "1.8.0";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -336,6 +336,8 @@ function syncAccountUI() {
     ? `Synced to ${displayName()}'s account · monitored 24/7 for sharper predictions`
     : "";
   $("nav-data-btn")?.classList.toggle("hidden", !admin);
+  document.documentElement.classList.toggle("rail-admin", !!admin);
+  window.DuoRail?.refresh();
   if (S.view === "data" && !admin) switchView("arrivals");
   _updateSettingsUI();
 }
@@ -362,6 +364,7 @@ function _syncSideRail() {
   const upright = innerHeight > innerWidth;
   const on = upright && sa.r >= 56 && sa.l < 20;
   document.documentElement.classList.toggle("rail-right", on);
+  window.DuoRail?.refresh();
 }
 addEventListener("resize", () => setTimeout(_syncSideRail, 50));
 addEventListener("orientationchange", () => setTimeout(_syncSideRail, 300));
@@ -1050,6 +1053,7 @@ function afterFavsChanged() {
   renderChips();
   syncSaveBtn();
   if (S.view === "saved") renderSaved();
+  window.DuoRail?.syncSaved();
 }
 
 function syncSaveBtn() {
@@ -1157,6 +1161,7 @@ function switchView(name) {
     const from = _modeMap(S.view);
     if (from) { const c = from.getCenter(); _carryCam = { lat: c.lat, lng: c.lng, zoom: from.getZoom() }; }
   }
+  if (S.view === "saved" && name !== "saved") window.SavedMap?.leave();   // before the next view: it gives the map back
   S.view = name;
   const mapMode = _isMapView(name);
   if (mapMode) { try { localStorage.setItem(MAP_MODE_KEY, name); } catch {} }
@@ -1169,13 +1174,14 @@ function switchView(name) {
   });
   document.querySelectorAll(".view").forEach((v) =>
     v.classList.toggle("active", v.id === `view-${name}`));
-  if (name === "saved") { renderSaved(); _cpLoadSaved(); _mrtLoadSaved(); }
+  if (name === "saved") { renderSaved(); window.SavedMap?.enter(); _cpLoadSaved(); _mrtLoadSaved(); }
   if (name === "data") loadData();
   if (name === "arrivals") { setTimeout(() => { _arrMap?.invalidateSize(); _arrSyncPins(); }, 60); if (!S.stop && window.LiveBuses?._state.mode !== "nearby") setTimeout(_liveNearby, 0); }
   if (name === "settings") _updateSettingsUI();
   if (name === "checkpoint") loadCheckpoint();
   if (name === "carpark") { _cpInit(); _cpLoadSaved(); }
   if (name === "mrt") { _mrtInit(); _mrtLoadSaved(); }
+  window.DuoRail?.syncView();
   // A map that already exists jumps to the carried view; a new one is created there (see _cpInit/_mrtInit).
   const to = _carryCam && _modeMap(name);
   if (to) {
@@ -1297,6 +1303,7 @@ function loadCheckpoint(force = false) {
   api("/api/checkpoint/traffic")
     .then((data) => {
       _cpData = data;
+      window.DuoRail?.syncCp();
       hide($("cp-loading"));
       _renderCheckpoint(data);
       loadCpBus();
@@ -1605,6 +1612,7 @@ document.querySelectorAll(".cp-tab").forEach((btn) => {
   btn.addEventListener("click", () => {
     _cpTab = btn.dataset.cp;
     document.querySelectorAll(".cp-tab").forEach((b) => b.classList.toggle("active", b === btn));
+    window.DuoRail?.syncCp();
     document.querySelectorAll(".cp-panel").forEach((p) =>
       p.classList.toggle("hidden", p.id !== `cp-panel-${_cpTab}`));
   });
@@ -3124,6 +3132,7 @@ async function loadStop(code) {
   clearInterval(S.refreshTmr);
   clearInterval(S.tickTmr);
   S.stop = code;
+  window.DuoRail?.syncView();
   hideAc();
   hide($("arrivals-error"));
   hide($("no-services"));
@@ -3578,37 +3587,9 @@ async function loadModelInfo() {
 function renderSaved() {
   syncAccountUI();
 
-  if (!S.token) {
-    show($("saved-auth-prompt"));
-    hide($("saved-content"));
-    return;
-  }
-  hide($("saved-auth-prompt"));
-  show($("saved-content"));
-
-  // Stops section
-  if (!S.favs.length) {
-    show($("saved-empty"));
-    $("saved-list").innerHTML = "";
-  } else {
-    hide($("saved-empty"));
-    $("saved-list").innerHTML = S.favs.map((f) => `
-      <div class="saved-card" data-code="${esc(f.code)}">
-        <div class="saved-card-top">
-          <div>
-            <div class="saved-name">${esc(f.description || "Bus stop")} <span class="stop-code">${esc(f.code)}</span></div>
-            <div class="saved-road">${esc(f.road_name || "")}</div>
-          </div>
-          <button class="saved-remove" data-remove="${esc(f.code)}" aria-label="Remove">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-        <div class="saved-previews" data-preview="${esc(f.code)}">
-          <span class="preview-loading">loading arrivals…</span>
-        </div>
-      </div>`).join("");
-    loadSavedPreviews();
-  }
+  window.SavedMap?.render();   // the panel over the map (saved.js)
+  $("saved-auth-prompt").classList.toggle("hidden", !!S.token);
+  if (!S.token) return;
 
   // Journeys section
   if (!S.savedJourneys.length) {
@@ -3642,42 +3623,6 @@ function renderSavedJourneyCard(j) {
       </div>
     </div>`;
 }
-
-async function loadSavedPreviews() {
-  const targets = S.favs.slice(0, 8);
-  await Promise.allSettled(targets.map(async (f) => {
-    const box = document.querySelector(`[data-preview="${CSS.escape(f.code)}"]`);
-    if (!box) return;
-    try {
-      const d = await api(`/api/arrivals/${f.code}`);
-      const top = (d.services || []).slice(0, 4);
-      box.innerHTML = top.length
-        ? top.map((svc) => {
-            const s = secsUntil(parseUTC(svc.buses[0]?.api_arrival));
-            const due = s !== null && s < DUE_SECS;
-            return `<span class="preview-pill"><b>${esc(svc.service_no)}</b>
-              <span class="pv-min ${due ? "due" : ""}">${fmtMin(s)}${due ? "" : "m"}</span></span>`;
-          }).join("")
-        : `<span class="preview-loading">no buses right now</span>`;
-    } catch {
-      box.innerHTML = `<span class="preview-loading">unavailable</span>`;
-    }
-  }));
-}
-
-$("saved-list").addEventListener("click", (e) => {
-  const rm = e.target.closest("[data-remove]");
-  if (rm) {
-    showConfirm("Remove this saved stop?", "Remove", () => {
-      removeFav(rm.dataset.remove);
-      if (S.stop === rm.dataset.remove) syncSaveBtn();
-      toast("Removed");
-    });
-    return;
-  }
-  const card = e.target.closest(".saved-card");
-  if (card) loadStop(card.dataset.code);
-});
 
 $("saved-journeys-list").addEventListener("click", (e) => {
   const rm = e.target.closest("[data-sj-remove]");
@@ -5042,7 +4987,7 @@ addEventListener("resize", () => {
   _sheetResizeTimer = setTimeout(() => _snapSheet(_sheetSnapName), 120);
 });
 function _initSheetDrag() {
-  document.querySelectorAll(".arr-sheet").forEach(_initOneSheetDrag);
+  document.querySelectorAll(".arr-sheet:not(.sv-sheet)").forEach(_initOneSheetDrag);   // Saved has its own (saved.js)
   _snapSheet("mid");
 }
 function _initOneSheetDrag(sheet) {
@@ -5114,7 +5059,8 @@ function _swapArrTiles() {}
 function _arrShowMyLocation(lat, lng) {
   _arrUserLL = { lat, lng };
   if (!_arrMap) return;
-  _arrMap.setView([lat, lng], Math.max(_arrMap.getZoom(), 16));
+  if (window.SavedMap?.on) SavedMap.home(lat, lng);   // the map is lent to the Saved tab: go there afterwards
+  else _arrMap.setView([lat, lng], Math.max(_arrMap.getZoom(), 16));
   if (_arrLocMarker) _arrLocMarker.remove();
   _arrLocMarker = SGL.circleMarker([lat, lng], {
     radius: 8, color: "#fff", fillColor: "#3b82f6", fillOpacity: 1, weight: 2.5,
@@ -5183,6 +5129,7 @@ async function _loadArrStops(lat, lng, hasLoc = _arrHasLocation) {
     if (seq !== _arrLoadSeq) return;
     const stops = d.results || [];
     _arrLastStops = stops;
+    window.DuoRail?.syncNearby();
     _arrAddPins(stops);
     _renderArrNearbyList(stops, hasLoc);
     _liveNearby();
@@ -5300,6 +5247,7 @@ function arrBack() {
   clearInterval(S.refreshTmr);
   clearInterval(S.tickTmr);
   S.stop = null;
+  window.DuoRail?.syncView();
   S.stopInfo = null;
   S.stats = null;
   _arrClearHighlight();
@@ -5605,8 +5553,8 @@ function _isDark() {
   return t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
-// The 3D map also turns dark after sunset (sky.js), whatever the theme is.
-function _mapDark() { return _isDark() || !!window.SgSky?.nightMap(); }
+// The 3D map follows the real sun (sky.js), whatever the theme is: bright by day, dark after sunset. With "Real sky" off it follows the theme.
+function _mapDark() { return window.SgSky?.on ? SgSky.nightMap() : _isDark(); }
 window.SgSky?.sub(() => {
   _syncTileTheme();
   _sgGLMaps.forEach((m) => { SgSky.back(m._el, m._gl.getBearing()); window.City3D?.state(m._gl)?.dusk?.(); m._gl.triggerRepaint(); });
@@ -6724,11 +6672,8 @@ function _cpRenderSaved() {
     tabSec.classList.toggle("hidden", !rows.length);
     $("cp-saved-list").innerHTML = rows.map((c) => _cpRow(c)).join("");
   }
-  const savedTab = $("saved-cp-list");
-  if (savedTab) {
-    $("saved-cp-empty").classList.toggle("hidden", !!rows.length);
-    savedTab.innerHTML = rows.map((c) => _cpRow(c, { removable: true })).join("");
-  }
+  window.SavedMap?.render();
+  window.DuoRail?.syncSaved();
   if (CP.sel) _cpSyncSaveBtn();
 }
 
@@ -6830,20 +6775,16 @@ $("cp-saved-list").addEventListener("click", (e) => {
 $("cp-card").addEventListener("click", (e) => {
   if (e.target.closest("#cp-save-btn") && CP.sel) _cpToggleSave(CP.sel);
 });
-// Saved tab: tap opens it in the Carpark tab; × unsaves.
-$("saved-cp-list").addEventListener("click", (e) => {
-  const rm = e.target.closest("[data-cp-unsave]");
-  if (rm) { e.stopPropagation(); _cpToggleSave(rm.dataset.cpUnsave); return; }
-  const it = e.target.closest("[data-cp]");
-  if (!it) return;
+// From the Saved tab: open it on the Parking map.
+function _cpOpenSaved(id) {
   switchView("carpark");
   const open = () => {
-    const cp = CP.items.get(it.dataset.cp);
+    const cp = CP.items.get(id);
     if (cp?.lat != null) _cpMap.setView([cp.lat, cp.lng], 17);
-    _cpOpen(it.dataset.cp);
+    _cpOpen(id);
   };
   if (_cpMap) open(); else _cpMapP?.then(() => setTimeout(open, 100));
-});
+}
 $("cp-refresh").addEventListener("click", () => _cpLocate(true));
 $("cp-locate-btn").addEventListener("click", () => _cpLocate(true));
 
@@ -7148,40 +7089,16 @@ async function _mrtLoadSaved() {
   _mrtRenderSaved();
 }
 
-// Saved stations show at the top of the MRT map list and in the Saved tab;
-// the Saved tab rows also preview each direction's next train.
+// Saved stations show at the top of the MRT map list and in the Saved tab.
 function _mrtRenderSaved() {
   const tabSec = $("mrt-saved");
   if (tabSec) {
     tabSec.classList.toggle("hidden", !MRT.saved.length);
     $("mrt-saved-list").innerHTML = MRT.saved.map((st) => _mrtRow(st)).join("");
   }
-  const list = $("saved-mrt-list");
-  if (list) {
-    $("saved-mrt-empty").classList.toggle("hidden", !!MRT.saved.length);
-    list.innerHTML = MRT.saved.map((st) => _mrtRow(st, { removable: true })).join("");
-    if (S.view === "saved") _mrtLoadPreviews();
-  }
+  window.SavedMap?.render();
+  window.DuoRail?.syncSaved();
   _mrtSyncSaveBtn();
-}
-
-async function _mrtLoadPreviews() {
-  await Promise.all(MRT.saved.map(async (st) => {
-    try {
-      const d = await api(`/api/mrt/station/${encodeURIComponent(st.name)}`);
-      const parts = [];
-      d.lines.forEach((l) => {
-        if (!l.timetable) { parts.push(`${l.code} every ${l.frequency.min}–${l.frequency.max} min`); return; }
-        l.directions.filter((x) => x.kind === "main").forEach((x) => {
-          const tr = _mrtTrains(l, x);
-          parts.push(`→ ${x.to} ${tr ? (tr.next[0] - tr.now <= 0 ? "now" : `${tr.next[0] - tr.now} min`) : "ended"}`);
-        });
-      });
-      document.querySelectorAll(`[data-mrt-preview="${CSS.escape(st.name)}"]`).forEach((el) => {
-        el.textContent = parts.join(" · ");
-      });
-    } catch { /* keep the line names */ }
-  }));
 }
 
 function _mrtSyncSaveBtn() {
@@ -7217,20 +7134,16 @@ $("mrt-card").addEventListener("click", (e) => {
   if (e.target.closest("#mrt-save-btn") && MRT.sel) _mrtToggleSave(MRT.sel);
 });
 $("mrt-saved-list").addEventListener("click", (e) => { const it = e.target.closest("[data-mrt]"); if (it) _mrtOpen(it.dataset.mrt); });
-// Saved tab: tap opens the station in MRT mode; × unsaves.
-$("saved-mrt-list").addEventListener("click", (e) => {
-  const rm = e.target.closest("[data-mrt-unsave]");
-  if (rm) { e.stopPropagation(); _mrtToggleSave(rm.dataset.mrtUnsave); return; }
-  const it = e.target.closest("[data-mrt]");
-  if (!it) return;
+// From the Saved tab: open the station on the MRT map.
+function _mrtOpenSaved(name) {
   switchView("mrt");
   const open = () => {
-    const st = MRT.saved.find((x) => x.name === it.dataset.mrt);
+    const st = MRT.saved.find((x) => x.name === name);
     if (st?.lat != null) _mrtMap.setView([st.lat, st.lng], 16);
-    _mrtOpen(it.dataset.mrt);
+    _mrtOpen(name);
   };
   if (_mrtMap) open(); else _mrtMapP?.then(() => setTimeout(open, 100));
-});
+}
 
 // Search — the station list is small and static, so it's filtered locally.
 $("mrt-input").addEventListener("input", async (e) => {

@@ -42,12 +42,13 @@
     if (dir[0] * want[0] + dir[1] * want[1] + dir[2] * want[2] < Math.cos(1.5 * RAD) || (want === REST && dir !== REST)) { dir = want; no++; }
     const fog = mix(c.fog, NFOG, c.night), full = { amb: c.amb, sunC: c.sun, fog, h: c.h, z: c.z, glow: c.glow, night: c.night, az, sun: dir, no, lit: at(LIT, hour), dusk: ss(20, 0, alt) };
     light = full;
-    dark = { ...full, amb: DAY.amb, sunC: DAY.sun, fog: NFOG, night: 1, sun: REST, no: -1, lit: c.night > .5 ? full.lit : 1, glow: c.night > .02 ? c.glow.map((v) => v * .6) : [0, 0, 0] };
+    // Dark theme: the same daylight as everyone. Only once it is fully night does it keep its own, slightly softer night light.
+    const k = ss(.7, 1, c.night); dark = { ...full, amb: mix(c.amb, DAY.amb, k), sunC: mix(c.sun, DAY.sun, k), glow: c.glow.map((v) => v * (1 - .4 * k)) };
     const flip = nightMap ? c.night > .38 : c.night > .46, key = [alt.toFixed(2), full.lit.toFixed(2)].join(), was = nightMap; nightMap = flip;
     if (key !== last || flip !== was) { last = key; tell(); }
   }
-  // light theme over a dark map: panels turn nearly solid (styles.css)
-  const panels = () => { const r = document.documentElement; if (on && light.night > .1 && !themeDark()) r.dataset.sky = "dusk"; else delete r.dataset.sky; };
+  // light theme over a dark map, or dark theme over a bright one: panels let less of it through (styles.css)
+  const panels = () => { const r = document.documentElement, d = themeDark(); if (on && !d && light.night > .1) r.dataset.sky = "dusk"; else if (on && d && !nightMap) r.dataset.sky = "day"; else delete r.dataset.sky; };
   const tell = () => { panels(); for (const f of subs) try { f(); } catch (e) { console.warn("sky", e); } };
   const flat = (night) => ({ amb: DAY.amb, sunC: DAY.sun, fog: night ? NFOG : DAY.fog, h: DAY.h, z: DAY.z, glow: DAY.glow, night, az: [-1, 0], sun: REST, no: -1, lit: 1, dusk: 0 });
   const themeDark = () => { const t = document.documentElement.dataset.theme; return t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches); };

@@ -3288,15 +3288,28 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 /* ── Side rail (screens with a status column on the right, e.g. iPhone Duo).
    Turned on by app.js only when iOS gives the app that column. ── */
 .stg-screen { font-size: .7rem; font-variant-numeric: tabular-nums; text-align: right; }
-:root.rail-right { --nav-h: 0px; --rail-w: env(safe-area-inset-right, 0px); }
+:root.rail-right {
+  --nav-h: 0px; --rail-w: env(safe-area-inset-right, 0px);
+  --rail-nav: 4;
+  /* Right below the iPhone Duo clock + battery/signal ring (ends at ~147 CSS px; safe-area-inset-top is 0). */
+  --rail-top: calc(env(safe-area-inset-top) + 158px);
+  /* One even step down the whole column: 4 nav + 4 tiles (or 5 nav + 3 tiles for admin) fit in 678 px. */
+  --rail-step: clamp(52px, calc((100dvh - var(--rail-top) - env(safe-area-inset-bottom) - 10px) / 8), 66px);
+}
+:root.rail-right.rail-admin { --rail-nav: 5; }
 .rail-right .bottomnav {
-  top: calc(env(safe-area-inset-top) + 250px); bottom: auto; left: auto; right: 0;
-  width: var(--rail-w); padding: 0; gap: 14px;
+  top: var(--rail-top); bottom: auto; left: auto; right: 0;
+  width: var(--rail-w); padding: 0; gap: 0;
   flex-direction: column; align-items: center; justify-content: flex-start;
   background: none; border: none;
 }
+.rail-right:not([data-rail="off"]) .bottomnav::after {
+  content: ""; position: absolute; left: 50%; bottom: 0;
+  width: 28px; height: 1px; transform: translateX(-50%);
+  background: var(--line); opacity: .75; pointer-events: none;
+}
 .rail-right .nav-item {
-  flex: none; width: calc(var(--rail-w) - 6px); height: 54px; max-width: none; padding: 0;   /* "Checkpoints" is wider than a 54 px circle */
+  flex: none; width: calc(var(--rail-w) - 6px); height: var(--rail-step); max-width: none; padding: 0;   /* "Checkpoints" is wider than a 54 px circle */
 }
 .rail-right .nav-item::before { display: none; }
 .rail-right .nav-item.active { background: none; }
@@ -3408,6 +3421,8 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 
 /* Light theme over a night map (sky.js): the see-through panels turn nearly solid, so their text stays readable. */
 html[data-theme="light"][data-sky="dusk"] { --glass: rgba(247, 247, 250, .88); --glass-strong: rgba(255, 255, 255, .93); }
+/* And the other way round: dark theme over a daylight map. Smoked glass: the map still shows, the text stays readable. */
+html[data-theme="dark"][data-sky="day"] { --glass: rgba(24, 25, 28, .74); --glass-strong: rgba(24, 25, 28, .56); --glass-line: rgba(255, 255, 255, .12); --ink-3: #a4a4ab; }
 
 /* Opened from the Apps page: the app's icon there grows over the screen in this app's colour, then the app
    appears. The same block is in every app; the other half is apps/open.js. index.html opts in with an inline
@@ -3424,3 +3439,90 @@ html[data-theme="light"][data-sky="dusk"] { --glass: rgba(247, 247, 250, .88); -
 @keyframes app-middle { to { transform: translate(calc(50vw - 50%), calc(50vh - 50%)); } }
 @keyframes app-small { from { transform: scale(calc(1 / 2.4)); } }
 @keyframes app-show { from { opacity: 0; } }
+
+/* ── Saved: one place at a time over the map (saved.js) ── */
+#view-saved.active { animation-name: viewInFade; }
+.saved-map #view-arrivals { display: block; }
+.saved-map #view-arrivals > :not(.arr-map-wrap) { visibility: hidden; pointer-events: none; }
+.saved-map #view-arrivals > :not(.arr-map-wrap) * { visibility: hidden !important; pointer-events: none !important; }
+.saved-map #arr-map .stop-pin { display: none; }
+.sv-pin .stop-pin-btn { transition: transform .2s; }
+.sv-pin.sel .stop-pin-btn { transform: scale(1.45); }
+.sv-sheet { touch-action: pan-x; -webkit-user-select: none; user-select: none; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); overflow: hidden; }
+.sv-pager {
+  flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 16px;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 16px;
+  scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x;
+}
+.sv-pager::-webkit-scrollbar { display: none; }
+.sv-card { flex: 0 0 calc(100% - 34px); min-width: 0; min-height: 0; display: flex; flex-direction: column; scroll-snap-align: start; scroll-snap-stop: always; transition: opacity .25s; }
+.sv-card[inert] { opacity: .5; }
+.sv-pager.one .sv-card { flex-basis: 100%; }
+.sv-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 2px 9px; }
+.sv-head h2 { flex: 1; min-width: 0; font-size: 1.12rem; font-weight: 650; letter-spacing: -.015em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-code { flex: none; font-size: .94rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sv-line { flex: none; padding: 2px 7px; border-radius: 6px; color: #fff; font-size: .86rem; font-weight: 700; }
+.sv-list { flex: 0 1 auto; min-height: 0; overflow: hidden; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--glass-line); }
+.sv-up .sv-list { overflow-y: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; }
+.sv-row { display: flex; align-items: center; width: 100%; min-height: 54px; padding: 8px 14px 8px 11px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.sv-row + .sv-row { border-top: 1px solid var(--glass-line); }
+.sv-row:active { background: rgba(127, 127, 127, .14); }
+.sv-row .route-badge { min-width: 58px; height: 36px; font-size: 1.06rem; margin-right: 15px; }
+.sv-t { font-size: 1.32rem; font-weight: 700; letter-spacing: -.02em; }
+.sv-t small { margin-left: 4px; font-size: .95rem; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.sv-t.go, .duo-tile .go { color: var(--good); }
+.duo-tile .warn { color: var(--warn); }
+.duo-tile .bad { color: var(--bad); }
+.sv-then { margin-left: auto; padding-left: 10px; font-size: 1rem; color: var(--ink-2); white-space: nowrap; }
+.sv-to { min-width: 0; flex: 1; padding-left: 3px; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-to ~ .sv-then { margin-left: 0; }
+.sv-note { padding: 16px 14px; font-size: 1rem; color: var(--ink-2); }
+.sv-more { display: flex; border-top: 1px solid var(--glass-line); }
+.sv-more button { flex: 1; min-height: 50px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+.sv-more button + button { border-left: 1px solid var(--glass-line); color: var(--ink-2); font-weight: 500; }
+.sv-dots { flex: none; display: flex; justify-content: center; align-items: center; height: 26px; }
+.sv-dots button { display: flex; align-items: center; height: 26px; padding: 0 3.5px; border: 0; background: none; cursor: pointer; }
+.sv-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); opacity: .4; }
+.sv-dots .on i { opacity: 1; background: var(--ink); }
+.sv-text { padding: 4px 20px 16px; }
+#view-saved:not(.sv-none) #saved-empty { display: none; }
+.sv-none .sv-pager, .sv-none .sv-dots { display: none; }
+/* The status column of an iPhone Duo: below the menu, user-chosen content (rail.js). */
+.rail-right[data-rail="saved"] #view-saved .sv-dots { height: 12px; visibility: hidden; }
+.duo-rail { display: none; }
+.rail-right:not([data-rail="off"]) .duo-rail {
+  display: block; position: fixed; right: 0; z-index: 70; width: var(--rail-w); padding: 0 5px;
+  top: calc(var(--rail-top) + var(--rail-nav) * var(--rail-step));
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain;
+}
+.rail-right .duo-rail::-webkit-scrollbar { display: none; }
+/* Built like a menu button: the live reading where the icon is, the name where the label is. */
+.duo-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; height: var(--rail-step); padding: 0 2px; border: 0; background: none;
+  color: var(--ink-3); font: inherit; text-align: center; cursor: pointer;
+  scroll-snap-align: start; position: relative;
+}
+.duo-tile::before { content: ""; position: absolute; inset: 4px 0; border-radius: 12px; }
+.duo-tile > * { position: relative; z-index: 1; max-width: 100%; }
+.duo-tile em { order: -1; font-style: normal; font-size: .86rem; letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.duo-tile b { font-weight: 700; color: var(--ink); }
+.duo-tile i { font-style: normal; font-weight: 700; }
+.duo-tile span { font-size: 11px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duo-tile.on { color: var(--ink); }
+.duo-tile.on::before { background: var(--surface-2); }
+.duo-tile.duo-hint { cursor: default; opacity: .75; }
+button.duo-tile.duo-hint { cursor: pointer; opacity: 1; }
+/* Settings picker shown only on screens with the right status column. */
+.stg-rail-only { display: none; }
+.rail-right .stg-rail-only { display: flex; flex-direction: column; align-items: stretch; gap: .6rem; }
+.rail-seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; width: 100%; }
+.rail-seg-btn {
+  min-height: 44px; padding: .45rem .6rem; border-radius: 10px;
+  border: 1.5px solid var(--line); background: none; color: var(--ink-2);
+  font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer;
+  transition: background .1s, color .1s, border-color .1s;
+}
+.rail-seg-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (min-width: 720px) and (orientation: landscape) { .sv-sheet { padding: 16px 0 6px; } }
