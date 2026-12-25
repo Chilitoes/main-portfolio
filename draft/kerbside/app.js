@@ -279,7 +279,7 @@ function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
   try { localStorage.setItem(THEME_KEY, t); } catch {}
   const meta = document.getElementById("theme-color-meta");
-  if (meta) meta.content = t === "light" ? "#f2f3f5" : "#0d0e10";
+  if (meta) meta.content = t === "light" ? "#e8eae8" : "#242a2d";
   if (typeof _syncTileTheme === "function" && typeof L !== "undefined") _syncTileTheme();
   window.SgSky?.refresh();
 }
@@ -1231,36 +1231,54 @@ let _cpData = null;
 let _cpTab  = "woodlands";
 let _cpRefreshTmr = null;
 
-// ── Departure board: one line per bus, soonest first ──────
-// Used for saved stops and the buses at the checkpoints.
-function _boardRows(services, max) {
-  const rows = services.map((s) => ({ no: s.service_no, t: (s.buses || []).slice(0, 3).map((b) => secsUntil(parseUTC(b.api_arrival))).filter((x) => x !== null && !Number.isNaN(x)) }))
-    .filter((r) => r.t.length).sort((a, b) => a.t[0] - b.t[0]);
-  if (!rows.length) return `<p class="bd-none">No buses right now</p>`;
-  const more = rows.length - max;
-  return rows.slice(0, max).map((r) => {
-    const m = r.t.map(fmtMin);
-    const say = `Bus ${r.no}: ${m.map((x) => (x === "Arr" ? "arriving" : `${x} min`)).join(", ")}`;
-    return `<div class="bd-row" role="img" aria-label="${esc(say)}"><b class="bd-no">${esc(r.no)}</b>${
-      m[0] === "Arr" ? `<span class="bd-t now">Arr</span>` : `<span class="bd-t">${m[0]}<small>min</small></span>`}<span class="bd-t next">${m[1] || ""}</span><span class="bd-t next">${m[2] || ""}</span></div>`;
-  }).join("") + (more > 0 ? `<p class="bd-more">${more} more ${more === 1 ? "bus" : "buses"}</p>` : "");
+// ── A stop as a stretch of road ───────────────────────────
+// One lane per bus service, the soonest on top. The number and the next time
+// stand still on the left; the buses are drawn where they are in minutes
+// (0 to 30) and drive up to the stop. Used for saved stops and checkpoints.
+const LANE_MIN = 30;
+function _drawRoad(box, services, max = 4) {
+  box._road = [services, max];
+  const rows = services.map((s) => ({ no: s.service_no, b: (s.buses || []).slice(0, 3).map((b) => ({ ...b, secs: secsUntil(parseUTC(b.api_arrival)) })).filter((b) => b.secs !== null && !Number.isNaN(b.secs)) }))
+    .filter((r) => r.b.length).sort((a, b) => a.b[0].secs - b.b[0].secs);
+  const more = box.parentElement.querySelector(".bd-more");
+  const left = rows.length - max;
+  more.textContent = left > 0 ? `${left} more ${left === 1 ? "bus" : "buses"}` : "";
+  if (!rows.length) { box.innerHTML = `<p class="bd-none">No buses right now</p>`; return; }
+  box.innerHTML = rows.slice(0, max).map(() => `<div class="bd-row"><b class="bd-no"></b><span class="bd-t"></span><span class="lane"></span></div>`).join("");
+  const W = box.querySelector(".lane").clientWidth || 190, B = 32, GAP = B + 4;
+  rows.slice(0, max).forEach((r, i) => {
+    const el = box.children[i], m = r.b.map((b) => fmtMin(b.secs)), fits = r.b.slice(0, Math.max(1, Math.floor((W + 4) / GAP)));
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", `Bus ${r.no}: ${m.map((x, k) => (x === "Arr" ? "arriving" : `${x} min`) + (LOAD_LABEL[r.b[k].load] ? `, ${LOAD_LABEL[r.b[k].load].toLowerCase()}` : "")).join("; ")}`);
+    el.children[0].textContent = r.no;
+    el.children[1].innerHTML = m[0] === "Arr" ? "Arr" : `${m[0]}<small>min</small>`;
+    el.children[1].classList.toggle("now", m[0] === "Arr");
+    // Where each bus stands: by its minutes, never on top of the one in front.
+    const x = fits.map((b) => Math.min(1, Math.max(0, b.secs / 60 / LANE_MIN)) * (W - B));
+    for (let k = 1; k < x.length; k++) x[k] = Math.max(x[k], x[k - 1] + GAP);
+    for (let k = x.length - 1, end = W - B; k >= 0; k--, end -= GAP) x[k] = Math.min(x[k], end);
+    el.children[2].innerHTML = fits.map((b, k) => `<i class="bus ${LOAD_LABEL[b.load] ? b.load : ""}${b.monitored === false ? " plan" : ""}" style="left:${(x[k] / W * 100).toFixed(2)}%">${k ? m[k] : ""}</i>`).join("");
+  });
 }
-function _boardShell(stop, name, sub, extra = "") {
+let _roadW = innerWidth;
+addEventListener("resize", () => { if (innerWidth === _roadW) return; _roadW = innerWidth; document.querySelectorAll(".view.active .road").forEach((b) => b._road && _drawRoad(b, ...b._road)); });
+function _boardShell(stop, name, sub, extra = "", lanes = 2) {
   return `<div class="bd" data-code="${esc(stop)}">
     <div class="bd-hd"><button class="bd-name" data-open="${esc(stop)}">${esc(name)}</button>${extra}<div class="bd-sub">${esc(sub)}</div></div>
-    <div class="bd-rows" data-preview="${esc(stop)}">${`<div class="bd-row wait"></div>`.repeat(2)}</div>
+    <div class="road" data-preview="${esc(stop)}">${`<div class="bd-row wait"></div>`.repeat(lanes)}</div>
+    <p class="bd-more"></p>
   </div>`;
 }
 
 function loadCpBus() {
   for (const way of ["out", "in"]) {
     const el = $(`cp-bus-${way}`);
-    if (!el.childElementCount) el.innerHTML = CP_BUS_STOPS.filter((c) => c.way === way).map((c) => _boardShell(c.stop, c.name, `Stop ${c.stop}`)).join("");
+    if (!el.childElementCount) el.innerHTML = CP_BUS_STOPS.filter((c) => c.way === way).map((c) => _boardShell(c.stop, c.name, `Stop ${c.stop}`, "", c.services.length)).join("");
   }
   for (const cfg of CP_BUS_STOPS) {
     const box = $(`cp-bus-${cfg.way}`).querySelector(`[data-preview="${cfg.stop}"]`);
     api(`/api/arrivals/${cfg.stop}`)
-      .then((d) => { box.innerHTML = _boardRows((d.services || []).filter((s) => cfg.services.includes(s.service_no)), 4); })
+      .then((d) => { _drawRoad(box, (d.services || []).filter((s) => cfg.services.includes(s.service_no))); })
       .catch(() => { if (box.querySelector(".wait")) box.innerHTML = `<p class="bd-none">Times aren't available right now</p>`; });
   }
 }
@@ -1328,27 +1346,39 @@ function _cpChip(level) {
   return `<span class="cp-lvl ${level}">${CP_LEVEL_TX[level]}<span class="cp-steps" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>`;
 }
 
+// Two road signs, one for each way. The one you tap decides what the page shows below.
+const CP_SIGN_TX = { out: "Johor Bahru", in: "Singapore" };
+const CP_ARROW = '<svg width="20" height="24" viewBox="0 0 20 24" fill="currentColor" aria-hidden="true"><path d="M10 0 20 11.5h-6V24H6V11.5H0z"/></svg>';
+let _cpWay = "out";
+function _cpSetWay(way) {
+  _cpWay = way;
+  document.querySelectorAll(".cp-sign").forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
+  document.querySelectorAll("#view-checkpoint [data-show]").forEach((el) => el.classList.toggle("off", el.dataset.show !== way));
+  document.querySelectorAll("#view-checkpoint [data-show]:not(.off) .road").forEach((b) => b._road && _drawRoad(b, ...b._road));   // measured while hidden: place the buses again
+}
+
 function _renderLevels(key, levels) {
   const el = $(`cp-level-${key}`);
   if (!el) return;
   if (!levels) { hide(el); return; }   // backend without levels yet
   const alerts = _cpAlerts();
   const canPush = "serviceWorker" in navigator && "PushManager" in window;
-  el.innerHTML = ["out", "in"].map((d) => {
+  const one = (d) => {
     const lv = levels[d];
     const k = `${key}/${d}`;
     // Keep the local record until its exp: the server needs two good readings before it sends.
     const ago = lv ? Math.max(0, Math.round((Date.now() - new Date(lv.measured_at)) / 60000)) : 0;
-    const sub = lv ? (ago < 1 ? "Just now" : `${ago} min ago`) : "No camera reading right now";
-    const btn = alerts[k]
-      ? `<button class="cp-lvl-alert on" data-cp="${key}" data-dir="${d}" aria-pressed="true">${CP_CHECK}<span>Alert set · Cancel</span></button>`
-      : (lv && lv.level_index >= 2 && canPush)
-        ? `<button class="cp-lvl-alert" data-cp="${key}" data-dir="${d}" aria-pressed="false">${CP_BELL}<span>Tell me when it eases</span></button>` : "";
-    return `<div class="cp-lvl-row">
-      <div class="cp-lvl-dir">${CP_DIR_TX[d]}</div>${_cpChip(lv?.level)}
-      <div class="cp-lvl-sub">${sub}</div>${btn}
-    </div>`;
-  }).join("");
+    return {
+      sign: `<button class="cp-sign" data-way="${d}" aria-pressed="${d === _cpWay}">
+        <span class="cp-sign-to">${CP_ARROW}${CP_SIGN_TX[d]}</span>${_cpChip(lv?.level)}</button>`,
+      note: `<div data-show="${d}"${d === _cpWay ? "" : ' class="off"'}><p class="cp-lvl-sub">${lv ? `Road traffic ${CP_DIR_MID[d]}, ${ago < 1 ? "measured just now" : `measured ${ago} min ago`}` : "No camera reading right now"}</p>${
+        alerts[k] ? `<button class="cp-lvl-alert on" data-cp="${key}" data-dir="${d}" aria-pressed="true">${CP_CHECK}<span>Alert set. Cancel it</span></button>`
+        : (lv && lv.level_index >= 2 && canPush) ? `<button class="cp-lvl-alert" data-cp="${key}" data-dir="${d}" aria-pressed="false">${CP_BELL}<span>Tell me when it eases</span></button>` : ""}</div>`,
+    };
+  };
+  const both = ["out", "in"].map(one), at = document.activeElement?.closest?.(`#cp-level-${key} .cp-sign`)?.dataset.way;
+  el.innerHTML = `<div class="cp-signs" role="group" aria-label="Which way">${both.map((x) => x.sign).join("")}</div>${both.map((x) => x.note).join("")}`;
+  if (at) el.querySelector(`.cp-sign[data-way="${at}"]`).focus({ preventScroll: true });   // redrawn every minute
   _cpAlertsSave(alerts);
   show(el);
   if (_cpHist[key]) _renderWeek(key, _cpHist[key].data);
@@ -1457,6 +1487,8 @@ function _renderWeek(key, h) {
 
 for (const key of ["woodlands", "tuas"]) {
   $(`cp-level-${key}`)?.addEventListener("click", (e) => {
+    const w = e.target.closest(".cp-sign");
+    if (w) { _cpSetWay(w.dataset.way); return; }
     const b = e.target.closest(".cp-lvl-alert");
     if (b) _toggleCpAlert(b);
   });
@@ -1472,10 +1504,10 @@ function _renderCarpark(cp) {
   const t      = cp.updated_at ? fmtClock(new Date(cp.updated_at.replace(" ", "T"))) : "";
   el.innerHTML = `
     <h3 class="sect-hd">Park and take the bus</h3>
-    <div class="cp-park">
-      <div class="bd-name">Blk 29A Marsiling Drive</div>
-      <div class="cp-lvl ${{ good: "clear", warn: "moderate", bad: "jammed" }[status]}">${cp.available} <small>free</small></div>
-      <div class="bd-sub">${cp.total} lots${t ? `, counted ${esc(t)}` : ""}</div>
+    <div class="sv-park">
+      <span class="sv-p" aria-hidden="true">P</span>
+      <div><div class="bd-name">Blk 29A Marsiling Drive</div><div class="bd-sub">${cp.total} lots${t ? `, counted ${esc(t)}` : ""}</div></div>
+      <span class="sv-lots ${{ good: "ok", warn: "low", bad: "full" }[status]}">${cp.available}<small>lots</small></span>
     </div>`;
   show(el);
 }
@@ -1790,7 +1822,7 @@ function svcCard(svc) {
   const aiSecs = secsUntil(parseUTC(next.ai_arrival));
   const later = svc.buses.slice(1);
   const laterIsos = later.map((b) => b.api_arrival).join(",");
-  const laterTxt = later.map((b) => _laterMin(secsUntil(parseUTC(b.api_arrival)))).join(" · ");
+  const laterTxt = later.map((b) => _laterMin(secsUntil(parseUTC(b.api_arrival)))).join(", ");
   const TYPE_LABEL = { DD: "Double-decker", BD: "Bendy" };
   // One quiet line: crowding (dot colour + word) · bus type · ♿ · next buses.
   const bits = [
@@ -1878,8 +1910,8 @@ function _syncRainNote() {
   const on = mm != null && mm >= 0.5;
   el.classList.toggle("hidden", !on);
   if (on) el.textContent = mm >= 2
-    ? "🌧 Heavy rain here, so buses may run a few minutes later than shown"
-    : "🌧 Raining here, so buses may run a little later than shown";
+    ? "Heavy rain here, so buses may run a few minutes later than shown"
+    : "Raining here, so buses may run a little later than shown";
 }
 addEventListener("sgweather", _syncRainNote);
 
@@ -1912,7 +1944,7 @@ function renderArrivals(data) {
     if (open.has(c.dataset.svc)) c.classList.add("open");
   });
   _syncRainNote();
-  $("updated-at").textContent = `Live · updated ${new Date().toLocaleTimeString("en-SG",
+  $("updated-at").textContent = `Live, updated ${new Date().toLocaleTimeString("en-SG",
     { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Singapore" })}`;
   startTicker();
 }
@@ -1975,7 +2007,7 @@ function startTicker() {
       });
       rows.querySelectorAll("[data-next-isos]").forEach((node) => {
         const txt = node.dataset.nextIsos.split(",").filter(Boolean)
-          .map((iso) => _laterMin(secsUntil(parseUTC(iso)))).join(" · ");
+          .map((iso) => _laterMin(secsUntil(parseUTC(iso)))).join(", ");
         if (txt && node.textContent !== `then ${txt} min`) node.textContent = `then ${txt} min`;
       });
     }
@@ -3028,9 +3060,8 @@ async function loadStop(code) {
   $("updated-at").textContent = "";
   skeletons();
   try {
-    const [arrivals, stats, info] = await Promise.all([
+    const [arrivals, info] = await Promise.all([
       api(`/api/arrivals/${code}`),
-      api(`/api/stats/${code}`).catch(() => null),
       api(`/api/stops/${code}`).catch(() => null),
     ]);
     // The user may have tapped another stop (or Back) while this request was
@@ -3038,14 +3069,13 @@ async function loadStop(code) {
     // this stop's refresh interval into S.refreshTmr.
     if (S.stop !== code) return;
     S.stopInfo = info;
-    S.stats = stats;
     $("stop-name").textContent = info?.description || "Bus stop";
     $("stop-road").textContent = info?.road_name || "";
     // A stop opened from search may be nowhere near the pins on the map: pin it and fly there.
     _arrGoToStop(code, info);
     renderArrivals(arrivals);
     show($("stats-details"));
-    prepareStats(stats);
+    prepareStats();
     syncSaveBtn();
     pushRecent(code, info);
     renderChips();
@@ -3103,13 +3133,32 @@ $("share-stop-btn")?.addEventListener("click", async () => {
 });
 
 // ── Charts ────────────────────────────────────────────────
-function prepareStats(stats) {
+// A stop's history is 30 days of records and slow to add up, so it's only
+// fetched when someone opens that section. The buses never wait for it.
+function prepareStats() {
+  S.stats = null;
   S.chartsDirty = true;
+  if ($("stats-details").open) loadStats();
+}
+async function loadStats() {
+  const code = S.stop, note = $("stats-wait") || $("no-stats");
+  if (!code) return;
+  if (S.stats) { if (S.chartsDirty) renderCharts(S.stats); return; }
+  hide($("no-stats")); hide($("charts-wrap")); hide($("accuracy-scorecard"));
+  note.textContent = "Adding up the last 30 days…";
+  show(note);
+  if (S.statsFor === code) return;             // already on its way
+  S.statsFor = code;
+  let stats = null;
+  try { stats = await api(`/api/stats/${code}`); } catch {}
+  if (S.statsFor === code) S.statsFor = null;
+  if (S.stop !== code) return;                 // another stop is open by now
+  if (!stats) { note.textContent = "The history isn't available right now. Close this and open it again to retry."; return; }
+  hide(note);
+  S.stats = stats;
   if ($("stats-details").open) renderCharts(stats);
 }
-$("stats-details").addEventListener("toggle", () => {
-  if ($("stats-details").open && S.chartsDirty && S.stats) renderCharts(S.stats);
-});
+$("stats-details").addEventListener("toggle", () => { if ($("stats-details").open) loadStats(); });
 
 function destroyCharts() {
   Object.keys(charts).forEach((k) => { charts[k]?.destroy(); charts[k] = null; });
@@ -3466,7 +3515,7 @@ function renderSaved() {
   show($("saved-content"));
 
   // Stops section
-  $("saved-list").innerHTML = S.favs.map((f) => _boardShell(f.code, f.description || "Bus stop", [f.code, f.road_name].filter(Boolean).join("  "),
+  $("saved-list").innerHTML = S.favs.map((f) => _boardShell(f.code, f.description || "Bus stop", [f.code, f.road_name].filter(Boolean).join(", "),
     `<button class="saved-remove" data-remove="${esc(f.code)}" aria-label="Remove ${esc(f.description || f.code)}">Remove</button>`)).join("");
   if (S.favs.length) loadSavedPreviews();
   _savedSync();
@@ -3486,6 +3535,7 @@ function _savedSync() {
   const n = S.favs.length + MRT.saved.length + CP.saved.length + (PLAN_ENABLED ? S.savedJourneys.length : 0);
   $("saved-empty").classList.toggle("hidden", !!n);
   $("saved-edit").classList.toggle("hidden", !n || !S.token);
+  $("saved-key").classList.toggle("hidden", !S.favs.length);
   if (!n) _savedEdit(false);
 }
 function _savedEdit(on) {
@@ -3525,7 +3575,7 @@ async function loadSavedPreviews() {
   await Promise.allSettled(S.favs.slice(0, 8).map(async (f) => {
     const box = $("saved-list").querySelector(`[data-preview="${CSS.escape(f.code)}"]`);
     if (!box) return;
-    try { box.innerHTML = _boardRows((await api(`/api/arrivals/${f.code}`)).services || [], 4); }
+    try { _drawRoad(box, (await api(`/api/arrivals/${f.code}`)).services || []); }
     catch { if (box.querySelector(".wait")) box.innerHTML = `<p class="bd-none">Times aren't available right now</p>`; }
   }));
 }
@@ -6457,7 +6507,7 @@ function _cpPutPin(cp) {
 
 function _cpRow(cp, { removable = false } = {}) {
   const n = _cpCar(cp);
-  const meta = [CP_AGENCY[cp.agency] || cp.agency, cp.area].filter(Boolean).join(" · ");
+  const meta = [CP_AGENCY[cp.agency] || cp.agency, cp.area].filter(Boolean).join(", ");
   return `
     <button class="arr-stop-item cp-item" data-cp="${esc(cp.id)}">
       <span class="cp-lots ${_cpLevel(n)}"><b>${n == null ? "–" : n}</b><small>${n === 0 ? "full" : "lots"}</small></span>
@@ -6530,7 +6580,7 @@ function _cpShowDetail(cp, d) {
   const dir = cp.lat == null ? null : ios
     ? `https://maps.apple.com/?daddr=${cp.lat},${cp.lng}&dirflg=d`
     : `https://www.google.com/maps/dir/?api=1&destination=${cp.lat},${cp.lng}&travelmode=driving`;
-  const meta = [CP_AGENCY[cp.agency] ? `${CP_AGENCY[cp.agency]} carpark` : cp.agency, cp.area, _cpDist(cp.distance_m)].filter(Boolean).join(" · ");
+  const meta = [CP_AGENCY[cp.agency] ? `${CP_AGENCY[cp.agency]} carpark` : cp.agency, cp.area, _cpDist(cp.distance_m)].filter(Boolean).join(", ");
   const when = d?.updated_at ? fmtClock(parseUTC(d.updated_at)) : null;
   $("cp-card").innerHTML = `
     <div class="stop-card-top">
@@ -6590,7 +6640,11 @@ function _cpRenderSaved() {
   }
   const savedTab = $("saved-cp-list");
   if (savedTab) {
-    savedTab.innerHTML = rows.map((c) => _cpRow(c, { removable: true })).join("");
+    savedTab.innerHTML = rows.map((c) => { const n = _cpCar(c); return `<div class="sv-park" data-cp="${esc(c.id)}">
+      <span class="sv-p" aria-hidden="true">P</span>
+      <div><button class="bd-name">${esc(_cpName(c.name))}</button><div class="bd-sub">${esc([CP_AGENCY[c.agency] || c.agency, c.area].filter(Boolean).join(", "))}</div></div>
+      <span class="sv-lots ${_cpLevel(n)}">${n == null ? "–" : n === 0 ? "Full" : `${n}<small>lots</small>`}</span>
+      <button class="saved-remove" data-cp-unsave="${esc(c.id)}" aria-label="Remove ${esc(_cpName(c.name))}">Remove</button></div>`; }).join("");
     _savedSync();
   }
   if (CP.sel) _cpSyncSaveBtn();
@@ -6813,7 +6867,7 @@ function _mrtRow(st, { removable = false } = {}) {
       <span class="mrt-codes">${_mrtChips(st.lines)}</span>
       <span class="arr-stop-info">
         <span class="arr-stop-name">${esc(st.name)}</span>
-        <span class="arr-stop-road${removable ? " mrt-nexts" : ""}" ${removable ? `data-mrt-preview="${esc(st.name)}"` : ""}>${esc(st.lines.map((l) => l.name).join(" · "))}</span>
+        <span class="arr-stop-road${removable ? " mrt-nexts" : ""}" ${removable ? `data-mrt-preview="${esc(st.name)}"` : ""}>${esc(st.lines.map((l) => l.name).join(", "))}</span>
       </span>
       ${st.distance_m != null ? `<span class="arr-stop-dist">${_cpDist(st.distance_m)}</span>` : ""}
       ${removable
@@ -7021,27 +7075,34 @@ function _mrtRenderSaved() {
   }
   const list = $("saved-mrt-list");
   if (list) {
-    list.innerHTML = MRT.saved.map((st) => _mrtRow(st, { removable: true })).join("");
+    list.innerHTML = MRT.saved.map(_mrtSavedRow).join("");
     if (S.view === "saved") _mrtLoadPreviews();
     _savedSync();
   }
   _mrtSyncSaveBtn();
 }
 
+// A saved station: its line as on the network map, the next train for each end below.
+function _mrtSavedRow(st) {
+  return `<div class="sv-stn" data-mrt="${esc(st.name)}">
+    <div class="bd-hd"><button class="bd-name">${esc(st.name)}</button><button class="saved-remove" data-mrt-unsave="${esc(st.name)}" aria-label="Remove ${esc(st.name)}">Remove</button></div>
+    ${st.lines.map((l) => `<div class="sv-line" style="--line-col:${esc(l.color)}" data-line="${esc(l.code)}"><span class="mrt-code" style="background:${esc(l.color)}">${esc(l.code)}</span></div><div class="sv-ends" data-ends="${esc(l.code)}"><span>${esc(l.name || "")}</span></div>`).join("")}
+  </div>`;
+}
+
 async function _mrtLoadPreviews() {
   await Promise.all(MRT.saved.map(async (st) => {
     try {
       const d = await api(`/api/mrt/station/${encodeURIComponent(st.name)}`);
-      const parts = [];
+      const row = document.querySelector(`#saved-mrt-list [data-mrt="${CSS.escape(st.name)}"]`);
       d.lines.forEach((l) => {
-        if (!l.timetable) { parts.push([l.name || l.code, `every ${l.frequency.min}–${l.frequency.max} min`]); return; }
-        l.directions.filter((x) => x.kind === "main").forEach((x) => {
+        const box = row?.querySelector(`[data-ends="${CSS.escape(l.code)}"]`);
+        if (!box) return;
+        if (!l.timetable) { box.innerHTML = `<span>${esc(l.name || l.code)}<b>every ${l.frequency.min} to ${l.frequency.max}<small>min</small></b></span>`; return; }
+        box.innerHTML = l.directions.filter((x) => x.kind === "main").map((x) => {
           const tr = _mrtTrains(l, x), m = tr && tr.next[0] - tr.now;
-          parts.push([x.to, tr ? (m <= 0 ? "Now" : m) : "Ended"]);
-        });
-      });
-      document.querySelectorAll(`[data-mrt-preview="${CSS.escape(st.name)}"]`).forEach((el) => {
-        el.innerHTML = parts.map(([to, t]) => `<span class="mrt-next"><span>${esc(to)}</span><b>${esc(t)}${typeof t === "number" ? "<small>min</small>" : ""}</b></span>`).join("");
+          return `<span>${esc(x.to)}<b>${!tr ? "Ended" : m <= 0 ? "Now" : `${esc(m)}<small>min</small>`}</b></span>`;
+        }).join("");
       });
     } catch { /* keep the line names */ }
   }));
