@@ -6,7 +6,7 @@
    3 s on a slow connection. (An old cache-first strategy for unversioned
    files served stale app.js after a version bump — don't do that.) */
 
-const CACHE = "sgbus-shell-v1.6.0";
+const CACHE = "sgbus-shell-v1.7.0";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

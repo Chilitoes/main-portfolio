@@ -33,7 +33,7 @@ mat("paint", "#ececea", 0, noise=.05); mat("paint2", "#d2d2cf", 0, noise=.05)   
 mat("conc", "#b9b6ae", .5, noise=.12); mat("white", "#e6e4df"); mat("dark", "#3a3d40"); mat("slab", "#a6a39b", noise=.1)
 mat("frame", "#d9dbdc"); mat("dframe", "#4b4f55"); mat("ac", "#dfe0de"); mat("fan", "#5a5d60"); mat("steel", "#9aa0a4", rough=.4)
 mat("glass", "#4d606d", 1, .3); mat("glass2", "#5d707b", 1, .3); mat("curt", "#a9aaa2", 1, .7); mat("curt2", "#8d958f", 1, .7); mat("gdeep", "#2f3c46", 1, .3)
-mat("off", "#5f7f92", 1, .2); mat("off2", "#547489", 1, .2); mat("spand", "#4c6270", .8, .3)
+mat("off", "#5d6d76", 1, .2); mat("off2", "#4f616b", 1, .2); mat("spand", "#4b5961", .8, .3)
 mat("inner", "#8b8a84"); mat("vd", "#dcd8ce"); mat("door", "#6b4a33"); mat("door2", "#3f5a6a"); mat("door3", "#8a3d34"); mat("gate", "#c9ccca")
 for i, h in enumerate(["#b98d88", "#7d93ab", "#d6c9a4", "#e8e6e1", "#5f8a62", "#8f88a0", "#d8bcc0"]): mat(f"cl{i}", h)
 for i, h in enumerate(["#b9382f", "#1f5f9c", "#e3a52e", "#2c7a4b", "#e9e7e2", "#d9662b", "#234"+"a5c"]): mat(f"sg{i}", h, .5)
@@ -200,6 +200,68 @@ def school():                       # 12 m x 3 floors: open gallery, tall window
         b.box(2.6, 3.4, 1.8, 1.9, z + .18, z + 2.4, "door2"); b.box(8.6, 9.4, 1.8, 1.9, z + .18, z + 2.4, "door2")
     for q in range(5): x = q * 3; b.box(max(0, x - .16), min(W, x + .16), -.35, .3, 0, 3 * F, "paint")
     return b, W, 3 * F
+def hdb_new():                      # flats since about 2005: tall windows, coloured fins, air-con ledges behind louvres
+    b = B(); W, F = 12, 2.8; holes = []
+    for k in range(4):
+        z = k * F
+        for o in (0, 6): holes += [(o + .35, o + 2.55, z + .35, z + 2.45), (o + 3.0, o + 4.1, z + .35, z + 2.45), (o + 4.55, o + 5.75, z + .12, z + 2.5)]
+    b.wall(W, 4 * F, holes, deep=.4)
+    for i, h in enumerate(holes):
+        if i % 3 == 2:                # ledge for the condensers behind a grille
+            b.quad([(h[0], .38, h[2]), (h[1], .38, h[2]), (h[1], .38, h[3]), (h[0], .38, h[3])], "inner"); b.box(h[0] + .15, h[1] - .25, .12, .36, h[2] + .1, h[2] + .75, "ac"); b.cyl(h[0] + .5, .11, h[2] + .42, .23, .01, "fan")
+            for q in range(9): b.box(h[0], h[1], -.02, .02, h[2] + .15 + q * .27, h[2] + .20 + q * .27, "steel")
+        else: b.window(*h, 3 if h[1] - h[0] > 2 else 2, y=.3, fr="dframe", rng=R, trans=True); b.box(h[0], h[1], .02, .06, h[2] + .55, h[2] + .59, "steel")
+    for k in range(4): b.box(0, W, -.05, .02, k * F - .08, k * F + .08, "paint2"); b.box(.2, 4.3, -.42, 0, k * F + 2.5, k * F + 2.6, "white"); b.box(6.2, 10.3, -.42, 0, k * F + 2.5, k * F + 2.6, "white")
+    for x in (0, 2.72, 6, 8.72): b.box(x, x + .14, -.38, 0, 0, 4 * F, "white" if x % 6 else "paint2")
+    return b, W, 4 * F
+def condo_new():                    # newer private flats: deep balconies the full width, dark frames, timber screens
+    b = B(); W, F = 12, 3.15; b.quad([(0, 1.9, 0), (W, 1.9, 0), (W, 1.9, 4 * F), (0, 1.9, 4 * F)], "gdeep")
+    for k in range(4):
+        z = k * F
+        for o, n in ((0, 5), (7.2, 3)): b.window(o + .1, o + (6.4 if n == 5 else 4.6), z + .15, z + 2.8, n, y=1.75, fr="dframe", rng=R, gl=("glass", "glass2", "curt", "curt2", "gdeep"))
+        b.box(0, W, -.35, 1.9, z - .16, z + .12, "white"); b.box(0, 6.6, -.32, -.29, z + .12, z + 1.12, "glass2"); b.box(0, 6.6, -.36, -.27, z + 1.12, z + 1.18, "dframe"); b.box(7.1, W, -.32, -.29, z + .12, z + 1.12, "glass2"); b.box(7.1, W, -.36, -.27, z + 1.12, z + 1.18, "dframe")
+        s_ = R.choice((0, 2.6, 4.4))
+        for q in range(9): b.box(s_ + q * .2, s_ + .11 + q * .2, -.2, -.12, z + .14, z + 2.95, "wood")
+        if R.random() < .6: b.cyl(R.uniform(1, 5), -.1, z + .75, .36, .01, "cl4")
+        if R.random() < .5: b.box(8.3, 9.3, .4, .9, z + .15, z + .6, "wood")
+    b.box(6.6, 7.1, -.45, 1.9, 0, 4 * F, "paint"); b.box(11.8, W, -.4, 1.9, 0, 4 * F, "paint")
+    return b, W, 4 * F
+def office_bands():                 # tower with deep sun shades and glass bands
+    b = B(); W, F = 12, 4.1
+    for k in range(4):
+        z = k * F
+        for q in range(4): x = q * 3; b.quad([(x, .2, z + .75), (x + 3, .2, z + .75), (x + 3, .2, z + F - .35), (x, .2, z + F - .35)], R.choice(["off", "off", "off2", "glass"])); b.box(max(0, x - .03), x + .03, .08, .2, z + .75, z + F - .35, "steel")
+        b.box(0, W, 0, .3, z - .35, z + .75, "paint"); b.box(0, W, -.75, 0, z + .70, z + .80, "white"); b.box(0, W, -.45, 0, z - .38, z - .30, "white")
+    return b, W, 4 * F
+def office_grid():                  # stone grid with one window per bay
+    b = B(); W, F = 12, 4.0; holes = [(q * 1.5 + .28, q * 1.5 + 1.22, k * F + .55, k * F + 3.35) for k in range(4) for q in range(8)]
+    b.wall(W, 4 * F, holes, deep=.5)
+    for h in holes: b.quad([(h[0], .48, h[2]), (h[1], .48, h[2]), (h[1], .48, h[3]), (h[0], .48, h[3])], R.choice(["off", "off2", "glass", "gdeep", "curt2"])); b.box(h[0], h[1], .36, .46, h[2] + .9, h[2] + .96, "dframe")
+    for k in range(4): b.box(0, W, -.05, .02, k * F - .03, k * F + .03, "dark")
+    return b, W, 4 * F
+def carpark():                      # open parking decks: low parapets, dark inside, cars behind
+    b = B(); W, F = 12, 2.9; b.quad([(0, 9, 0), (W, 9, 0), (W, 9, 4 * F), (0, 9, 4 * F)], "inner")
+    for k in range(4):
+        z = k * F; b.box(0, W, 0, 9, z - .25, z + .05, "conc"); b.box(0, W, -.08, .06, z - .3, z + .95, "paint"); b.box(0, W, -.12, .1, z + .95, z + 1.02, "paint2")
+        for x in (0, 6, 12): b.box(max(0, x - .28), min(W, x + .28), .1, .7, z, z + F, "conc")
+        for q in range(4):
+            if R.random() < .72: x = .6 + q * 2.9; cl = R.choice(["ac", "dark", "sg0", "sg1", "steel", "ac", "white"]); b.box(x, x + 1.8, .9, 5, z + .3, z + 1.0, cl); b.box(x + .15, x + 1.65, 1.6, 4, z + 1.0, z + 1.5, "gdeep")
+        b.box(2.4, 3.6, 3, 3.1, z + 2.45, z + 2.5, "white"); b.box(8.4, 9.6, 3, 3.1, z + 2.45, z + 2.5, "white")
+    return b, W, 4 * F
+def mall():                         # shopping centre: big panels, glass boxes, a screen
+    b = B(); W, F = 12, 4.8; b.quad([(0, .3, 0), (W, .3, 0), (W, .3, 2 * F), (0, .3, 2 * F)], "gdeep")
+    for k in range(2):
+        z = k * F
+        for q in range(8 if k == 0 else 5): x = q * 1.5; b.box(x + .02, x + 1.48, .02, .28, z + .1, z + F - .25, "paint" if (q + k) % 3 else "paint2")
+        b.box(0, W, -.18, .3, z + F - .25, z + F, "white")
+    for q in range(3): b.quad([(7.5 + q * 1.5, .05, F + .1), (9 + q * 1.5, .05, F + .1), (9 + q * 1.5, .05, 2 * F - .25), (7.5 + q * 1.5, .05, 2 * F - .25)], R.choice(["off", "off2", "glass"])); b.box(7.47 + q * 1.5, 7.53 + q * 1.5, -.05, .06, F + .1, 2 * F - .25, "steel")
+    b.box(0, W, -.10, .05, F * .30, F * .34, "paint2")
+    return b, W, 2 * F
+def roofdeck(b, S):                 # flat roof as it really is: slabs, stains, pipes, a gutter
+    n = 4; s = S / n; b.quad([(0, .05, 0), (S, .05, 0), (S, .05, S), (0, .05, S)], "conc")
+    for i in range(n):
+        for j in range(n): b.box(i * s + .012, (i + 1) * s - .012, -.008 * R.random(), .05, j * s + .012, (j + 1) * s - .012, R.choice(["r0", "r1", "r0", "r2"]))
+    for _ in range(7): x = R.uniform(.4, S - .4); z = R.uniform(.4, S - .4); b.box(x - .16, x + .16, -.3, .02, z - .16, z + .16, "conc")
 # ground floors: 12 m x one floor
 def voiddeck():
     b = B(); W, H = 12, 3.6; b.quad([(0, 9, 0), (W, 9, 0), (W, 9, H), (0, 9, H)], "vd"); b.box(0, W, 0, 9, -.1, .02, "slab"); b.box(0, W, 0, 9, H - .5, H + .1, "white")
@@ -275,11 +337,12 @@ def scrub(b, S):                    # forest floor seen from above: leaf clumps
             a, d = R.random() * 6.28, r * math.sqrt(R.random()); X, Z = x + d * math.cos(a), z + d * math.sin(a); l = .10 + .10 * R.random(); a2 = R.random() * 6.28; h = (1 - d / r) * .35
             b.quad([(X + l * math.cos(a2 + k * 1.57) * (1 if k % 2 else .55), y - h + .08 * math.sin(k * 2 + a), Z + l * math.sin(a2 + k * 1.57) * (1 if k % 2 else .55)) for k in range(4)], q)
 for n, h, no in (("g0", "#4f6b35", .2), ("g1", "#79a04c", .2), ("g2", "#8fb25a", .2), ("g3", "#a9b76a", .2), ("f1", "#54793f", .15), ("f2", "#9dbb62", .15), ("a0", "#85878a", .10), ("a1", "#9b9da0", 0), ("a2", "#707276", 0), ("a3", "#b2b1ad", 0),
-                 ("p0", "#d3cbbd", .06), ("p1", "#c8bfb0", .06), ("p2", "#dbd5ca", .06), ("p9", "#9b9488", 0), ("r0", "#c9c5bb", .14), ("r1", "#bfbbb1", .14), ("c0", "#b5623f", .12), ("c1", "#a65535", .12), ("c2", "#c4754f", .12), ("m0", "#d3d7d9", .05), ("m1", "#e1e4e5", .04), ("s0", "#d8d2c5", .14)):
+                 ("p0", "#d3cbbd", .06), ("p1", "#c8bfb0", .06), ("p2", "#dbd5ca", .06), ("p9", "#9b9488", 0), ("r0", "#c9c5bb", .20), ("r1", "#bfbbb1", .22), ("r2", "#aeaaa0", .24), ("c0", "#b5623f", .12), ("c1", "#a65535", .12), ("c2", "#c4754f", .12), ("m0", "#d3d7d9", .05), ("m1", "#e1e4e5", .04), ("s0", "#d8d2c5", .14)):
     mat(n, h, 0 if n[0] in "rmsagfp" else .5, noise=no, scale=1.6 if n == "a0" else 1)
 TILES = [("hdbwin", hdb_win), ("hdbcorr", hdb_corr), ("gable", gable), ("condo", condo), ("office", office), ("ribbon", ribbon), ("landed", landed), ("shophouse", shophouse), ("factory", factory), ("school", school),
          ("voiddeck", voiddeck), ("shops", shops), ("lobby", lobby), ("base", base), ("roof", lambda: flat(roofc, 12)), ("clay", lambda: flat(clay, 4)), ("metal", lambda: flat(metal, 8)),
-         ("grass", lambda: flat(grass, 6)), ("asphalt", lambda: flat(asphalt, 6)), ("paving", lambda: flat(paving, 4.8)), ("plain", lambda: flat(sand, 8)), ("scrub", lambda: flat(scrub, 12))]
+         ("grass", lambda: flat(grass, 6)), ("asphalt", lambda: flat(asphalt, 6)), ("paving", lambda: flat(paving, 4.8)), ("plain", lambda: flat(sand, 8)), ("scrub", lambda: flat(scrub, 12)),
+         ("hdbnew", hdb_new), ("condonew", condo_new), ("bands", office_bands), ("grid", office_grid), ("carpark", carpark), ("mall", mall), ("roofdeck", lambda: flat(roofdeck, 12))]
 def dirt(m, S0, S1):                # soft stains that repeat with the tile (4D noise on a torus)
     nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     for n in [n for n in nt.nodes if n.name.startswith("dirt")]: nt.nodes.remove(n)
@@ -302,7 +365,7 @@ def maskmat(k):
 for idx, (name, fn) in enumerate(TILES):
     R.seed(100 + idx)
     if ONLY and name not in ONLY: continue
-    b, W, H = fn(); me = bpy.data.meshes.new(name); b.bm.normal_update(); b.bm.to_mesh(me); b.bm.free(); fl = idx >= 14
+    b, W, H = fn(); me = bpy.data.meshes.new(name); b.bm.normal_update(); b.bm.to_mesh(me); b.bm.free(); fl = 14 <= idx < 22 or name == 'roofdeck'
     for m in b.mats: dirt(MATS[m], W, H); me.materials.append(MATS[m])
     obs = []
     for i in (-1, 0, 1):

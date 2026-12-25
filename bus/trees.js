@@ -136,6 +136,8 @@
     }
     // With the 3D city: its own spots (lawns between the blocks, gardens, parks), which keep clear of buildings.
     const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), far = Math.min(1500, 700 * Math.pow(2, 16 - map.getZoom()) + 250);
+    // The city draws its own trees. Only at street level the ones right beside the camera are drawn here, with every leaf.
+    if (window.City3D?.own?.(map)) { out.length = 0; out.lamps = lamps; if (map._sgStreet?.()) { const e = map._sgStreet(), a = window.City3D.trees(map, e.x, e.y, 230, true) || []; for (let i = 0; i < a.length; i += 5) { const h = hash(Math.round(a[i] * 4), Math.round(a[i + 1] * 4)); out.push({ x: a[i], y: a[i + 1], s: a[i + 2] / 10.5, r: h * 91, c: (h * 17.3) % 1, k: 0 }); } } return out; }
     const spots = window.City3D?.trees(map, cx, cy, far);
     if (spots && spots.length) {
       const max = (Math.min(screen.width, screen.height) < 600 ? 1500 : 3200) - out.length, th = Math.min(1, max / (spots.length / 2));
@@ -221,15 +223,15 @@
   // Leaves take the colour of their tree, bark keeps its own. The shade
   // between the leaves was worked out in Blender.
   const TREE_V = `attribute vec4 aCol; attribute vec4 aKind; varying vec3 vC, vN; varying float vA;
-    uniform vec4 uCam; uniform float uLeaf;
-    void main() { mat3 m = mat3(instanceMatrix); vN = normalize(m * normal); vA = aCol.a; vC = aKind.x > .5 ? instanceColor * mix(1., .5, uLeaf) : aCol.rgb; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.);
+    uniform vec4 uCam; uniform float uLeaf, uOnly;
+    void main() { mat3 m = mat3(instanceMatrix); vN = normalize(m * normal); vA = aCol.a; vC = aKind.x > .5 ? instanceColor * mix(1., .5, uLeaf) : aCol.rgb; vec4 w = modelMatrix * instanceMatrix * vec4(position * mix(1., 1. - smoothstep(39.1, 46., distance((modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xy, uCam.xy)), uOnly), 1.);
       vec3 t = (modelMatrix * instanceMatrix * vec4(0., 0., 6., 1.)).xyz; w.z *= mix(1., smoothstep(9., 24., distance(t, uCam.xyz)), uCam.w);   // a tree the camera flies past makes itself small (street.js)
       gl_Position = projectionMatrix * viewMatrix * w; }`;
   const TREE_F = `precision highp float; uniform float uNight; uniform vec3 uSun, uAmb, uSunC; varying vec3 vC, vN; varying float vA;
     void main() { vec3 n = normalize(vN), s = uSun; float d = clamp(dot(n, s) * .62 + .38, 0., 1.), h = n.z * .5 + .5;
       vec3 day = mix(vec3(.46, .50, .55), vec3(.80, .84, .86), h) * vA * uAmb + vec3(.62, .58, .42) * uSunC * d * d * smoothstep(.1, .7, vA), nt = mix(vec3(.42, .42, .46), vec3(.74, .80, .92), h) * vA;
       vec3 dim = mix(vec3(dot(vC, vec3(.35, .5, .15))), vC, .68) * .66;   // greens lose colour at night
-      gl_FragColor = vec4(mix(vC * day, dim * nt, uNight), 1.); }`;
+      float g = dot(vC, vec3(.3, .59, .11)); vec3 c = mix(vec3(g), vC, .74) * vec3(1.02, .94, .86); gl_FragColor = vec4(mix(c * day, dim * nt, uNight), 1.); }`;
   let _shadeTex = null;
   function shadeTexture(THREE) {
     if (_shadeTex) return _shadeTex;
@@ -263,7 +265,7 @@
       if (T.glows) T.glows.visible = on > 0;
       map.triggerRepaint();
     }
-    SgSky.sub(relight);
+    SgSky.sub(relight); map._sgStreet = () => glm._leaves?.eye || null;
 
     async function rebuild() {
       if (map.getZoom() < MIN_ZOOM) { T.off = true; map.triggerRepaint(); return; }
@@ -278,8 +280,8 @@
         T.camera = new THREE.Camera();
         T.K = window.Kerb3D && !window.Kerb3D.old ? await window.Kerb3D.load(THREE).catch(() => null) : null;
         if (T.K) {
-          T.leaf = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { uNight: { value: 0 }, uSun: { value: new THREE.Vector3(-.6, -.8, 1.4).normalize() }, uAmb: { value: [1, 1, 1] }, uSunC: { value: [1, 1, 1] }, uCam: { value: new THREE.Vector4() }, uLeaf: { value: 0 } } });
-          T.leafNear = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { ...T.leaf.uniforms, uLeaf: { value: 0 } } });
+          T.leaf = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { uNight: { value: 0 }, uSun: { value: new THREE.Vector3(-.6, -.8, 1.4).normalize() }, uAmb: { value: [1, 1, 1] }, uSunC: { value: [1, 1, 1] }, uCam: { value: new THREE.Vector4() }, uLeaf: { value: 0 }, uOnly: { value: 0 } } });
+          T.leafNear = new THREE.ShaderMaterial({ vertexShader: TREE_V, fragmentShader: TREE_F, uniforms: { ...T.leaf.uniforms, uLeaf: { value: 0 }, uOnly: { value: 0 } } });
           T.shadeGeo = new THREE.PlaneGeometry(10.5, 9); T.shadeGeo.translate(0.9, 1.2, 0.05);
           T.shadeMat = new THREE.MeshBasicMaterial({ map: shadeTexture(THREE), transparent: true, depthWrite: false });
         }
@@ -314,7 +316,7 @@
       };
       if (T.K) {
         // Near the middle of the map the full trees, further off (and zoomed out) the simple ones.
-        const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), near = map.getZoom() > 16.3 ? 230 : 0, kinds = [[], [], [], [], [], []];
+        const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), near = map.getZoom() > 16.3 || map._sgStreet?.() ? 260 : 0, kinds = [[], [], [], [], [], []];
         for (const t of trees) kinds[(t.c < 0.55 ? 0 : t.c < 0.85 ? 1 : 2) + (Math.hypot(t.x - cx, t.y - cy) < near ? 0 : 3)].push(t);
         T.mesh = T.shade = plant(T.shadeGeo, T.shadeMat, trees, null, false);
         T.near = [null, null, null]; kinds.forEach((list, i) => { if (!list.length && i) return; T.mesh = plant(T.K.geo[`tree${i % 3}${i < 3 ? "" : "lo"}`], i < 3 ? T.leafNear : T.leaf, list, (t) => { const h = (t.c * 7.3) % 1; return col.setHSL(0.255 + 0.07 * h, 0.44, 0.33 + 0.09 * ((t.c * 13.7) % 1)); }); if (i < 3) T.near[i] = T.mesh; });
@@ -369,7 +371,7 @@
           // Drawn around the middle of the map, so close views don't shimmer from rounding.
           const c = map.getCenter(), [cx, cy] = toXY(c.lng, c.lat), ox = Math.round(cx / 200) * 200, oy = Math.round(cy / 200) * 200;
           if (T.dressed !== glm._leaves) dress();
-          const L = glm._leaves; if (L && T.leaf) { T.leafNear.uniforms.uLeaf.value = L.k; T.leaf.uniforms.uCam.value.set(L.eye.x - ox, L.eye.y - oy, L.eye.z, L.high); for (const o of T.leaves) o.visible = L.k > 0; }
+          const L = glm._leaves; if (L && T.leaf) { T.leafNear.uniforms.uLeaf.value = L.k; T.leafNear.uniforms.uOnly.value = T.leaf.uniforms.uOnly.value = window.City3D?.own?.(map) ? 1 : 0; T.leaf.uniforms.uCam.value.set(L.eye.x - ox, L.eye.y - oy, L.eye.z, L.high); for (const o of T.leaves) o.visible = L.k > 0; }
           T.scene.position.set(-ox, -oy, 0); T.camera.projectionMatrix.multiply(new THREE.Matrix4().makeTranslation(ox, oy, 0));
           T.renderer.resetState();
           T.renderer.render(T.scene, T.camera);

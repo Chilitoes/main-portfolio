@@ -65,7 +65,7 @@
         const g = C.gl, raw = new ArrayBuffer(t.nw * 28), u = new Uint16Array(raw); g.bindVertexArray(null); g.bindBuffer(g.ARRAY_BUFFER, t.b.walls); g.getBufferSubData(g.ARRAY_BUFFER, 0, new Uint8Array(raw)); g.bindBuffer(g.ARRAY_BUFFER, null);
         const w = new Float32Array(t.nw * 7), grid = new Map(); let m = 0;
         for (let i = 0; i < t.nw; i++) {
-          const o = i * 14, q = (v) => v / 24 - 64, top = u[o + 5] * .02; if (new Uint8Array(raw, i * 28 + 26, 1)[0]) continue;   // block numbers painted on a wall
+          const o = i * 14, q = (v) => v / 20 - 400, top = u[o + 5] * .02; if (new Uint8Array(raw, i * 28 + 26, 1)[0]) continue;   // block numbers painted on a wall
           const x0 = a.x + q(u[o]), y0 = a.y - q(u[o + 1]), x1 = a.x + q(u[o + 2]), y1 = a.y - q(u[o + 3]); w.set([x0, y0, x1, y1, u[o + 4] * .02, top, u[o + 6] * 65536 + u[o + 7]], m * 7);
           for (let gy = Math.floor(Math.min(y0, y1) / CELL); gy <= Math.floor(Math.max(y0, y1) / CELL); gy++) { let r = grid.get(gy); if (!r) grid.set(gy, r = []); r.push(m); }
           m++;

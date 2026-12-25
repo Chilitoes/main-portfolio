@@ -9,8 +9,8 @@
 
 The 3D city (buildings, ground, roads, water, elevated tracks), drawn by bus/city3d.js:
 
-- `city_tex.py`: facades, roofs and ground surfaces modelled in Blender and rendered straight on as repeating tiles (`<name>.png` + `<name>_m.png`: black = takes the building's own colour, grey = fixed colour, white = glass). `city_props.py`: roof objects (lift room, tank, cooling units, solar rows, condensers, mast) -> `props.json`. `city_pack.py <tiles> <out>`: packs them into `city-512.webp`, `city-256.webp`, `city-mask.webp` (order = `LAYER` in the worker). All go to `bus/city/`.
-  `blender -b -P city_tex.py -- tex [only,these]`, `blender -b -P city_props.py -- city/props.json`, `python city_pack.py tex city`.
+- `city_tex.py`: facades, roofs and ground surfaces modelled in Blender and rendered straight on as repeating tiles (`<name>.png` + `<name>_m.png`: black = takes the building's own colour, grey = fixed colour, white = glass). `city_props.py`: roof objects (lift room, tank, cooling units, solar rows, condensers, mast) -> `props.json`. `pack.py <tiles> <trees> <out>`: packs them (and the tree pictures) into `town-512.webp`, `town-256.webp`, `town-mask.webp`, `trees-256.webp`, `trees-128.webp` (order = `LAYER` in the worker). All go to `bus/city/`.
+  `blender -b -P city_tex.py -- tex [only,these]`, `blender -b -P city_props.py -- city/props.json`, `python pack.py tex trees city`.
 - `mkworker.py` puts `mvt.js` (tile reader), earcut (ISC licence, npm `earcut` 3.3.0 `dist/earcut.min.js`) and `worker.src.js` together into `bus/city3d-worker.js`. Change `worker.src.js`, not the result.
 - The worker reads the same OpenFreeMap tiles as the map. Footprints, heights, wall colours (where mapped), block numbers, pools, courts, crossings are OpenStreetMap's. Window pattern, roof shape and roof objects are chosen from size, height and surroundings: an illustration, not a survey.
 - `city3d.js`: `sg-ground` (from zoom 13.6; the map's white roads fade out between 14.7 and 15.6) and `sg-city`. Shadows: a picture per tile holding the height up to which each spot is in shadow, plus a finer one around the middle. `City3D.focus(map, [lng, lat])`: buildings in front of the followed bus or the open stop sink. A hidden part of a bus shines through faintly (`ghost` in live-buses.js).
@@ -26,3 +26,14 @@ The 3D city (buildings, ground, roads, water, elevated tracks), drawn by bus/cit
 - `outline()` in `live-buses.js`: depth first, so that the see-through pass (bus behind a building) doesn't show the inside through the roof.
 - Pack: `gzip -9 -c out/models3d.bin > bus/buses3d.bin.gz` (format "KB3E", see `pack()`).
 - Tests: `crowd.js` (picture with a given type and crowd level), `people.js` (time to make the people, level changes, designs stay), `cp.js` (car park zoom).
+
+## The real city (1.7.0): `data/`, `trees.py`, `landmarks.py`
+`bus/city/t/<x>-<y>.bin.gz` + `.webp`: one piece per zoom-14 map tile (207 for the island), `list.json` says which exist. Outside them the old way from the map tiles still works.
+1. `data/osm.py`: reads a Singapore OpenStreetMap extract (.osm.pbf) into `src/osm.pkl`: buildings with type, storeys, roof shape, colours, year; walkways, footbridges.
+2. `data/s2.py`: cloud-free middle value of ten Sentinel-2 scenes. `data/gbh.py`, `gbh2.py`: Google Open Buildings 2.5D heights. HDB table: `src/hdb/hdb.csv` (data.gov.sg, HDB Property Information). Canopy height map: Meta/WRI, 1 m.
+3. `data/landmark_outlines.py` -> `src/lm.json`; `blender -b -P landmarks.py -- src/lm.json out/lm` models Marina Bay Sands, ArtScience Museum, Esplanade, Singapore Flyer, Supertrees, Flower Dome, Cloud Forest, National Stadium, Jewel (shade per corner baked in Cycles); `data/landmark_pack.py` places them and lists the outlines they replace.
+4. `data/tiles.py <out> [x/y ...]` writes the pieces (format "KCT1", landmarks appended as "LMK1"; places in 1/20 m, 400 m margin).
+- `trees.py`: eight kinds of trees modelled leaf by leaf in Blender, seen from five heights, colour + shape -> `trees-*.webp`; drawn as flat pictures that turn to the camera. At street level the nearest ones are the mesh trees.
+- Real: outlines, storeys and heights where known, roof tint, where trees stand and how tall they are, ground colour, covered walkways, footbridges, HDB block numbers. Drawn: house fronts, kinds of trees, roof objects, landmark details.
+- Licences: OpenStreetMap ODbL (the pieces are a derived database and stay under ODbL), HDB Singapore Open Data Licence, Meta/WRI CC BY 4.0, Google Open Buildings CC BY 4.0, "contains modified Copernicus Sentinel data 2023-2026". Shown in Settings.
+- `st.js <WxH> <light|dark>`: test ride and street level, with pictures and frame times.
