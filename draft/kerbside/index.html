@@ -24,12 +24,12 @@
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin="anonymous" />
   <link rel="preload" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" as="script" crossorigin="anonymous" integrity="sha384-5+cfbwT0iiub6VsQAdn6yz16nr6sDiQoHx6tm4O8OVYXHYOxcffFmCJBL0dgdvGp" />
   <link rel="preload" href="https://tiles.openfreemap.org/styles/liberty" as="fetch" crossorigin="anonymous" />
-  <link rel="stylesheet" href="styles.css?v=saved2" />
+  <link rel="stylesheet" href="styles.css?v=saved3" />
   <link rel="preconnect" href="https://unpkg.com" />
   <link rel="preload" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" as="script" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <style>html.saved-map .draft-note{top:calc(8px + env(safe-area-inset-top))!important}</style>
+  <style>html.saved-map .draft-note{top:calc(8px + env(safe-area-inset-top))!important}html.rail-right .draft-note{max-width:calc(100vw - var(--rail-w) - 20px)}</style>
 </head>
 <body>
 
@@ -383,7 +383,6 @@
       <div id="sv-pager" class="sv-pager"></div>
       <div id="sv-dots" class="sv-dots"></div>
     </div>
-    <nav id="sv-rail" class="sv-rail" aria-label="Saved places"></nav>
     <div id="saved-content" class="hidden"><p id="saved-sync-note" class="view-sub"></p>
       <div class="saved-routes">
       <div class="saved-section-hd" style="margin-top:1.1rem">Routes</div>
@@ -743,6 +742,15 @@
               <button class="theme-seg-btn" type="button" data-sky-opt="off">Off</button>
             </div>
           </div>
+          <div class="stg-row stg-row-sep stg-rail-only" id="stg-rail-row">
+            <div><span class="stg-row-label">Side column</span><small class="stg-row-hint">What shows below the menu on the right</small></div>
+            <div class="rail-seg" role="group" aria-label="Side column">
+              <button class="rail-seg-btn" type="button" data-rail-opt="saved">Saved</button>
+              <button class="rail-seg-btn" type="button" data-rail-opt="nearby">Nearby</button>
+              <button class="rail-seg-btn" type="button" data-rail-opt="checkpoints">Checkpoints</button>
+              <button class="rail-seg-btn" type="button" data-rail-opt="off">Nothing</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -964,6 +972,7 @@
     <span class="nav-label">Settings</span>
   </button>
 </nav>
+<aside id="duo-rail" class="duo-rail" aria-label="Side column"></aside>
 
 <!-- Account sheet -->
 <div id="sheet-backdrop" class="sheet-backdrop hidden"></div>
@@ -1198,13 +1207,14 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"></script>
-<script src="sky.js?v=saved2"></script>
-<script src="app.js?v=saved2"></script>
-<script src="saved.js?v=saved2"></script>
-<script src="city3d.js?v=saved2"></script>
-<script src="kerbside-3d.js?v=saved2"></script>
-<script src="live-buses.js?v=saved2"></script>
-<script src="trees.js?v=saved2"></script>
-<script src="weather.js?v=saved2"></script>
+<script src="sky.js?v=saved3"></script>
+<script src="app.js?v=saved3"></script>
+<script src="saved.js?v=saved3"></script>
+<script src="rail.js?v=saved3"></script>
+<script src="city3d.js?v=saved3"></script>
+<script src="kerbside-3d.js?v=saved3"></script>
+<script src="live-buses.js?v=saved3"></script>
+<script src="trees.js?v=saved3"></script>
+<script src="weather.js?v=saved3"></script>
 </body>
 </html>

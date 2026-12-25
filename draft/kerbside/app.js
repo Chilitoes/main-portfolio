@@ -336,6 +336,8 @@ function syncAccountUI() {
     ? `Synced to ${displayName()}'s account · monitored 24/7 for sharper predictions`
     : "";
   $("nav-data-btn")?.classList.toggle("hidden", !admin);
+  document.documentElement.classList.toggle("rail-admin", !!admin);
+  window.DuoRail?.refresh();
   if (S.view === "data" && !admin) switchView("arrivals");
   _updateSettingsUI();
 }
@@ -362,6 +364,7 @@ function _syncSideRail() {
   const upright = innerHeight > innerWidth;
   const on = upright && sa.r >= 56 && sa.l < 20;
   document.documentElement.classList.toggle("rail-right", on);
+  window.DuoRail?.refresh();
 }
 addEventListener("resize", () => setTimeout(_syncSideRail, 50));
 addEventListener("orientationchange", () => setTimeout(_syncSideRail, 300));
@@ -1050,6 +1053,7 @@ function afterFavsChanged() {
   renderChips();
   syncSaveBtn();
   if (S.view === "saved") renderSaved();
+  window.DuoRail?.syncSaved();
 }
 
 function syncSaveBtn() {
@@ -1177,6 +1181,7 @@ function switchView(name) {
   if (name === "checkpoint") loadCheckpoint();
   if (name === "carpark") { _cpInit(); _cpLoadSaved(); }
   if (name === "mrt") { _mrtInit(); _mrtLoadSaved(); }
+  window.DuoRail?.syncView();
   // A map that already exists jumps to the carried view; a new one is created there (see _cpInit/_mrtInit).
   const to = _carryCam && _modeMap(name);
   if (to) {
@@ -1298,6 +1303,7 @@ function loadCheckpoint(force = false) {
   api("/api/checkpoint/traffic")
     .then((data) => {
       _cpData = data;
+      window.DuoRail?.syncCp();
       hide($("cp-loading"));
       _renderCheckpoint(data);
       loadCpBus();
@@ -1606,6 +1612,7 @@ document.querySelectorAll(".cp-tab").forEach((btn) => {
   btn.addEventListener("click", () => {
     _cpTab = btn.dataset.cp;
     document.querySelectorAll(".cp-tab").forEach((b) => b.classList.toggle("active", b === btn));
+    window.DuoRail?.syncCp();
     document.querySelectorAll(".cp-panel").forEach((p) =>
       p.classList.toggle("hidden", p.id !== `cp-panel-${_cpTab}`));
   });
@@ -3125,6 +3132,7 @@ async function loadStop(code) {
   clearInterval(S.refreshTmr);
   clearInterval(S.tickTmr);
   S.stop = code;
+  window.DuoRail?.syncView();
   hideAc();
   hide($("arrivals-error"));
   hide($("no-services"));
@@ -5121,6 +5129,7 @@ async function _loadArrStops(lat, lng, hasLoc = _arrHasLocation) {
     if (seq !== _arrLoadSeq) return;
     const stops = d.results || [];
     _arrLastStops = stops;
+    window.DuoRail?.syncNearby();
     _arrAddPins(stops);
     _renderArrNearbyList(stops, hasLoc);
     _liveNearby();
@@ -5238,6 +5247,7 @@ function arrBack() {
   clearInterval(S.refreshTmr);
   clearInterval(S.tickTmr);
   S.stop = null;
+  window.DuoRail?.syncView();
   S.stopInfo = null;
   S.stats = null;
   _arrClearHighlight();
@@ -6663,6 +6673,7 @@ function _cpRenderSaved() {
     $("cp-saved-list").innerHTML = rows.map((c) => _cpRow(c)).join("");
   }
   window.SavedMap?.render();
+  window.DuoRail?.syncSaved();
   if (CP.sel) _cpSyncSaveBtn();
 }
 
@@ -7086,6 +7097,7 @@ function _mrtRenderSaved() {
     $("mrt-saved-list").innerHTML = MRT.saved.map((st) => _mrtRow(st)).join("");
   }
   window.SavedMap?.render();
+  window.DuoRail?.syncSaved();
   _mrtSyncSaveBtn();
 }
 

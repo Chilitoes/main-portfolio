@@ -1,10 +1,10 @@
 /*
  * Saved: one place at a time over the map. Swipe sideways to the next one and the map goes there; pull the panel up for
  * every bus, down for more map. The map is the one of the Map tab, borrowed: where it was is put back on the way out.
- * On screens with a status column (iPhone Duo) the empty part of that column lists all saved places with their next time.
+ * The status column on iPhone Duo (rail.js) reuses SavedMap.places(), brief() and loadTimes().
  */
 (() => {
-  const root = document.documentElement, view = $("view-saved"), sheet = view.querySelector(".sv-sheet"), pager = $("sv-pager"), dots = $("sv-dots"), rail = $("sv-rail");
+  const root = document.documentElement, view = $("view-saved"), sheet = view.querySelector(".sv-sheet"), pager = $("sv-pager"), dots = $("sv-dots");
   const calm = matchMedia("(prefers-reduced-motion: reduce)"), side = matchMedia("(min-width: 720px) and (orientation: landscape)");
   let places = [], key = null, on = false, before = null, pins = [], timer = 0, clock = 0, loadedAt = 0, sig = "";
   const times = new Map();   // key → { at, rows: [...] } or { error }
@@ -23,6 +23,7 @@
 
   // ── Times ──
   async function load() {
+    places = all();
     loadedAt = Date.now();
     await Promise.allSettled(places.map(async (p) => {
       try {
@@ -64,7 +65,7 @@
 
   // ── Drawing ──
   function render() {
-    if (!on) return; places = all(); if (!places.some((p) => p.key === key)) key = places[0]?.key ?? null;
+    if (!on) { window.DuoRail?.syncSaved(); return; } places = all(); if (!places.some((p) => p.key === key)) key = places[0]?.key ?? null;
     const now = places.map((p) => p.key).join(); view.classList.toggle("sv-none", !places.length);
     $("saved-empty").classList.toggle("hidden", !S.token || !!places.length);
     if (now !== sig) {
@@ -73,19 +74,17 @@
         <header class="sv-head"><h2>${esc(p.name)}</h2>${p.kind === "stop" ? `<span class="sv-code">${esc(p.id)}</span>` : p.kind === "mrt" ? (p.lines || []).map((l) => `<span class="sv-line" style="background:${esc(l.color || "#555")}">${esc(l.code)}</span>`).join("") : '<span class="sv-code">Carpark</span>'}</header>
         <div class="sv-list"><div class="sv-rows"></div><div class="sv-more"><button type="button" data-open>${p.kind === "stop" ? "Open stop" : p.kind === "mrt" ? "Open station" : "Open carpark"}</button><button type="button" data-remove>Remove</button></div></div></article>`).join("");
       dots.innerHTML = places.length > 1 ? places.map((p) => `<button type="button" data-key="${esc(p.key)}" tabindex="-1"><i></i></button>`).join("") : ""; pager.classList.toggle("one", places.length < 2);
-      rail.innerHTML = places.map((p) => `<button type="button" class="sv-tile" data-key="${esc(p.key)}"><span>${esc(p.name)}</span><em></em></button>`).join("");
       drawPins(); go(key, false); load();
     }
     places.forEach(fill); mark();
   }
   const card = (k) => pager.querySelector(`[data-key="${CSS.escape(k)}"]`);
   function put(el, html) { if (el && el._html !== html) { el._html = html; el.innerHTML = html; } }
-  function fill(p) { put(card(p.key)?.querySelector(".sv-rows"), body(p)); put(rail.querySelector(`[data-key="${CSS.escape(p.key)}"] em`), brief(p)); fit(); }
+  function fill(p) { put(card(p.key)?.querySelector(".sv-rows"), body(p)); window.DuoRail?.syncSaved(); if (on) fit(); }
   function mark() {
     const i = index(); [...dots.children].forEach((d, k) => d.classList.toggle("on", k === i));
-    [...rail.children].forEach((t, k) => { t.classList.toggle("on", k === i); if (k === i) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });
-    const t = rail.children[i]; if (t && rail.scrollHeight > rail.clientHeight) rail.scrollTo({ top: (i - 1) * t.offsetHeight, behavior: calm.matches ? "auto" : "smooth" });
     [...pager.children].forEach((c, k) => { c.inert = k !== i; }); pins.forEach((q) => q.el(q.key === key)); fit();
+    window.DuoRail?.syncSaved();
   }
   // Lists scroll only when the panel is all the way up; before that a finger moves the panel.
   function fit() { const up = _sheetSnapName === "max" || side.matches; sheet.classList.toggle("sv-up", up); }
@@ -118,7 +117,7 @@
   let still = 0; const nearest = () => { const x0 = pager.children[0]?.offsetLeft || 0; return [...pager.children].reduce((a, c) => (Math.abs(c.offsetLeft - x0 - pager.scrollLeft) < Math.abs(a.offsetLeft - x0 - pager.scrollLeft) ? c : a), pager.children[0]); };
   const settle = () => { clearTimeout(still); const c = nearest(); if (on && c && c.dataset.key !== key) { key = c.dataset.key; mark(); look(); } };
   pager.addEventListener("scroll", () => { clearTimeout(still); still = setTimeout(settle, 130); }, { passive: true }); pager.addEventListener("scrollend", settle);
-  for (const list of [rail, dots]) list.addEventListener("click", (e) => { const t = e.target.closest("[data-key]"); if (t) go(t.dataset.key); });
+  dots.addEventListener("click", (e) => { const t = e.target.closest("[data-key]"); if (t) go(t.dataset.key); });
 
   pager.addEventListener("click", (e) => {
     if (e.target === pager) { const now = card(key)?.getBoundingClientRect(), q = now && places[index() + (e.clientX > now.right ? 1 : e.clientX < now.left ? -1 : 0)]; if (q) go(q.key); return; }   // the edge of the next one
@@ -165,6 +164,15 @@
     _snapSheet(before?.snap || "mid"); if (S.stop) refreshStop(S.stop);
   }
   addEventListener("resize", () => { if (on) setTimeout(() => { fit(); go(key, false); look(true); }, 330); });
-  window.SavedMap = { enter, leave, render, get on() { return on; }, home(lat, lng) { if (before?.cam?.center) Object.assign(before.cam, { center: [lng, lat], zoom: Math.max(before.cam.zoom, 15) }); else if (before?.cam) before.cam.ll = { lat, lng }; } };
+  window.SavedMap = {
+    enter, leave, render,
+    go: (k, smooth) => go(k, smooth),
+    places: () => { places = all(); return places; },
+    brief,
+    loadTimes: () => { places = all(); return load(); },
+    activeKey: () => key,
+    get on() { return on; },
+    home(lat, lng) { if (before?.cam?.center) Object.assign(before.cam, { center: [lng, lat], zoom: Math.max(before.cam.zoom, 15) }); else if (before?.cam) before.cam.ll = { lat, lng }; },
+  };
   if (S.view === "saved") enter();
 })();

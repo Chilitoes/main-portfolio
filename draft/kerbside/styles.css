@@ -3290,15 +3290,23 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
 .stg-screen { font-size: .7rem; font-variant-numeric: tabular-nums; text-align: right; }
 :root.rail-right {
   --nav-h: 0px; --rail-w: env(safe-area-inset-right, 0px);
-  /* One even step down the whole column, on every page: the menu (4) and then the saved places (3 or more, saved.js). */
-  --rail-top: calc(env(safe-area-inset-top) + 246px);
-  --rail-step: clamp(54px, calc((100dvh - var(--rail-top) - env(safe-area-inset-bottom) - 10px) / 7), 72px);
+  --rail-nav: 4;
+  /* Right below the iPhone Duo clock + battery/signal ring (ends at ~147 CSS px; safe-area-inset-top is 0). */
+  --rail-top: calc(env(safe-area-inset-top) + 158px);
+  /* One even step down the whole column: 4 nav + 4 tiles (or 5 nav + 3 tiles for admin) fit in 678 px. */
+  --rail-step: clamp(52px, calc((100dvh - var(--rail-top) - env(safe-area-inset-bottom) - 10px) / 8), 66px);
 }
+:root.rail-right.rail-admin { --rail-nav: 5; }
 .rail-right .bottomnav {
   top: var(--rail-top); bottom: auto; left: auto; right: 0;
   width: var(--rail-w); padding: 0; gap: 0;
   flex-direction: column; align-items: center; justify-content: flex-start;
   background: none; border: none;
+}
+.rail-right:not([data-rail="off"]) .bottomnav::after {
+  content: ""; position: absolute; left: 50%; bottom: 0;
+  width: 28px; height: 1px; transform: translateX(-50%);
+  background: var(--line); opacity: .75; pointer-events: none;
 }
 .rail-right .nav-item {
   flex: none; width: calc(var(--rail-w) - 6px); height: var(--rail-step); max-width: none; padding: 0;   /* "Checkpoints" is wider than a 54 px circle */
@@ -3462,7 +3470,9 @@ html[data-theme="dark"][data-sky="day"] { --glass: rgba(24, 25, 28, .74); --glas
 .sv-row .route-badge { min-width: 58px; height: 36px; font-size: 1.06rem; margin-right: 15px; }
 .sv-t { font-size: 1.32rem; font-weight: 700; letter-spacing: -.02em; }
 .sv-t small { margin-left: 4px; font-size: .95rem; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
-.sv-t.go, .sv-tile .go { color: var(--good); }
+.sv-t.go, .duo-tile .go { color: var(--good); }
+.duo-tile .warn { color: var(--warn); }
+.duo-tile .bad { color: var(--bad); }
 .sv-then { margin-left: auto; padding-left: 10px; font-size: 1rem; color: var(--ink-2); white-space: nowrap; }
 .sv-to { min-width: 0; flex: 1; padding-left: 3px; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sv-to ~ .sv-then { margin-left: 0; }
@@ -3477,21 +3487,42 @@ html[data-theme="dark"][data-sky="day"] { --glass: rgba(24, 25, 28, .74); --glas
 .sv-text { padding: 4px 20px 16px; }
 #view-saved:not(.sv-none) #saved-empty { display: none; }
 .sv-none .sv-pager, .sv-none .sv-dots { display: none; }
-.sv-rail { display: none; }
-/* The status column of an iPhone Duo: below the menu, every saved place with its next time. */
-.rail-right #view-saved .sv-dots { height: 12px; visibility: hidden; }
-.rail-right #view-saved .sv-rail {
-  display: block; position: fixed; right: 0; z-index: 20; width: var(--rail-w); padding: 0 5px;
-  top: calc(var(--rail-top) + 4 * var(--rail-step)); bottom: calc(env(safe-area-inset-bottom) + 10px);
+/* The status column of an iPhone Duo: below the menu, user-chosen content (rail.js). */
+.rail-right[data-rail="saved"] #view-saved .sv-dots { height: 12px; visibility: hidden; }
+.duo-rail { display: none; }
+.rail-right:not([data-rail="off"]) .duo-rail {
+  display: block; position: fixed; right: 0; z-index: 70; width: var(--rail-w); padding: 0 5px;
+  top: calc(var(--rail-top) + var(--rail-nav) * var(--rail-step));
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
   overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain;
 }
-.rail-right #view-saved .sv-rail::-webkit-scrollbar { display: none; }
-/* Built like a menu button: the time where the icon is, the name where the label is. */
-.sv-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: var(--rail-step); padding: 0 2px; border: 0; background: none; color: var(--ink-3); font: inherit; text-align: center; cursor: pointer; scroll-snap-align: start; position: relative; }
-.sv-tile::before { content: ""; position: absolute; inset: 4px 0; border-radius: 12px; }
-.sv-tile > * { position: relative; z-index: 1; max-width: 100%; }
-.sv-tile em { order: -1; font-style: normal; font-size: .88rem; letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.sv-tile b { font-weight: 700; color: var(--ink); } .sv-tile i { font-style: normal; font-weight: 700; }
-.sv-tile span { font-size: 11px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sv-tile.on { color: var(--ink); } .sv-tile.on::before { background: var(--surface-2); }
+.rail-right .duo-rail::-webkit-scrollbar { display: none; }
+/* Built like a menu button: the live reading where the icon is, the name where the label is. */
+.duo-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; height: var(--rail-step); padding: 0 2px; border: 0; background: none;
+  color: var(--ink-3); font: inherit; text-align: center; cursor: pointer;
+  scroll-snap-align: start; position: relative;
+}
+.duo-tile::before { content: ""; position: absolute; inset: 4px 0; border-radius: 12px; }
+.duo-tile > * { position: relative; z-index: 1; max-width: 100%; }
+.duo-tile em { order: -1; font-style: normal; font-size: .86rem; letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.duo-tile b { font-weight: 700; color: var(--ink); }
+.duo-tile i { font-style: normal; font-weight: 700; }
+.duo-tile span { font-size: 11px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duo-tile.on { color: var(--ink); }
+.duo-tile.on::before { background: var(--surface-2); }
+.duo-tile.duo-hint { cursor: default; opacity: .75; }
+button.duo-tile.duo-hint { cursor: pointer; opacity: 1; }
+/* Settings picker shown only on screens with the right status column. */
+.stg-rail-only { display: none; }
+.rail-right .stg-rail-only { display: flex; flex-direction: column; align-items: stretch; gap: .6rem; }
+.rail-seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; width: 100%; }
+.rail-seg-btn {
+  min-height: 44px; padding: .45rem .6rem; border-radius: 10px;
+  border: 1.5px solid var(--line); background: none; color: var(--ink-2);
+  font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer;
+  transition: background .1s, color .1s, border-color .1s;
+}
+.rail-seg-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 @media (min-width: 720px) and (orientation: landscape) { .sv-sheet { padding: 16px 0 6px; } }
