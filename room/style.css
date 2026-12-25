@@ -119,3 +119,4 @@ header{display:flex;gap:18px;padding:calc(12px + env(safe-area-inset-top)) 18px 
 /* folding phones: pictures, shades and the header go on to the edge of the screen; buttons at the bottom stay beside the strip */
 #wait,#iris,#flash,#print,header,#panels,.ready #veil,#view,#dots{right:calc(0px - var(--gap,0px))}.cap::before{right:calc(0px - var(--gap,0px))!important}#credit::before{width:calc(100vw + var(--gap,0px))}
 @media(max-width:760px){#jump{right:calc(14px - var(--gap,0px))}.menu header{right:calc(0px - var(--gap,0px))}}
+

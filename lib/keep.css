@@ -8,3 +8,4 @@ a:has(img), button:has(img) {
 }
 /* The large photo on the simple pages: a finger touches the frame, never the picture itself. */
 .lightbox-img { pointer-events: none; }
+
