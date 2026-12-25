@@ -364,7 +364,7 @@
   // ── For live-buses.js ──
   // Where the bus stands: in its lane, turned the way the road goes.
   function stance(b, own, bend) {
-    if (b.id !== V.id) { const e = ss(.05, .75, V.at) * 2.8; return { ...own, x: own.x - Math.cos(own.heading) * e, y: own.y + Math.sin(own.heading) * e }; }   // other buses: on their side of the road
+    if (b.id !== V.id) return own;   // other buses: their ways already run in the bus lane
     const e = ss(.05, .75, V.at), L = V.L, p = spot(L, V.S), h = p.h, o = { x: mix(own.x, p.x, e), y: mix(own.y, p.y, e), heading: own.heading + wrap(h - own.heading) * e, steer: mix(own.steer || 0, clamp((h - at(L.head, V.S + 5)) * 1.2, -.6, .6), e) };
     if (bend) { o.bend = mix(own.bend || 0, clamp(h - at(L.head, V.S - 9), -.75, .75), e); }
     return o;

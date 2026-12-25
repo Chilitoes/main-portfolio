@@ -1,8 +1,10 @@
 /* Holding a photo down on a phone brings up nothing: no menu, no preview, no selection (see keep.js). */
 img, picture, canvas, video,
-a:has(img), button:has(img), figure:has(img) {
+a:has(img), button:has(img) {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-user-drag: none;
 }
+/* The large photo on the simple pages: a finger touches the frame, never the picture itself. */
+.lightbox-img { pointer-events: none; }

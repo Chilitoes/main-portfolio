@@ -184,9 +184,15 @@
   const LEAVE_MS = 180000;      // after reaching the stop it drives on along its route this long (still tappable → "I'm on it")
   const LEAVE_FADE_MS = 8000;   // …fading out over the last few seconds
   const LEAVE_SPEED = 7;        // m/s past the stop (≈ ride pace incl. stops)
-  const leaveFade = (b, now) => Math.max(0.05, Math.min(1, (leaveMs(b) - (now - b.leaving)) / LEAVE_FADE_MS));
+  const leaveFade = (b, now) => Math.max(0.05, Math.min(1, (leaveMs(b, now) - (now - b.leaving)) / LEAVE_FADE_MS));
   // Nothing left to drive (the last stop of the route): it is gone sooner.
-  const leaveMs = (b) => (!b.after ? 40000 : b.after.p.len - b.after.s0 < 30 ? 25000 : LEAVE_MS);
+  // The same when the way onwards isn't known. Once it is fading it goes for good.
+  const leaveMs = (b, now) => {
+    if (b.leaveFix) return b.leaveFix;
+    const ms = !b.after ? 14000 : b.after.p.len - b.after.s0 < 30 ? 25000 : LEAVE_MS;
+    if (now - b.leaving > ms - LEAVE_FADE_MS) b.leaveFix = ms;
+    return ms;
+  };
   const BACK_M = 450;           // drawn this much too far along: waiting for it to come true takes too long
   const AHEAD_FAR_M = 500;      // …and this far behind: catching up would look like flying
   const MOVE_MS = 450;          // fading out before, and in after, it is put somewhere else
@@ -354,13 +360,18 @@
       }
       cands = kept.slice(0, MAX_BUSES);
     }
-    const keep = new Set(), same = whoIsWho(cands, now);
+    const keep = new Set(), echoed = new Set(), same = whoIsWho(cands, now);
     for (const w of cands) {
       const p = w.p;
       let s0 = w.s0;
       let b = same.get(w);
       // It drove off a moment ago and LTA still lists it as arriving: not a new bus.
-      if (!b && w.eta < 60 && w.s0 < 150 && LB.gone.some((g) => g.svc === w.svc && g.stop === w.stop && now - g.at < 120000)) continue;
+      // One entry for each that left, and only what could still be that bus.
+      const echo = !b && [...LB.gone, ...LB.buses.filter((o) => o.leaving)].find((g) => {
+        const t = now - (g.leaving || g.at);
+        return g.svc === w.svc && g.stop === w.stop && !echoed.has(g) && (t < 40000 ? w.eta < 75 && w.s0 < 350 : t < 90000 && w.eta < 45 && w.s0 < 150);
+      });
+      if (echo) { echoed.add(echo); continue; }
       if (!b) { b = { id: ++_uid, svc: w.svc, born: now }; LB.buses.push(b); }
       if (!b.look) b.look = lookFor(w, b);
       b.look.at = now; b.look.lat = w.bus.lat ?? b.look.lat; b.look.lng = w.bus.lng ?? b.look.lng;
@@ -402,9 +413,9 @@
   function whoIsWho(cands, now) {
     const pairs = [], out = new Map(), used = new Set();
     for (const w of cands) for (const o of LB.buses) {
-      if (o.svc !== w.svc || o.isRide || o.moveTo != null && !o.path) continue;
+      if (o.svc !== w.svc || o.isRide || o.leaving || !o.path) continue;   // one that has left is never the next one
       const late = Math.abs(o.eta - (now - o.t0) / 1000 - w.eta), dist = o.pos ? Math.hypot(o.pos.x - w.pt.x, o.pos.y - w.pt.y) : 1e9;
-      if (o.stop === w.stop ? late > 240 || (w.gps && o.gps && dist > 1500 && late > 90) || (o.leaving && (late > 150 || dist > 800)) : o.leaving || dist > (w.gps ? 400 : 250)) continue;
+      if (o.stop === w.stop ? late > 240 || (w.gps && o.gps && dist > 1500 && late > 90) : dist > (w.gps ? 400 : 250)) continue;
       // Where it is on its way counts double when it would have to go back.
       const ds = o.path === w.p && o.sDisp != null ? w.s0 - o.sDisp : dist;
       pairs.push([late / 60 + Math.abs(ds) / 400 * (w.gps ? 1 : 0.3) * (ds > 60 && o.path === w.p ? 2 : 1) + (o.stop === w.stop ? 0 : 1), w, o]);
@@ -419,7 +430,7 @@
     // The two paths end at different stops of the same road: the distance to go is a good hint for which pass it is on.
     const guess = b.leaving ? 0 : estimateS(p, b.eta - (now - b.t0) / 1000), pr = project(p, b.pos.x, b.pos.y, guess), q = pointAt(p, pr.s);
     const turn = Math.abs(Math.atan2(Math.sin(q.heading - b.pos.heading), Math.cos(q.heading - b.pos.heading)));
-    if (pr.dist > 90 || (turn > 1.6 && b.path.road && p.road)) { b.sDisp = null; b.sVis = null; b.moveTo = now - MOVE_MS; b.moved = true; b.again = LB.follow === b.id; return; }
+    if (pr.dist > 90 || (turn > 1.6 && b.path.road && p.road)) { b.sDisp = null; b.sVis = null; b.qOff = b.shift = b.leaving = b.leaveFix = null; b.moveTo = now - MOVE_MS; b.moved = true; b.again = LB.follow === b.id; return; }
     const gap = (b.sDisp ?? b.sVis) - b.sVis, mid = (b.sMid ?? b.sVis) - b.sVis;
     b.sVis = pr.s; b.sMid = Math.max(0, pr.s + Math.min(0, mid)); b.sDisp = Math.max(0, pr.s + Math.min(0, gap)); b.qOff = 0; b.leaving = null;
     b.shift = pr.dist > 0.3 ? { x: b.pos.x - q.x, y: b.pos.y - q.y, t: now } : null;
@@ -503,8 +514,8 @@
     const now = full === true && at ? at : Date.now();
     rideStep(now);
     if (LB.mode === "nearby" && S.stop) { followFrame(now); if (LB.layer && _arrMap._gl) _arrMap._gl.triggerRepaint(); return; }
-    for (const b of LB.buses.filter((x) => x.leaving && now - x.leaving > leaveMs(x))) { LB.gone = LB.gone.filter((g) => now - g.at < 120000); LB.gone.push({ svc: b.svc, stop: b.stop, at: now }); dropBus(b); }
-    LB.buses = LB.buses.filter((x) => !(x.leaving && now - x.leaving > leaveMs(x)));
+    for (const b of LB.buses.filter((x) => x.leaving && now - x.leaving > leaveMs(x, now))) { LB.gone = LB.gone.filter((g) => now - g.at < 120000); LB.gone.push({ svc: b.svc, stop: b.stop, at: b.leaving }); dropBus(b); }
+    LB.buses = LB.buses.filter((x) => !(x.leaving && now - x.leaving > leaveMs(x, now)));
     LB.buses.forEach((b) => {
       // Overdue at the stop between refreshes: it's left.
       if (!b.leaving && !b.hidden && b.sDisp != null && b.sDisp < 60 && b.eta - (now - b.t0) / 1000 < -PASSED_S) b.leaving = now;
@@ -992,7 +1003,7 @@
         const at = parseUTC(bus.api_arrival || bus.ai_arrival);
         const eta = at ? (at - now) / 1000 : null;
         if (eta == null || eta > SPAN || eta < -PASSED_S) return;   // gone past: not "coming up"
-        const live = LB.buses.find((b) => b.svc === svc.service_no && Math.abs(b.eta - eta) < 150);
+        const live = LB.buses.find((b) => b.svc === svc.service_no && !b.leaving && Math.abs(b.eta - (now - b.t0) / 1000 - eta) < 150);
         items.push({ svc: svc.service_no, eta, id: live?.id, gps: live?.gps, type: bus.type });
       });
     }
@@ -1064,7 +1075,7 @@
     if (!b || !b.pos || !_arrMap) return;
     LB.sel = id; LB.focusAt = Date.now();
     const now = Date.now();
-    LB.buses.forEach((x) => { x.chip?.setIcon(chipIcon(x, x.eta - (now - x.t0) / 1000)); x.chip?.setZIndexOffset(x.id === id ? 1000 : 1); });
+    LB.buses.forEach((x) => { x.chip?.setIcon(chipIcon(x, x.leaving ? -999 : x.eta - (now - x.t0) / 1000)); x.chip?.setZIndexOffset(x.id === id ? 1000 : 1); });
     document.querySelectorAll(".lb-plate").forEach((p) => p.classList.toggle("sel", +p.dataset.lbId === id));
     _snapSheet("min");
     setTimeout(() => startFollow(b), 300);
