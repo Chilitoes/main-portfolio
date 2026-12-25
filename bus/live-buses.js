@@ -120,8 +120,8 @@
   // travel = towards the stop) at `s` metres before the stop.
   function pointAt(p, s) {
     if (s < 0) {
-      // Past our stop (a departing bus): carry on in the direction it was
-      // travelling when it reached the stop.
+      // Past our stop, but this path ends here: straight on (only ever a few
+      // metres, for the front axle; see step() for buses that drive off).
       const a = p.pts[0], b = p.pts[1], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
       const ux = (a[0] - b[0]) / d, uy = (a[1] - b[1]) / d;
       return { x: a[0] - ux * s, y: a[1] - uy * s, heading: Math.atan2(ux, uy) };
@@ -133,9 +133,26 @@
     const t = (s - p.cum[k - 1]) / seg;
     return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, heading: Math.atan2(a[0] - b[0], a[1] - b[1]) };
   }
-  // Nearest point on the path to (x, y): returns { s, dist }.
-  function project(p, x, y) {
+  // Nearest point on the path to (x, y): returns { s, dist }. Many services
+  // use the same road twice (out and back, or a loop): with `near` (metres
+  // before the stop) the pass closest to it wins among those about as near.
+  function project(p, x, y, near) {
     let best = { s: 0, dist: Infinity };
+    if (near != null) {
+      const all = [];
+      for (let k = 1; k < p.pts.length; k++) {
+        const a = p.pts[k - 1], b = p.pts[k], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
+        const dist = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+        if (dist < best.dist) best = { s: p.cum[k - 1] + (p.cum[k] - p.cum[k - 1]) * t, dist };
+        if (dist < 400) all.push([p.cum[k - 1] + (p.cum[k] - p.cum[k - 1]) * t, dist]);
+      }
+      const lim = best.dist + 25;
+      // The nearest point of each pass, not just any point within reach of it.
+      let run = null; const passes = [];
+      for (const [s, dist] of all) { if (dist > lim) { run = null; continue; } if (!run || s - run.last > 120) passes.push(run = { s, dist }); else if (dist < run.dist) { run.s = s; run.dist = dist; } run.last = s; }
+      return passes.reduce((a, b) => (Math.abs(b.s - near) < Math.abs(a.s - near) ? b : a), passes[0] || best);
+    }
     for (let k = 1; k < p.pts.length; k++) {
       const a = p.pts[k - 1], b = p.pts[k];
       const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
@@ -150,7 +167,7 @@
   // One fixed origin for the whole app (central Singapore), so buses heading
   // to different stops share one coordinate frame and cached paths stay valid.
   const LB = { mode: null, stop: null, ref: { lat: 1.3521, lng: 103.8198 }, buses: [], layer: null, three: null,
-               timer: null, sel: null, gen: 0, nearStops: [], nearTimer: null };
+               timer: null, sel: null, gen: 0, nearStops: [], nearTimer: null, gone: [] };
   let _uid = 0;
 
   // ── Motion ──
@@ -167,7 +184,12 @@
   const LEAVE_MS = 180000;      // after reaching the stop it drives on along its route this long (still tappable → "I'm on it")
   const LEAVE_FADE_MS = 8000;   // …fading out over the last few seconds
   const LEAVE_SPEED = 7;        // m/s past the stop (≈ ride pace incl. stops)
-  const leaveFade = (b, now) => Math.max(0.05, Math.min(1, (LEAVE_MS - (now - b.leaving)) / LEAVE_FADE_MS));
+  const leaveFade = (b, now) => Math.max(0.05, Math.min(1, (leaveMs(b) - (now - b.leaving)) / LEAVE_FADE_MS));
+  // Nothing left to drive (the last stop of the route): it is gone sooner.
+  const leaveMs = (b) => (!b.after ? 40000 : b.after.p.len - b.after.s0 < 30 ? 25000 : LEAVE_MS);
+  const BACK_M = 450;           // drawn this much too far along: waiting for it to come true takes too long
+  const AHEAD_FAR_M = 500;      // …and this far behind: catching up would look like flying
+  const MOVE_MS = 450;          // fading out before, and in after, it is put somewhere else
   const START_M = 40;           // within this of the route's first stop = still at the interchange
   function plan(b) {
     const stops = (b.path.stopsS || []).filter((x) => x < b.s0 - 15).sort((x, y) => y - x);   // in the order it meets them
@@ -212,8 +234,12 @@
     if (b.leaving) {
       // From wherever it is, on through the stop and along its route
       // (negative s = metres past our stop; see queue()).
-      b.leaveFrom ??= b.sDisp ?? 0;
-      b.sDisp = Math.min(b.leaveFrom, 0) - LEAVE_SPEED * (now - b.leaving) / 1000 + Math.max(b.leaveFrom, 0) * Math.max(0, 1 - (now - b.leaving) / 1500);
+      const dl = Math.min(0.25, Math.max(0, (now - (b.lastStep || now)) / 1000)); b.lastStep = now;
+      // Its path ends at our stop. Until the rest of the route is in, it stays
+      // at the stop: straight on would lead across the grass. (Asked for well
+      // before it gets here, so normally there is nothing to wait for.)
+      const least = b.after ? -(b.after.p.len - b.after.s0) : 0;
+      b.sDisp = Math.max(least, (b.sDisp ?? 0) - Math.max(LEAVE_SPEED, Math.min(14, (b.sDisp ?? 0) / 2)) * dl);
       return;
     }
     const target = sModel(b, now);
@@ -221,11 +247,13 @@
     b.lastStep = now;
     if (b.sDisp == null) { b.sDisp = target; return; }
     const before = b.sDisp;
+    // Far off (LTA's position was wrong, or it is another bus after all): no
+    // drive can make that good. It fades out here and in again over there.
+    if (b.moveTo == null && (target - b.sDisp > BACK_M || b.sDisp - target > AHEAD_FAR_M)) b.moveTo = now;
     if (target < b.sDisp) {
       // Ahead of what's drawn: drive towards it, a bit faster than cruise.
-      // (proportional to the gap, so a big correction closes in ~3 s
-      // instead of the bus lagging further and further behind)
-      b.sDisp = Math.max(target, b.sDisp - (LB.street ? 20 : Math.max(1.6 * b.v, 10, (b.sDisp - target) / 3)) * dt);
+      // (more for a bigger gap, but never faster than a bus can go)
+      b.sDisp = Math.max(target, b.sDisp - (LB.street ? 20 : Math.min(25, Math.max(1.6 * b.v, 10, (b.sDisp - target) / 3))) * dt);
     } else if (target > b.sDisp + 0.5) {
       // Behind what's drawn: never reverse. Roll up to a stop just ahead and
       // wait there; otherwise creep on at a quarter speed (like traffic) so
@@ -300,7 +328,7 @@
       let s0 = estimateS(p, w.eta), gps = false, passed = w.eta < -PASSED_S;
       if (w.bus.lat != null && w.bus.lng != null) {
         const [x, y] = toXY(w.bus.lat, w.bus.lng, ref);
-        const pr = project(p, x, y);
+        const pr = project(p, x, y, s0);
         if (pr.dist < 350) { s0 = pr.s; gps = true; }
         // GPS beyond the end of the path (= past our stop): it's left.
         if (pr.s < 8 && pr.dist > 40 && pr.dist < 600) passed = true;
@@ -326,25 +354,23 @@
       }
       cands = kept.slice(0, MAX_BUSES);
     }
-    const keep = new Set();
+    const keep = new Set(), same = whoIsWho(cands, now);
     for (const w of cands) {
       const p = w.p;
       let s0 = w.s0;
-      // Same physical bus as last refresh: same service heading to the same
-      // stop with a similar ETA, or (its target stop changed) same service
-      // drawn close to where this one is.
-      let b = LB.buses.find((o) => !keep.has(o) && o.svc === w.svc && o.stop === w.stop && Math.abs(o.eta - w.eta) < 150)
-           || LB.buses.find((o) => !keep.has(o) && !o.leaving && o.svc === w.svc && o.pos && Math.hypot(o.pos.x - w.pt.x, o.pos.y - w.pt.y) < 250);
+      let b = same.get(w);
+      // It drove off a moment ago and LTA still lists it as arriving: not a new bus.
+      if (!b && w.eta < 60 && w.s0 < 150 && LB.gone.some((g) => g.svc === w.svc && g.stop === w.stop && now - g.at < 120000)) continue;
       if (!b) { b = { id: ++_uid, svc: w.svc, born: now }; LB.buses.push(b); }
       if (!b.look) b.look = lookFor(w, b);
       b.look.at = now; b.look.lat = w.bus.lat ?? b.look.lat; b.look.lng = w.bus.lng ?? b.look.lng;
+      // Another path under it (heading for another stop now, or the road shape
+      // came in): it stays where it is on the map and drives on from there.
+      if (b.path && b.path !== p) { ontoPath(b, p, now); b.path = p; }
       // Without GPS there's nothing new to learn about *where* a bus we're
       // already showing is — only when it'll arrive — so keep it where it's
       // drawn and re-time the rest of its trip (no correction, no jump).
       if (!w.gps && b.sDisp != null && b.path === p) s0 = b.sDisp;
-      // A path change (other stop / road shape arrived) or a big correction
-      // (LTA GPS was way off): jump instead of chasing it across the map.
-      if (b.path !== p || (b.sDisp != null && Math.abs(b.sDisp - s0) > 800)) b.sDisp = null;
       Object.assign(b, {
         stop: w.stop, path: p, s0, t0: now, eta: w.eta, gps: w.gps,
         type: busType(w.bus), load: w.bus.load || "",
@@ -367,6 +393,36 @@
     LB.buses.filter((b) => !keep.has(b)).forEach(dropBus);
     LB.buses = LB.buses.filter((b) => keep.has(b));
     await ensureDrawing();
+  }
+
+  // Which drawn bus is which in the new times: same service, about the same time
+  // of arrival (counted down since the last refresh) and, with a GPS position,
+  // about the same place. Best pairs first, so two of a service that are close
+  // behind each other don't change places.
+  function whoIsWho(cands, now) {
+    const pairs = [], out = new Map(), used = new Set();
+    for (const w of cands) for (const o of LB.buses) {
+      if (o.svc !== w.svc || o.isRide || o.moveTo != null && !o.path) continue;
+      const late = Math.abs(o.eta - (now - o.t0) / 1000 - w.eta), dist = o.pos ? Math.hypot(o.pos.x - w.pt.x, o.pos.y - w.pt.y) : 1e9;
+      if (o.stop === w.stop ? late > 240 || (w.gps && o.gps && dist > 1500 && late > 90) || (o.leaving && (late > 150 || dist > 800)) : o.leaving || dist > (w.gps ? 400 : 250)) continue;
+      // Where it is on its way counts double when it would have to go back.
+      const ds = o.path === w.p && o.sDisp != null ? w.s0 - o.sDisp : dist;
+      pairs.push([late / 60 + Math.abs(ds) / 400 * (w.gps ? 1 : 0.3) * (ds > 60 && o.path === w.p ? 2 : 1) + (o.stop === w.stop ? 0 : 1), w, o]);
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    for (const [, w, o] of pairs) if (!out.has(w) && !used.has(o)) { out.set(w, o); used.add(o); }
+    return out;
+  }
+  // Move a drawn bus from its old path onto a new one, at the same place.
+  function ontoPath(b, p, now) {
+    if (b.sVis == null || !b.pos) { b.sDisp = null; b.sVis = null; return; }
+    // The two paths end at different stops of the same road: the distance to go is a good hint for which pass it is on.
+    const guess = b.leaving ? 0 : estimateS(p, b.eta - (now - b.t0) / 1000), pr = project(p, b.pos.x, b.pos.y, guess), q = pointAt(p, pr.s);
+    const turn = Math.abs(Math.atan2(Math.sin(q.heading - b.pos.heading), Math.cos(q.heading - b.pos.heading)));
+    if (pr.dist > 90 || (turn > 1.6 && b.path.road && p.road)) { b.sDisp = null; b.sVis = null; b.moveTo = now - MOVE_MS; b.moved = true; b.again = LB.follow === b.id; return; }
+    const gap = (b.sDisp ?? b.sVis) - b.sVis, mid = (b.sMid ?? b.sVis) - b.sVis;
+    b.sVis = pr.s; b.sMid = Math.max(0, pr.s + Math.min(0, mid)); b.sDisp = Math.max(0, pr.s + Math.min(0, gap)); b.qOff = 0; b.leaving = null;
+    b.shift = pr.dist > 0.3 ? { x: b.pos.x - q.x, y: b.pos.y - q.y, t: now } : null;
   }
 
   // Which of the three designs a bus gets, and which people are on it. LTA
@@ -447,8 +503,8 @@
     const now = full === true && at ? at : Date.now();
     rideStep(now);
     if (LB.mode === "nearby" && S.stop) { followFrame(now); if (LB.layer && _arrMap._gl) _arrMap._gl.triggerRepaint(); return; }
-    for (const b of LB.buses.filter((x) => x.leaving && now - x.leaving > LEAVE_MS)) dropBus(b);
-    LB.buses = LB.buses.filter((x) => !(x.leaving && now - x.leaving > LEAVE_MS));
+    for (const b of LB.buses.filter((x) => x.leaving && now - x.leaving > leaveMs(x))) { LB.gone = LB.gone.filter((g) => now - g.at < 120000); LB.gone.push({ svc: b.svc, stop: b.stop, at: now }); dropBus(b); }
+    LB.buses = LB.buses.filter((x) => !(x.leaving && now - x.leaving > leaveMs(x)));
     LB.buses.forEach((b) => {
       // Overdue at the stop between refreshes: it's left.
       if (!b.leaving && !b.hidden && b.sDisp != null && b.sDisp < 60 && b.eta - (now - b.t0) / 1000 < -PASSED_S) b.leaving = now;
@@ -468,7 +524,9 @@
       const eta = b.eta - (now - b.t0) / 1000;
       const label = b.leaving ? "Left" : LB.mode === "nearby" ? "-" : etaText(eta);
       if (b._label !== label) { b._label = label; b.chip?.setIcon(chipIcon(b, b.leaving ? -999 : eta)); }
-      if (b.leaving) { const el = b.chip?._el; if (el) el.style.opacity = String(leaveFade(b, now)); }
+      const seen = (b.leaving ? leaveFade(b, now) : 1) * moveFade(b, now), el = b.chip?._el;
+      if (el && b.seen !== seen) { b.seen = seen; el.style.opacity = seen === 1 ? "" : String(seen); }
+      if (b.again) { b.again = false; startFollow(b); }   // the camera flies over to it
     });
     followFrame(now);
     if (LB.layer && _arrMap._gl) _arrMap._gl.triggerRepaint();
@@ -482,8 +540,8 @@
   // bus's timetable — and the offset eases in so nothing snaps.
   const LEN = { SD: 12, DD: 11.3, BD: 18.3 };
   const QUEUE_M = 250;          // only queue up near our stop
-  const DRAW_K = 2.4;           // buses are drawn this much larger than life up close
-  const QUEUE_K = 2.4;          // spacing in bus lengths × this (= the up-close drawing scale)
+  const DRAW_K = 1.8;           // buses are drawn this much larger than life up close: any more and they are wider than their half of the road
+  const QUEUE_K = 1.8;          // spacing in bus lengths × this (= the up-close drawing scale)
   function queue(now) {
     // Spacing is a fixed distance on the ground (not tied to zoom), so zooming
     // never shuffles buses along the road.
@@ -491,25 +549,45 @@
     const placed = [];
     // Past our stop the path ends, so follow the service's full route from
     // here on (fetched once per departing bus; straight ahead until it's in).
+    for (const b of LB.buses) if (b.leaving || (!b.hidden && b.sDisp < 700)) onward(b, now);
     LB.buses.filter((b) => b.leaving).forEach((b) => {
-      b.afterP ||= ridePath(b.svc, b.stop || LB.stop)
-        .then((p) => { if (p && p.pts.length > 1) b.after = { p, s0: p.stops[p.from]?.s ?? 0 }; }).catch(() => {});
+      moveOver(b, now);
       glide(b, b.sDisp, now);
-      b.pos = along(b, b.sVis);
+      b.pos = shifted(b, along(b, b.sVis), now);
     });
-    [...LB.buses].filter((b) => !b.hidden && !b.leaving).sort((a, b) => a.sDisp - b.sDisp).forEach((b) => {
+    // In the order they are on the map, so two that are close never swap places
+    // back and forth. Only a bus going the same way is in the way: the other
+    // side of the road is free.
+    const turned = (p, q) => Math.abs(Math.atan2(Math.sin(p - q), Math.cos(p - q))) > 1;
+    [...LB.buses].filter((b) => !b.hidden && !b.leaving).sort((a, b) => (a.sVis ?? a.sDisp) - (b.sVis ?? b.sDisp) || a.id - b.id).forEach((b) => {
+      moveOver(b, now);
       let sq = b.sDisp, pt = pointAt(b.path, sq);
       for (let n = 0; n < 40 && b.sDisp < QUEUE_M; n++) {
-        const hit = placed.find((q) => Math.hypot(pt.x - q.pt.x, pt.y - q.pt.y) < ((LEN[b.type] + LEN[q.type]) / 2 + 3) * k);
+        const hit = placed.find((q) => Math.hypot(pt.x - q.pt.x, pt.y - q.pt.y) < ((LEN[b.type] + LEN[q.type]) / 2 + 3) * k && !turned(pt.heading, q.pt.heading));
         if (!hit || sq >= b.path.len) break;
         sq = Math.min(b.path.len, sq + ((LEN[b.type] + LEN[hit.type]) / 6 + 1) * k);
         pt = pointAt(b.path, sq);
       }
       b.qOff = b.qOff == null ? sq - b.sDisp : b.qOff + (sq - b.sDisp - b.qOff) * 0.18;
       glide(b, b.sDisp + b.qOff, now);
-      b.pos = pointAt(b.path, b.sVis);
+      b.pos = shifted(b, pointAt(b.path, b.sVis), now);
       placed.push({ pt: b.pos, type: b.type });
     });
+  }
+  // The rest of the route after our stop, fetched while the bus is still on its way.
+  function onward(b, now) {
+    const stop = b.stop || LB.stop; if (b.afterFor === stop && (b.after || now - b.afterAt < 25000)) return;
+    if (b.afterFor !== stop) b.after = null;
+    b.afterFor = stop; b.afterAt = now;
+    ridePath(b.svc, stop).then((p) => { if (p && p.road && p.pts.length > 1 && b.afterFor === stop) b.after = { p, s0: p.stops[p.from]?.s ?? 0 }; }).catch(() => {});
+  }
+  // Its line on the map changed under it (the road came in after the first
+  // straight guess): it moves over to the new line instead of jumping.
+  const SHIFT_MS = 1600;
+  function shifted(b, pt, now) {
+    const f = b.shift; if (!f) return pt;
+    const t = (now - f.t) / SHIFT_MS; if (t >= 1) { b.shift = null; return pt; }
+    const w = 1 - t * t * (3 - 2 * t); return { ...pt, x: pt.x + f.x * w, y: pt.y + f.y * w };
   }
 
   // ── How a bus moves on screen ──
@@ -520,10 +598,14 @@
   function glide(b, s, now) {
     const dt = Math.min(0.25, Math.max(0, (now - (b.visAt || now)) / 1000));
     b.visAt = now;
-    if (b.sVis == null || Math.abs(b.sVis - s) > 120) { b.sVis = b.sMid = s; b.speed = 0; b.anim = null; }
+    if (b.sVis == null) { b.sVis = b.sMid = s; b.speed = 0; b.anim = null; }
+    // A bus never drives backwards. Whatever pushes the place it should have
+    // back (a refresh, a queue at the stop, two buses changing places), the
+    // one on the map brakes and waits until it is its turn again.
+    s = Math.min(s, b.sVis);
     const e = 1 - Math.exp(-dt / 0.55), was = b.sVis;
-    b.sMid += (s - b.sMid) * e;
-    b.sVis = settle(b.sVis, b.sMid, s, e, dt);
+    b.sMid = Math.min(b.sMid + (s - b.sMid) * e, Math.max(b.sMid, was));
+    b.sVis = Math.min(was, settle(b.sVis, Math.min(b.sMid, was), s, e, dt));
     animate(b, was - b.sVis, dt, now);
   }
   // The last half metre at walking pace, or it would creep for seconds.
@@ -532,6 +614,13 @@
     if (Math.abs(left) > 0.7 || Math.abs(goal - mid) > 0.2) return at + d * e;
     return at + Math.sign(left) * Math.min(Math.abs(left), Math.max(Math.abs(d * e), 0.4 * dt));
   }
+  // Put a bus somewhere else without driving there: out, across, in.
+  function moveOver(b, now) {
+    if (b.moveTo == null) return;
+    if (!b.moved && now - b.moveTo >= MOVE_MS) { b.moved = true; b.sDisp = b.leaving ? b.sDisp : sModel(b, now); b.sVis = null; b.qOff = null; b.shift = null; b.again = LB.follow === b.id; }
+    if (now - b.moveTo >= 2 * MOVE_MS) { b.moveTo = null; b.moved = false; }
+  }
+  const moveFade = (b, now) => { const t = b.moveTo == null ? 1 : Math.abs(now - b.moveTo - MOVE_MS) / MOVE_MS; return Math.max(0.001, Math.min(1, t)); };
   function animate(b, moved, dt, now) {
     const a = b.anim ||= { roll: 0, door: 0, brake: 0, steer: 0, v: 0, still: 0, off: 0 };
     a.moved = (a.moved || 0) + moved;
@@ -556,8 +645,10 @@
   // bend like a real one instead of snapping to each new piece of road.
   // d: half the distance between the axles, as drawn (metres on the ground).
   function stance(b, d, back) {
+    d = Math.min(d, 8);   // zoomed out they are drawn larger than any bend allows: then their middle stays on the road
     const s = b.isRide && LB.ride ? -LB.ride.sVis : b.sVis, f = along(b, s - d), r = along(b, s + d), hdg = Math.atan2(f.x - r.x, f.y - r.y) || b.pos.heading;
     const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x)), o = { x: (f.x + r.x) / 2, y: (f.y + r.y) / 2, heading: Math.hypot(f.x - r.x, f.y - r.y) < 0.5 ? b.pos.heading : hdg };
+    if (b.shift) { const q = shifted(b, o, Date.now()); o.x = q.x; o.y = q.y; }
     const f2 = along(b, s - d * 1.6);
     o.steer = Math.max(-0.6, Math.min(0.6, wrap(o.heading - Math.atan2(f2.x - f.x, f2.y - f.y) || 0)));
     if (back) { const j = along(b, s + back[0]), t = along(b, s + back[1]); o.bend = Math.hypot(j.x - t.x, j.y - t.y) < 0.5 ? 0 : Math.max(-0.75, Math.min(0.75, wrap(o.heading - Math.atan2(j.x - t.x, j.y - t.y)))); }
@@ -760,9 +851,9 @@
         T.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix)
           .multiply(new THREE.Matrix4().makeTranslation(mc.x, mc.y, mc.z))
           .multiply(new THREE.Matrix4().makeScale(u, -u, u));
-        // Larger than life so a 12 m bus stays readable: ×2.4 at street level,
-        // growing as you zoom out (about ×6 at the usual stop view, up to ×12).
-        const k0 = Math.min(12, Math.max(2.4, Math.pow(2, 17.6 - map.getZoom()))), k = LB.street ? LB.street.scale(k0) : k0;
+        // Larger than life so a 12 m bus stays readable, but no wider than its half
+        // of the road up close: ×1.8, growing as you zoom out (up to ×9).
+        const k0 = Math.min(9, Math.max(DRAW_K, Math.pow(2, 17.2 - map.getZoom()))), k = LB.street ? LB.street.scale(k0) : k0;
         const K = T.K, zoom = map.getZoom(), now = Date.now(); let w0 = 1;
         if (K) {
           K.G.sky(SgSky.view());
@@ -793,7 +884,7 @@
               const up = Math.round(px * ((b.type === "DD" ? 4.5 : 3.2) * Math.sin(pt) + 0.42 * K.head[b.type].len * Math.abs(Math.cos(rel - Math.PI / 2)) * Math.cos(pt) * 0.5) - 8);
               if (c && b.lift !== up) { b.lift = up; } if (c) c.style.marginTop = `${-Math.max(0, Math.min(up, 150))}px`;
             }
-            K.pose(b.obj, { door: a.door, steer: st.steer, bend: st.bend, roll: a.roll, brake: a.brake, left: a.left ? blink : 0, right: a.right ? blink : 0, alpha: (b.leaving ? leaveFade(b, now) : 1) * (LB.street?.fade(b) ?? 1), low, load: b.load,
+            K.pose(b.obj, { door: a.door, steer: st.steer, bend: st.bend, roll: a.roll, brake: a.brake, left: a.left ? blink : 0, right: a.right ? blink : 0, alpha: (b.leaving ? leaveFade(b, now) : 1) * moveFade(b, now) * (LB.street?.fade(b) ?? 1), low, load: b.load,
               crowd: !low && (LB.sel === b.id || LB.follow === b.id || (len > 95 && !window.City3D?.state(map)?.level)) });   // people: only where you can see them
             continue;
           }
