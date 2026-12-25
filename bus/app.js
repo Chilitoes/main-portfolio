@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.7.2";
+const APP_VERSION = "1.7.3";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -3134,9 +3134,8 @@ async function loadStop(code) {
   $("updated-at").textContent = "";
   skeletons();
   try {
-    const [arrivals, stats, info] = await Promise.all([
+    const [arrivals, info] = await Promise.all([
       api(`/api/arrivals/${code}`),
-      api(`/api/stats/${code}`).catch(() => null),
       api(`/api/stops/${code}`).catch(() => null),
     ]);
     // The user may have tapped another stop (or Back) while this request was
@@ -3144,14 +3143,13 @@ async function loadStop(code) {
     // this stop's refresh interval into S.refreshTmr.
     if (S.stop !== code) return;
     S.stopInfo = info;
-    S.stats = stats;
     $("stop-name").textContent = info?.description || "Bus stop";
     $("stop-road").textContent = info?.road_name || "";
     // A stop opened from search may be nowhere near the pins on the map: pin it and fly there.
     _arrGoToStop(code, info);
     renderArrivals(arrivals);
     show($("stats-details"));
-    prepareStats(stats);
+    prepareStats();
     syncSaveBtn();
     pushRecent(code, info);
     renderChips();
@@ -3209,13 +3207,32 @@ $("share-stop-btn")?.addEventListener("click", async () => {
 });
 
 // ── Charts ────────────────────────────────────────────────
-function prepareStats(stats) {
+// A stop's history is 30 days of records and slow to add up, so it's only
+// fetched when someone opens that section. The buses never wait for it.
+function prepareStats() {
+  S.stats = null;
   S.chartsDirty = true;
+  if ($("stats-details").open) loadStats();
+}
+async function loadStats() {
+  const code = S.stop, note = $("stats-wait") || $("no-stats");
+  if (!code) return;
+  if (S.stats) { if (S.chartsDirty) renderCharts(S.stats); return; }
+  hide($("no-stats")); hide($("charts-wrap")); hide($("accuracy-scorecard"));
+  note.textContent = "Adding up the last 30 days…";
+  show(note);
+  if (S.statsFor === code) return;             // already on its way
+  S.statsFor = code;
+  let stats = null;
+  try { stats = await api(`/api/stats/${code}`); } catch {}
+  if (S.statsFor === code) S.statsFor = null;
+  if (S.stop !== code) return;                 // another stop is open by now
+  if (!stats) { note.textContent = "The history isn't available right now. Close this and open it again to retry."; return; }
+  hide(note);
+  S.stats = stats;
   if ($("stats-details").open) renderCharts(stats);
 }
-$("stats-details").addEventListener("toggle", () => {
-  if ($("stats-details").open && S.chartsDirty && S.stats) renderCharts(S.stats);
-});
+$("stats-details").addEventListener("toggle", () => { if ($("stats-details").open) loadStats(); });
 
 function destroyCharts() {
   Object.keys(charts).forEach((k) => { charts[k]?.destroy(); charts[k] = null; });
