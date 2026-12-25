@@ -3296,13 +3296,10 @@ button.cp-ac-item { width: 100%; border: none; border-bottom: 1px solid var(--li
   background: none; border: none;
 }
 .rail-right .nav-item {
-  flex: none; width: 54px; height: 54px; max-width: none; padding: 0; border-radius: 50%;
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
-  border: 1px solid var(--glass-line); box-shadow: 0 4px 14px rgba(0,0,0,.25);
+  flex: none; width: calc(var(--rail-w) - 6px); height: 54px; max-width: none; padding: 0;   /* "Checkpoints" is wider than a 54 px circle */
 }
 .rail-right .nav-item::before { display: none; }
-.rail-right .nav-item.active { background: var(--accent-soft); border-color: var(--accent); }
+.rail-right .nav-item.active { background: none; }
 /* Keep the app's own surfaces out of the status column. */
 .rail-right .arr-map-wrap { right: var(--rail-w); }
 .rail-right .arr-sheet { right: var(--rail-w); }

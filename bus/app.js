@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.7.1";
+const APP_VERSION = "1.7.2";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -1236,9 +1236,9 @@ const CP_CAM_DIRS = {
 // Bus timing config for Woodlands checkpoint
 // services: only cross-border routes that go to Woodlands Causeway
 const CP_BUS_STOPS = [
-  { id: "kranji",    label: "From Kranji",        stop: "45139", services: ["160", "170"] },
-  { id: "marsiling", label: "From Marsiling",     stop: "47009", services: ["950", "950A"] },
-  { id: "wdlint",    label: "From Woodlands Int", stop: "46211", services: ["950", "950A", "170X"] },
+  { id: "kranji",    label: "From Kranji",        stop: "45131", services: ["160", "170", "170X"] },
+  { id: "marsiling", label: "From Marsiling",     stop: "46529", services: ["950"] },
+  { id: "wdlint",    label: "From Woodlands Int", stop: "47009", services: ["950"] },
 ];
 
 let _cpData = null;
