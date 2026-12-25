@@ -1,6 +1,6 @@
 /*
  * The long lists fold up. Apps: a hand of phones; pick one and it comes out of the fan into its card, the others
- * wait behind it; close it and the hand is dealt again.
+ * wait behind it; close it and the hand is dealt again. "What it hosts": small tiles that open in place.
  * Without this script the page shows every card in full.
  */
 (() => {
@@ -68,5 +68,26 @@
         // dealt once the pictures are there, or after a second on a slow line
         const pics = [...fan.querySelectorAll('img')]; pics.forEach((p) => { p.loading = 'eager'; }); Promise.race([Promise.all(pics.map((p) => p.decode().catch(() => {}))), new Promise((ok) => setTimeout(ok, 1200))]).then(go); }, { threshold: 0.45 }); io.observe(stage); }
     window.__deck = { pick, get open() { return open; } };
+  }
+
+  // ---------- what it hosts ----------
+  const box = document.querySelector('.hosts'), hosts = box ? [...box.querySelectorAll('.host')] : [];
+  // Only with its own styles, like the apps above.
+  const trial = document.body.appendChild(el('div', 'host-more')), foldable = getComputedStyle(trial).display === 'none'; trial.remove();
+  if (foldable && hosts.length) {
+    box.classList.add('folded');
+    hosts.forEach((h, i) => {
+      h.classList.remove('reveal'); const title = h.querySelector('h4'), more = el('div', 'host-more'), b = el('button', 'host-head'); b.type = 'button'; more.id = `host-${i}`; more.append(...[...h.children].filter((c) => c.matches('p, .chips'))); const name = el('span', 'host-name'); name.append(...title.childNodes); b.append(h.querySelector('svg'), name, el('span', 'host-sign')); title.append(b); h.append(title, more); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', more.id);
+      b.addEventListener('click', () => {
+        const on = !h.classList.contains('on'), was = hosts.map((x) => x.getBoundingClientRect()), high = box.offsetHeight;
+        hosts.forEach((x) => { const o = x === h && on; x.classList.toggle('on', o); x.querySelector('button').setAttribute('aria-expanded', String(o)); });
+        if (calm.matches || !h.animate) return;
+        const ease = 'cubic-bezier(.22,1,.36,1)', now = hosts.map((x) => x.getBoundingClientRect());
+        hosts.forEach((x, k) => { const a = was[k], z = now[k], dx = a.left - z.left, dy = a.top - z.top; if (!dx && !dy && a.width === z.width && a.height === z.height) return; const grow = z.width > a.width || z.height > a.height;
+          x.style.zIndex = grow ? 2 : ''; x.animate(grow ? [{ transform: `translate(${dx}px,${dy}px)`, clipPath: `inset(-20px ${z.width - a.width}px ${z.height - a.height}px -20px round 18px)` }, { transform: 'none', clipPath: 'inset(-20px -20px -40px -20px round 18px)' }] : [{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 460, easing: ease }); });
+        box.animate([{ height: `${high}px` }, { height: `${box.offsetHeight}px` }], { duration: 460, easing: ease });
+        if (on) more.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 90, easing: ease, fill: 'backwards' });
+      });
+    });
   }
 })();

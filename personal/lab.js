@@ -59,7 +59,7 @@
   function lookAt(u) { const i = Math.min(K - 2, Math.floor(u)), f = u - i, t = f - EASE * Math.sin(2 * Math.PI * f) / (2 * Math.PI), t2 = t * t, t3 = t2 * t, L = LEN[i], a = 2 * t3 - 3 * t2 + 1, b = t3 - 2 * t2 + t, c = 3 * t2 - 2 * t3, d = t3 - t2, far = FR[i].c === FR[i + 1].c ? 0 : Math.sin(Math.PI * t) ** 2;
     for (let k = 0; k < 6; k++) view[k] = a * KEY[i][k] + b * L * TAN[i][k] + c * KEY[i + 1][k] + d * L * TAN[i + 1][k]; view[5] = Math.exp(view[5] + far * .11); return view; }
   lab.classList.add('on'); lab.style.setProperty('--run', RUN);
-  let T, S = null, at = null, way = null, speed = 0, raf = 0, last = 0, seen = false, box = { w: 0, h: 0 }, rest = false, moved = 0, clock = 0, pace = 0, slow = 0, count = 0, sharp = 2;
+  let T, S = null, at = null, way = null, speed = 0, raf = 0, last = 0, seen = false, box = { w: 0, h: 0 }, rest = false, moved = 0, clock = 0, pace = 0, slow = 0, count = 0, sharp = 2, rend = null, loading = false, dead = false;
   const index = (x) => { let i = 0; while (i < K - 2 && x > X[i + 1]) i++; return i + clamp((x - X[i]) / LEN[i]); };
   const want = () => clamp((scrollY - box.y) / Math.max(1, box.run)) * RUN;
 
@@ -149,9 +149,9 @@
   async function load() {
     const small = Math.max(innerWidth, innerHeight) < 1000 ? '-s' : '';
     const files = [...['c0', 'c1', 'm0', 'm1', 'n0', 'n1', 'photos'].map((n) => url(`${n}${small}.webp`)), url('floor.webp'), url('studio.webp')];
-    let [, { head, parts, pics }] = await Promise.all([library(), fetched(url('server.bin.gz'), files), document.fonts ? document.fonts.load('600 40px Geist').catch(() => 0) : 0]);
-    T = window.THREE; const geo = {}; for (const n of Object.keys(parts)) geo[n] = shape(parts[n]); await breath(); const canvas = document.createElement('canvas'); canvas.className = 'lab-canvas'; canvas.setAttribute('aria-hidden', 'true');
-    const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' }); if (!takes(r, pics[6]) || !takes(r, pics[8])) pics = await Promise.all(files.map(picture)); const [c0, c1, m0, m1, n0, n1, photos, floor, studio] = pics; r.outputColorSpace = T.LinearSRGBColorSpace; r.setClearColor(0, 0);
+    let [, { head, parts, pics }] = await Promise.all([library(), fetched(url('server.bin.gz'), files), document.fonts ? document.fonts.load('600 40px Geist').catch(() => 0) : 0]); if (dead) return free(pics);
+    T = window.THREE; const geo = {}; for (const n of Object.keys(parts)) geo[n] = shape(parts[n]); await breath(); if (dead) return free(pics); const canvas = document.createElement('canvas'); canvas.className = 'lab-canvas'; canvas.setAttribute('aria-hidden', 'true');
+    const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' }); rend = r; if (!takes(r, pics[6]) || !takes(r, pics[8])) { free(pics); pics = await Promise.all(files.map(picture)); if (dead) return free(pics); } const [c0, c1, m0, m1, n0, n1, photos, floor, studio] = pics; r.outputColorSpace = T.LinearSRGBColorSpace; r.setClearColor(0, 0);
     const tex = (img, srgb, o = {}) => Object.assign(new T.Texture(img), { colorSpace: srgb ? T.SRGBColorSpace : T.NoColorSpace, anisotropy: srgb ? 8 : 2, flipY: false, needsUpdate: true }, o), flat = { generateMipmaps: false, minFilter: T.LinearFilter, wrapS: T.RepeatWrapping };
     const all = { tS: { value: tex(studio, false, flat) }, tP: { value: tex(traces(), false, { flipY: true, anisotropy: 8, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }) }, tT: { value: tex(labels(), true, { flipY: true }) }, uCam: { value: new T.Vector3() }, uOn: { value: 1 }, uOut: { value: LIT.map((n) => new T.Vector4(...head.pivot[n], 0)) }, uC: { value: SPEC.map((s) => new T.Vector3(...s)) }, uR: { value: SPEC.map((s) => new T.Vector2(s[3], s[4])) } };
     const C = [tex(c0), tex(c1)], M = [tex(m0), tex(m1)], D = [tex(n0), tex(n1)], prints = tex(photos, true), ground_ = tex(floor), scene = new T.Scene(), node = {}, own = {};
@@ -183,25 +183,33 @@
     const cam = new T.PerspectiveCamera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
     pin.prepend(canvas); S = { r, scene, cam, canvas, node, own, all, head, gates, tunnel, route, nodes, packets, link, cards, sheets, scan }; cards.visible = true; node.box.visible = true; for (const g of [...gates.flatMap((q) => [q.f, q.pane]), tunnel, route, link, scan, ...sheets, packets]) g.visible = true; measure();
     // One picture per frame goes to the graphics chip, then everything is drawn once unseen: no hitch when a part first appears.
-    for (const t of [...C, ...M, ...D, prints, ground_, all.tS.value, all.tP.value, all.tT.value]) { r.initTexture(t); await breath(); } if (r.compileAsync) await r.compileAsync(scene, cam); if (!S) return;
-    S.dt = 0; const eye = rest || at != null ? at : 0; for (const q of [2, NAS]) { draw(STORY[q].first + 1); await breath(); if (!S) return; } if (eye != null) draw(eye); at = null; wake(); requestAnimationFrame(() => lab.classList.add('ready'));
+    for (const t of [...C, ...M, ...D, prints, ground_, all.tS.value, all.tP.value, all.tT.value]) { if (t.image.close) { r.initTexture(t); t.image.close(); } else r.initTexture(t); await breath(); if (dead) return free(pics); } if (r.compileAsync) await r.compileAsync(scene, cam); if (dead) return;
+    S.dt = 0; const eye = rest || at != null ? at : 0; for (const q of [2, NAS]) { draw(STORY[q].first + 1); await breath(); if (dead) return; } if (eye != null) draw(eye); at = null; wake(); requestAnimationFrame(() => { if (!dead) lab.classList.add('ready'); });
   }
-  function plain() { S = null; cancelAnimationFrame(raf); raf = 0; lab.classList.remove('on', 'ready'); for (const q of pin.querySelectorAll('canvas, .lab-tags, .lab-bar')) q.remove(); steps.forEach((s) => { s.style.cssText = ''; }); }
+  const free = (pics) => pics.forEach((p) => p.close && p.close()), drop = () => { if (rend) rend.dispose(); rend = null; };
+  // Back to the plain card, for good: nothing listens or draws any more, and every trace of the moving version is taken off the text.
+  function plain() {
+    if (dead) return; dead = true; S = null; cancelAnimationFrame(raf); raf = 0; eyes.forEach((o) => o.disconnect()); lab.classList.remove('on', 'ready', 'cut');
+    for (const q of pin.querySelectorAll('canvas, .lab-tags, .lab-bar')) q.remove(); heads.forEach(([b, was]) => b.replaceWith(was));
+    for (const q of [...steps, ...lab.querySelectorAll('.lab-items, .lab-items > li, .lab-items > li > *')]) { q.style.cssText = ''; q.classList.remove('on'); } if (!loading) drop();
+  }
 
   // ---------- the words, the dots and the bar ----------
   const make = (tag, cls, html = '') => { const n = document.createElement(tag); n.className = cls; n.innerHTML = html; return n; };
   const tags = pin.appendChild(make('div', 'lab-tags')), bar = pin.appendChild(make('div', 'lab-bar')); tags.setAttribute('aria-hidden', 'true'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Chapters');
-  const TAGS = []; let current = -1;
+  const TAGS = [], heads = []; let current = -1;
+  // The heads of the rows are plain text in the page; here they can be pressed.
+  const press = (r, id) => { const was = r.firstElementChild, b = make('button', was.className, was.innerHTML); b.type = 'button'; r.lastElementChild.id = id; b.setAttribute('aria-controls', id); was.replaceWith(b); heads.push([b, was]); return b; };
   STORY.forEach((s, c) => {
     const rows = [...steps[c].querySelectorAll('.lab-items > li')], title = steps[c].querySelector('.kicker').textContent, b = make('button', 'lab-seg', '<i></i>'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => go(s.first)); bar.append(b); s.seg = b; s.rows = rows;
     const add = (at, name, to, down) => { const el = make('button', 'lab-tag', '<i></i><span></span>'); el.type = 'button'; el.tabIndex = -1; el.lastChild.textContent = name; if (down) el.classList.add('down'); el.addEventListener('click', () => go(to)); tags.append(el); TAGS.push({ c, k: to, at, el, all: !s.items, down, half: 0, x: null, o: -1 }); };
     if (s.tags) s.tags.forEach(([p, x, y, z, name, c2, down]) => add([p, x, y, z], name, STORY[c2].first, down));
-    rows.forEach((r, i) => { const h = r.querySelector('button'); add(s.items[i].at, h.querySelector('b').textContent, s.first + i, c === 2 && i === 3); h.addEventListener('click', () => go(s.first + i)); });
+    rows.forEach((r, i) => { const h = press(r, `lab-${c}-${i}`); add(s.items[i].at, h.querySelector('b').textContent, s.first + i, c === 2 && i === 3); h.addEventListener('click', () => go(s.first + i)); });
   });
   const yOf = (k) => box.y + X[k] / RUN * box.run + 1;
   function go(k) { // near: scroll there; far: a short cut instead of racing through every chapter
-    moved = performance.now(); if (at == null || Math.abs(FR[k].c - FR[Math.round(at)].c) < 2) return scrollTo({ top: yOf(k), behavior: 'smooth' });
-    lab.classList.add('cut'); setTimeout(() => { scrollTo({ top: yOf(k), behavior: 'instant' }); at = way = null; wake(); setTimeout(() => lab.classList.remove('cut'), 60); }, 240);
+    if (dead) return; moved = performance.now(); if (at == null || Math.abs(FR[k].c - FR[Math.round(at)].c) < 2) return scrollTo({ top: yOf(k), behavior: 'smooth' });
+    lab.classList.add('cut'); setTimeout(() => { if (dead) return; scrollTo({ top: yOf(k), behavior: 'instant' }); at = way = null; wake(); setTimeout(() => lab.classList.remove('cut'), 60); }, 240);
   }
   // The words hang on the same number as the picture: chapters cross over, rows make room for each other. Nothing here changes the layout.
   function words(u) {
@@ -308,7 +316,7 @@
   }
   // A spring without overshoot follows the scroll position: a wheel's steps melt together, a finger is followed closely.
   function frame(now) {
-    raf = 0; const to = want(), gap = last ? now - last : 1000 / 60, dt = Math.min(.05, gap / 1000), stiff = touch.matches ? 19 : 11; last = now;
+    raf = 0; if (dead) return; const to = want(), gap = last ? now - last : 1000 / 60, dt = Math.min(.05, gap / 1000), stiff = touch.matches ? 19 : 11; last = now;
     if (way == null) { way = to; speed = 0; } else { way = clamp(way, to - 170, to + 170); const d = way - to, h = speed + stiff * d, z = Math.exp(-stiff * dt); way = to + (d + h * dt) * z; speed = (speed - stiff * h * dt) * z; if (Math.abs(way - to) < .02 && Math.abs(speed) < .2) { way = to; speed = 0; } }
     const on = way !== to; at = index(way); if (on) moved = now;
     pace += ((now - moved < 10000 ? 1 : 0) - pace) * (1 - Math.exp(-dt * 3)); if (pace < .01 && now - moved > 10000) pace = 0; clock += dt * pace;
@@ -317,14 +325,15 @@
     if (S && on && gap < 120) { slow += gap; if (++count === 45) { if (slow / count > 21 && sharp > 1) { sharp = Math.max(1, Math.min(sharp, devicePixelRatio || 1) - .35); resize(); draw(at); } slow = count = 0; } }
     if (seen && (on || S && S.flows && pace > 0)) raf = requestAnimationFrame(frame); else last = 0;
   }
-  const wake = () => { if (!raf && seen && !rest) raf = requestAnimationFrame(frame); };
+  const wake = () => { if (!raf && seen && !rest && !dead) raf = requestAnimationFrame(frame); };
 
   addEventListener('scroll', () => { moved = performance.now(); wake(); }, { passive: true }); pin.addEventListener('pointermove', () => { moved = performance.now(); wake(); }, { passive: true });
   // The page above can grow or shrink (the apps fold and unfold): the place of this section is read again, softly.
-  let size = ''; new ResizeObserver(() => { const k = `${pin.clientWidth}x${pin.clientHeight}`, y = box.y; if (k === size) { const r = lab.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(pin).top || 0); if (Math.abs(r - y) > .5) { box.y = r; way = null; wake(); } return; } size = k; measure(); way = null; wake(); }).observe(document.body);
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) { way = null; wake(); } }).observe(lab);
-  const near = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; near.disconnect(); load().catch((err) => { console.warn('server scene:', err.message); plain(); }); }, { rootMargin: '900px 0px' }); near.observe(lab);
+  let size = ''; const eyes = [new ResizeObserver(() => { if (dead) return; const k = `${pin.clientWidth}x${pin.clientHeight}`, y = box.y; if (k === size) { const r = lab.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(pin).top || 0); if (Math.abs(r - y) > .5) { box.y = r; way = null; wake(); } return; } size = k; measure(); way = null; wake(); }),
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) { way = null; wake(); } }),
+    new IntersectionObserver(([e]) => { if (!e.isIntersecting || loading || dead) return; eyes[2].disconnect(); loading = true; load().catch((err) => { console.warn('server scene:', err.message); plain(); }).finally(() => { loading = false; if (dead) drop(); }); }, { rootMargin: '900px 0px' })];
+  eyes.forEach((o, i) => o.observe(i ? lab : document.body));
   calm.addEventListener('change', () => { if (calm.matches) plain(); });
-  measure(); words(0); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); wake(); });
-  window.__lab = { frames: FR.map((f) => [f.c, f.i]), y: yOf, at(u, time = 3.3) { rest = u != null; if (!rest) return wake(); cancelAnimationFrame(raf); raf = 0; at = u; way = null; clock = time; words(u); if (S) { S.dt = 1; draw(u); } }, get ready() { return !!S && lab.classList.contains('ready'); }, get pos() { return at; }, get way() { return way; }, look: (u) => [...lookAt(u)], get sharp() { return sharp; }, get busy() { return !!raf; }, info: () => S && S.r.info.render };   // for tests and pictures
+  measure(); words(0); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (dead) return; measure(); wake(); });
+  window.__lab = { frames: FR.map((f) => [f.c, f.i]), y: yOf, at(u, time = 3.3) { if (dead) return; rest = u != null; if (!rest) return wake(); cancelAnimationFrame(raf); raf = 0; at = u; way = null; clock = time; words(u); if (S) { S.dt = 1; draw(u); } }, get ready() { return !!S && lab.classList.contains('ready'); }, get pos() { return at; }, get way() { return way; }, look: (u) => [...lookAt(u)], get sharp() { return sharp; }, get busy() { return !!raf; }, info: () => S && S.r.info.render };   // for tests and pictures
 })();
