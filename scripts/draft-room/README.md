@@ -91,3 +91,6 @@ Twelfth round (2026-12-24): the darkroom bench. A blank sheet goes into the firs
 - `darkroom.py` (Blender: `blender -b -P darkroom.py`, then `darkenc.py`): bench, trays, tongs, enlarger, lamp, bottles, clock, and two baked lights: quiet (`room/ldk.webp`) and red (`room/ldr.webp`); model `room/dark.glb`. Baked again: copy the new `UV` numbers from `dark.json` into `darkroom.js`.
 - `darkroom.js`: photo list (`DARK`: landscapes, nobody in front), red light (`RED`), liquid, paper, developing (`TIME`). `things.js` darkens the rest of the room (`dm`) and adds the red (`rd`). It loads after the room, only when the room is open; nothing moves while nobody uses it.
 - Test: `dark.js <base url> d|m <folder> [quick]`. Run the room tests one or two at a time: four browsers on one graphics card give false errors.
+
+2026-12-25: every pixel of the zoom opens its photograph as soon as the pixels part (before: only from 38 px on); until then a click opens the photograph they are made of.
+`lib/keep.js` + `lib/keep.css` (home and /simple/): no save menu when a photo is held down or right-clicked, no dragging. `V` stays when only `app.js` changes; raise the `?v=` of `app.js` in index.html.

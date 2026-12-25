@@ -84,7 +84,7 @@ main{position:relative;z-index:2;pointer-events:none}section{position:relative}
 
 /* one photograph, large */
 #view{position:fixed;inset:0;z-index:20;background:rgba(8,7,6,0);transition:background .5s}#view[hidden]{display:none}#view.in{background:rgba(8,7,6,.93)}
-#big{position:absolute;left:0;top:0;transform-origin:0 0;object-fit:cover;will-change:transform}
+#big{pointer-events:none;position:absolute;left:0;top:0;transform-origin:0 0;object-fit:cover;will-change:transform}
 #cap{position:absolute;left:18px;right:18px;bottom:22px;text-align:center;color:var(--dim);font:400 12px/1.6 var(--mono);opacity:0;transition:opacity .3s .15s}.in #cap{opacity:1}
 .x{position:absolute;right:clamp(16px,3vw,40px);top:18px;border:1px solid rgba(232,224,208,.42);background:rgba(14,13,11,.7);color:var(--fg);border-radius:99px;min-height:44px;padding:0 20px;font:500 15px var(--sans);cursor:pointer;opacity:0;transition:opacity .3s}.in .x{opacity:1}
 

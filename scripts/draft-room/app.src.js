@@ -248,7 +248,10 @@ async function start() {
   const ray = new THREE.Raycaster(), v3 = new THREE.Vector3(), corners = () => { const a = v3.set(-PW / 2, PH / 2, 0).applyMatrix4(ready.wallP.matrixWorld).project(cam).clone(), b = v3.set(PW / 2, -PH / 2, 0).applyMatrix4(ready.wallP.matrixWorld).project(cam), x = (a.x + 1) / 2 * W, y = (1 - a.y) / 2 * H; return { x, y, w: (b.x + 1) / 2 * W - x, h: (1 - b.y) / 2 * H - y }; };
   function hit(x, y) {
     if (T >= TA - .01 && T < 2.03) return { f: SPOT, a: 1.5, rect: () => { const k = Math.max(W / 1.5, H); return { x: (W - k * 1.5) / 2, y: (H - k) / 2, w: k * 1.5, h: k }; } };
-    if (pxV) { if (pxV.css < 38 || !pxMap) return null; const X = Math.floor((pxV.x + (x + 1) / 2 * pxV.w) * N0), Y = Math.floor((pxV.y + (1 - y) / 2 * pxV.h) * N0); if (X < 0 || Y < 0 || X >= N0 || Y >= N0) return null; const n = pxMap.data[(Y * pxMap.width + X + N0) * 4], p = LIB[n]; return { f: p.f, a: p.w / p.h, cell: [X, Y], rect: () => (pxV ? { x: (X / N0 - pxV.x) / pxV.w * W, y: (Y / N0 - pxV.y) / pxV.h * H, w: pxV.css, h: pxV.css / 1.5 } : null) }; }
+    if (pxV) { const box = (x0, y0, w, h) => () => (pxV ? { x: (x0 - pxV.x) / pxV.w * W, y: (y0 - pxV.y) / pxV.h * H, w: w / pxV.w * W, h: h / pxV.h * H } : null);
+      // still one photograph; as soon as its pixels part, every one of them opens its own, however small
+      if (!pxMap || pxU.g.value < .5) { const u = pxV.x + (x + 1) / 2 * pxV.w, v = pxV.y + (1 - y) / 2 * pxV.h; return u < 0 || v < 0 || u > 1 || v > 1 ? null : { f: BOOK[3], a: 1.5, rect: box(0, 0, 1, 1) }; }
+      const X = Math.floor((pxV.x + (x + 1) / 2 * pxV.w) * N0), Y = Math.floor((pxV.y + (1 - y) / 2 * pxV.h) * N0); if (X < 0 || Y < 0 || X >= N0 || Y >= N0) return null; const n = pxMap.data[(Y * pxMap.width + X + N0) * 4], p = LIB[n]; return { f: p.f, a: p.w / p.h, cell: [X, Y], rect: box(X / N0, Y / N0, 1 / N0, 1 / N0) }; }
     if (T >= 3.2 && T < 5 && BK) { const h = BK.hit(x, y, W, H); return h && { f: BOOK[h.n], a: 1.5, rect: h.rect }; }
     if (T < 5 || T > 8.2 || !ready) return null; const { wallP, parts } = ready; ray.setFromCamera(v3.set(x, y, 0), cam); const h = ray.intersectObjects([wallP, ...Object.values(parts)], false)[0]; if (!h) return null; return h.object === wallP ? { f: WALL[shown()], a: 1.5, rect: corners } : null;
   }
