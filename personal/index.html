@@ -85,7 +85,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
   <script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__site){document.documentElement.classList.add('ready','reveal-all')}},2500);</script>
 </head>
 <body>
@@ -341,28 +341,100 @@
     <section class="block" id="homelab" aria-labelledby="homelab-h">
       <div class="block-head reveal">
         <p class="kicker"><span>02</span>Homelab</p>
-        <h2 id="homelab-h">One server at home, running my apps and my household.</h2>
+        <h2 id="homelab-h">One server and a NAS at home, running my apps and my household.</h2>
         <p class="sub">I built it, set it up and look after it myself. Besides the app APIs above, it runs the services I'd otherwise rent from big
           cloud companies: photos, files, passwords, smart home and media, plus the tooling that keeps it all secure, backed up and watched.</p>
       </div>
 
-      <article class="infra reveal">
-        <div class="infra-text">
-          <p class="kicker small">How it's run</p>
-          <h3>Managed like a small production system.</h3>
-          <p>Every service runs in Docker behind an Nginx reverse proxy. Service configs live in git, and a push to my own Forgejo server deploys them,
-            so each change is logged and easy to roll back. Internal apps share one sign-in. Apart from the app APIs, one webhook and a read-only status page, nothing is open
-            to the internet: the rest is reachable only at home or over my private Tailscale network. Alerts reach my phone when something breaks.</p>
-          <ul class="chips" aria-label="Core tools"><li>Ubuntu Linux</li><li>Docker Compose</li><li>Nginx</li><li>Tailscale</li><li>Forgejo Actions</li><li>Authentik SSO</li><li>Kopia</li><li>NVIDIA GPU</li></ul>
+      <!-- The server opens up while you scroll (lab.js). Without WebGL or with reduced motion: a plain card. -->
+      <div class="lab" id="lab">
+        <div class="lab-pin">
+          <img class="lab-still" src="lab/still.webp" width="1200" height="1038" loading="lazy" decoding="async" alt="A small server taken apart: cooler, graphics card, memory and drives floating beside the open case" />
+          <div class="lab-steps">
+          <article class="lab-step">
+            <p class="kicker small">How it's run</p>
+            <h3>Managed like a small production system.</h3>
+            <p>Every service runs in Docker behind an Nginx reverse proxy, with its configuration under version control. Scroll to take it apart.</p>
+            <ul class="lab-stats" aria-label="Server facts"><li><strong>~60</strong><span>containers</span></li><li><strong>9</strong><span>public APIs</span></li><li><strong>24/7</strong><span>monitored</span></li></ul>
+            <ul class="chips"><li>Ubuntu Linux</li><li>Docker Compose</li><li>NVIDIA GPU</li></ul>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">Inside</p>
+            <h3>Six parts, each with a job.</h3>
+            <p>Every part of the machine stands for a layer of the system: who gets in, what runs, and where the data lives. Pick one, or keep scrolling.</p>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">Access control</p>
+            <h3>Closed by default.</h3>
+            <ul class="lab-items">
+              <li><div class="lab-head"><b>Intrusion prevention</b><span>CrowdSec</span></div><div><p>Abusive IPs are blocked at the edge, before a request reaches any service.</p></div></li>
+              <li><div class="lab-head"><b>Reverse proxy</b><span>Nginx</span></div><div><p>One entry point in front of every service. Only the app APIs, one webhook and a read-only status page are open to the internet.</p></div></li>
+              <li><div class="lab-head"><b>Single sign-on</b><span>Authentik, OIDC</span></div><div><p>Internal apps share one sign-in instead of a password each.</p></div></li>
+              <li><div class="lab-head"><b>Private network</b><span>Tailscale</span></div><div><p>Everything else is reachable only at home or through a private tunnel.</p></div></li>
+            </ul>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">Containers</p>
+            <h3>Around 60 isolated services, one processor.</h3>
+            <ul class="lab-items">
+              <li><div class="lab-head"><b>Defined in code</b><span>Docker Compose</span></div><div><p>Each service has its own container and its own file, so it can be rebuilt or moved without touching the rest.</p></div></li>
+              <li><div class="lab-head"><b>Public APIs</b><span>FastAPI, Tailscale Funnel</span></div><div><p>Nine of them are the back ends of my apps, published to the internet.</p></div></li>
+              <li><div class="lab-head"><b>Arrival model</b><span>scikit-learn</span></div><div><p>A machine-learning model that corrects bus arrival times for Kerbside.</p></div></li>
+            </ul>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">GPU computing</p>
+            <h3>Local AI and video on one graphics card.</h3>
+            <ul class="lab-items">
+              <li><div class="lab-head"><b>Language models</b><span>Ollama</span></div><div><p>Local LLMs run on my own hardware instead of a rented cloud service.</p></div></li>
+              <li><div class="lab-head"><b>Photo search</b><span>Immich</span></div><div><p>Face and object search over a whole photo library.</p></div></li>
+              <li><div class="lab-head"><b>Transcoding</b><span>Jellyfin</span></div><div><p>Video is converted on the GPU, so it streams smoothly to phones and TVs.</p></div></li>
+            </ul>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">Live data</p>
+            <h3>Fast storage for what changes every second.</h3>
+            <ul class="lab-items">
+              <li><div class="lab-head"><b>Memory</b><span>Working set</span></div><div><p>Running services keep the data they are using right now here.</p></div></li>
+              <li><div class="lab-head"><b>Live databases</b><span>SQLite</span></div><div><p>Databases and running apps sit on the solid-state drive.</p></div></li>
+              <li><div class="lab-head"><b>Data tiering</b><span>SSD tier</span></div><div><p>Everything bulky is kept off it, so the slow work never holds up the live work.</p></div></li>
+            </ul>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">Bulk storage</p>
+            <h3>A second tier for everything else.</h3>
+            <ul class="lab-items">
+              <li><div class="lab-head"><b>Bulk tier</b><span>Hard disk</span></div><div><p>Bulk files and caches live here, away from the live databases.</p></div></li>
+              <li><div class="lab-head"><b>Disk health</b><span>Scrutiny</span></div><div><p>The drive's health is tracked, and a problem reaches my phone.</p></div></li>
+              <li><div class="lab-head"><b>File shares</b><span>Samba, NFS</span></div><div><p>The same files are shared with the home network.</p></div></li>
+            </ul>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">Network storage</p>
+            <h3>A managed NAS for photos, media and backups.</h3>
+            <ul class="lab-items">
+              <li><div class="lab-head"><b>Network volumes</b><span>Synology, NFS</span></div><div><p>The server mounts its volumes over the private network.</p></div></li>
+              <li><div class="lab-head"><b>Photo library</b><span>Immich</span></div><div><p>The NAS keeps the photo library, the server does the searching.</p></div></li>
+              <li><div class="lab-head"><b>Nightly snapshots</b><span>Kopia</span></div><div><p>Every night, app data and configuration arrive here as encrypted snapshots.</p></div></li>
+              <li><div class="lab-head"><b>Health watch</b><span>Scrutiny, Telegram</span></div><div><p>Disk health, temperature and space are watched, and problems reach my phone.</p></div></li>
+            </ul>
+          </article>
+          <article class="lab-step">
+            <p class="kicker small">Operations</p>
+            <h3>Deployed, logged, easy to roll back.</h3>
+            <ul class="lab-items">
+              <li><div class="lab-head"><b>Push to deploy</b><span>Forgejo Actions</span></div><div><p>A push to my own git server deploys the change.</p></div></li>
+              <li><div class="lab-head"><b>On record</b><span>Git history</span></div><div><p>Every step is logged as a commit, so going back is one more push.</p></div></li>
+              <li><div class="lab-head"><b>Health checks</b><span>Uptime Kuma, Healthchecks</span></div><div><p>Uptime checks and job heartbeats run around the clock.</p></div></li>
+              <li><div class="lab-head"><b>Alerts</b><span>Telegram, Diun</span></div><div><p>A message reaches my phone when something breaks or an update is out.</p></div></li>
+            </ul>
+          </article>
+          </div>
+          <a class="lab-skip" href="#hosts">Skip to the full list ↓</a>
         </div>
-        <ul class="infra-stats" aria-label="Server facts">
-          <li><strong>~60</strong><span>containers</span></li>
-          <li><strong>9</strong><span>public APIs</span></li>
-          <li><strong>24/7</strong><span>monitored</span></li>
-        </ul>
-      </article>
+      </div>
 
-      <h3 class="hosts-title reveal">What it hosts</h3>
+      <h3 class="hosts-title reveal" id="hosts">What it hosts</h3>
       <div class="hosts">
         <article class="host reveal">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2"/></svg>
@@ -409,8 +481,8 @@
         <article class="host reveal" data-delay="3">
           <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>
           <h4>Storage &amp; backups</h4>
-          <p>An SSD for live databases and apps, a separate hard drive for bulk files and caches, file shares for the home network, and scheduled encrypted backups.</p>
-          <ul class="chips"><li>Kopia</li><li>Samba</li><li>NFS</li><li>SSD + HDD tiers</li></ul>
+          <p>An SSD for live databases and apps, a hard drive for bulk files and caches, and a managed NAS for photos, media and the nightly encrypted backups.</p>
+          <ul class="chips"><li>Synology NAS</li><li>Kopia</li><li>Samba</li><li>NFS</li><li>SSD + HDD tiers</li></ul>
         </article>
       </div>
     </section>
@@ -616,6 +688,7 @@
   </footer>
 
   <script src="script.js?v=2"></script>
-  <script src="deck.js?v=3"></script>
+  <script src="deck.js?v=4"></script>
+  <script src="lab.js?v=5"></script>
 </body>
 </html>
