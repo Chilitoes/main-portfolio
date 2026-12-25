@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-live="/bus/" lang="en">
+<html data-live="/bus/" data-hours="sky" lang="en">
 <head>
   <meta charset="UTF-8" />
   <!-- Content-Security-Policy: contain any injected markup. script-src has no
@@ -8,7 +8,7 @@
        Leaflet and the map-render code rely on inline styles. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net https://accounts.google.com https://www.gstatic.com; style-src 'self' https://unpkg.com 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://alston-b550mh.tail8c7cb3.ts.net https://api.data.gov.sg https://api-open.data.gov.sg https://tiles.openfreemap.org https://www.onemap.gov.sg https://overpass-api.de https://router.project-osrm.org https://accounts.google.com; frame-src https://accounts.google.com; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com; object-src 'none'; base-uri 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" id="theme-color-meta" content="#242a2d" />
+  <meta name="theme-color" id="theme-color-meta" content="#0d0e10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="description" content="Live Singapore bus arrival times with machine-learning adjusted predictions." />
@@ -24,13 +24,12 @@
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin="anonymous" />
   <link rel="preload" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js" as="script" crossorigin="anonymous" integrity="sha384-5+cfbwT0iiub6VsQAdn6yz16nr6sDiQoHx6tm4O8OVYXHYOxcffFmCJBL0dgdvGp" />
   <link rel="preload" href="https://tiles.openfreemap.org/styles/liberty" as="fetch" crossorigin="anonymous" />
-  <link rel="preload" href="barlow-semicondensed-600.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=look2" />
-  <style>html .draft-note{top:auto!important;bottom:calc(var(--nav-h,64px) + 10px + env(safe-area-inset-bottom))!important}</style>
+  <link rel="stylesheet" href="styles.css?v=saved1" />
   <link rel="preconnect" href="https://unpkg.com" />
   <link rel="preload" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" as="script" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>html.saved-map .draft-note{top:calc(8px + env(safe-area-inset-top))!important}</style>
 </head>
 <body>
 
@@ -156,7 +155,7 @@
             </button>
           </div>
           <div id="arr-loc-notice" class="arr-loc-notice hidden">
-            <span>Location is off. These stops are in central Singapore.</span>
+            <span>Location is off — showing stops near central Singapore.</span>
             <button id="arr-loc-enable-btn" class="arr-loc-btn" type="button">Use my location</button>
           </div>
           <div id="arr-stops-list"></div>
@@ -204,7 +203,7 @@
           </summary>
           <div class="panel-body">
             <p id="stats-wait" class="empty hidden" role="status"></p>
-            <p id="no-stats" class="empty hidden">Not enough history for this stop yet. It builds up by itself.</p>
+            <p id="no-stats" class="empty hidden">Not enough history for this stop yet — it builds automatically.</p>
 
             <div id="accuracy-scorecard" class="accuracy-scorecard hidden">
               <div class="acc-col">
@@ -372,31 +371,20 @@
 
   <!-- ════ SAVED VIEW ════ -->
   <section id="view-saved" class="view">
-    <div class="view-head">
-      <h2 class="view-title">Saved</h2>
-      <button id="saved-edit" class="textbtn hidden" aria-pressed="false">Edit</button>
-    </div>
-
-    <!-- not logged in -->
-    <div id="saved-auth-prompt" class="hidden">
-      <p class="empty">Log in to save bus stops, MRT stations and carparks. They sync to your account across all your devices.</p>
-      <button id="saved-login-btn" class="bigbtn">Log in or create account</button>
-    </div>
-
-    <!-- logged in -->
-    <div id="saved-content">
-      <p id="saved-empty" class="empty hidden">Nothing saved yet. Open a bus stop, station or carpark on the map and tap Save.</p>
-      <div id="saved-list" class="bd-list"></div>
-      <p class="road-key hidden" id="saved-key"><span><i class="bus SEA"></i>Seats</span><span><i class="bus SDA"></i>Standing</span><span><i class="bus LSD"></i>Crowded</span><span><i class="bus plan"></i>Timetable</span></p>
-      <div id="saved-mrt-list" class="saved-rows"></div>
-      <div id="saved-cp-list" class="saved-rows"></div>
-      <div id="saved-add" class="saved-add">
-        <span>Add</span>
-        <button data-mode="arrivals">Bus stop</button>
-        <button data-mode="mrt">Station</button>
-        <button data-mode="carpark">Carpark</button>
+    <!-- The map behind is the one of the Map tab (saved.js) -->
+    <div class="arr-sheet sv-sheet">
+      <div class="arr-sheet-handle"></div>
+      <!-- not logged in -->
+      <div id="saved-auth-prompt" class="sv-text hidden">
+        <p class="empty">Log in to save bus stops, MRT stations and carparks. They sync to your account across all your devices.</p>
+        <button id="saved-login-btn" class="bigbtn">Log in or create account</button>
       </div>
-
+      <p id="saved-empty" class="empty sv-text hidden">Nothing saved yet. Open a stop, station or carpark on the map and tap Save.</p>
+      <div id="sv-pager" class="sv-pager"></div>
+      <div id="sv-dots" class="sv-dots"></div>
+    </div>
+    <nav id="sv-rail" class="sv-rail" aria-label="Saved places"></nav>
+    <div id="saved-content" class="hidden"><p id="saved-sync-note" class="view-sub"></p>
       <div class="saved-routes">
       <div class="saved-section-hd" style="margin-top:1.1rem">Routes</div>
       <p id="saved-journeys-empty" class="empty hidden">No saved routes yet. Plan a journey and tap
@@ -404,8 +392,7 @@
         to save it.
       </p>
       <div id="saved-journeys-list" class="saved-journeys-list"></div>
-      </div><!-- .saved-routes (hidden while PLAN_ENABLED is false) -->
-    </div>
+      </div>    </div>
   </section>
 
   <!-- ════ PLAN VIEW ════ -->
@@ -512,37 +499,73 @@
 
   <!-- ════ CHECKPOINT VIEW ════ -->
   <section id="view-checkpoint" class="view">
-    <h2 class="sr-only">Checkpoint traffic</h2>
-    <div class="cp-tabs" role="group" aria-label="Checkpoint">
-      <button class="cp-tab active" data-cp="woodlands" aria-pressed="true">Woodlands</button>
-      <button class="cp-tab" data-cp="tuas" aria-pressed="false">Tuas</button>
+    <div class="cp-header">
+      <div>
+        <h2 class="view-title" style="margin-bottom:.15rem">Checkpoint Traffic</h2>
+        <p id="cp-updated" class="view-sub"></p>
+      </div>
     </div>
 
+    <div class="cp-tabs">
+      <button class="cp-tab active" data-cp="woodlands">Woodlands</button>
+      <button class="cp-tab" data-cp="tuas">Tuas</button>
+    </div>
+
+    <div id="cp-loading" class="plan-loading hidden">Loading…</div>
     <div id="cp-error" class="error-note hidden"></div>
 
     <div id="cp-panel-woodlands" class="cp-panel">
+      <div id="cp-now-hd-woodlands" class="cp-section-hd hidden">Traffic now</div>
       <div id="cp-level-woodlands" class="cp-level hidden"></div>
-      <div id="cp-cameras-woodlands" class="cp-cams" tabindex="0" role="group" aria-label="Live road photos"></div>
-      <div data-show="out">
-        <h3 class="sect-hd">Buses to Johor Bahru</h3>
-        <div id="cp-bus-out" class="bd-list"></div>
-      </div>
-      <div data-show="in" class="off">
-        <h3 class="sect-hd">Buses to Singapore</h3>
-        <div id="cp-bus-in" class="bd-list"></div>
-      </div>
-      <p class="road-key"><span><i class="bus SEA"></i>Seats</span><span><i class="bus SDA"></i>Standing</span><span><i class="bus LSD"></i>Crowded</span><span><i class="bus plan"></i>Timetable</span></p>
-      <div data-show="out"><div id="cp-carpark" class="hidden"></div></div>
       <div id="cp-week-woodlands" class="cp-week hidden"></div>
+      <div id="cp-carpark" class="cp-carpark-card hidden"></div>
+      <div class="cp-section-hd cp-bus-hd">Bus to checkpoint</div>
+      <details class="cp-bus-acc" id="cp-bus-acc-kranji">
+        <summary class="cp-bus-sum">
+          <div class="cp-bus-sum-left">
+            <span class="cp-bus-origin">From Kranji</span>
+            <button class="cp-bus-stop-btn" data-stop="45131" aria-label="Open stop 45131">45131 ↗</button>
+          </div>
+          <span class="cp-bus-preview" id="cp-bus-pre-kranji"></span>
+          <svg class="cp-bus-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="cp-bus-body" id="cp-bus-body-kranji"></div>
+      </details>
+      <details class="cp-bus-acc" id="cp-bus-acc-marsiling">
+        <summary class="cp-bus-sum">
+          <div class="cp-bus-sum-left">
+            <span class="cp-bus-origin">From Marsiling</span>
+            <button class="cp-bus-stop-btn" data-stop="46529" aria-label="Open stop 46529">46529 ↗</button>
+          </div>
+          <span class="cp-bus-preview" id="cp-bus-pre-marsiling"></span>
+          <svg class="cp-bus-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="cp-bus-body" id="cp-bus-body-marsiling"></div>
+      </details>
+      <details class="cp-bus-acc" id="cp-bus-acc-wdlint">
+        <summary class="cp-bus-sum">
+          <div class="cp-bus-sum-left">
+            <span class="cp-bus-origin">From Woodlands Int</span>
+            <button class="cp-bus-stop-btn" data-stop="47009" aria-label="Open stop 47009">47009 ↗</button>
+          </div>
+          <span class="cp-bus-preview" id="cp-bus-pre-wdlint"></span>
+          <svg class="cp-bus-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="cp-bus-body" id="cp-bus-body-wdlint"></div>
+      </details>
+      <div class="cp-section-hd cp-cam-hd" style="margin-top:1.1rem">Traffic cameras</div>
+      <div id="cp-cameras-woodlands" class="cp-cameras"></div>
     </div>
 
     <div id="cp-panel-tuas" class="cp-panel hidden">
+      <div id="cp-now-hd-tuas" class="cp-section-hd hidden">Traffic now</div>
       <div id="cp-level-tuas" class="cp-level hidden"></div>
-      <div id="cp-cameras-tuas" class="cp-cams" tabindex="0" role="group" aria-label="Live road photos"></div>
       <div id="cp-week-tuas" class="cp-week hidden"></div>
+      <div class="cp-section-hd cp-cam-hd">Traffic cameras</div>
+      <div id="cp-cameras-tuas" class="cp-cameras"></div>
     </div>
 
-    <p class="cp-note">Photos and traffic come from LTA cameras on the Singapore side, via data.gov.sg. They show the road, not the immigration queue.</p>
+    <p class="cp-note">Camera photos from LTA via data.gov.sg. LTA publishes a new photo every few minutes; this page picks it up automatically.</p>
   </section>
 
   <!-- ════ DATA VIEW ════ -->
@@ -693,7 +716,7 @@
 
       <div class="stg-app-header">
         <div class="stg-app-name">Kerbside</div>
-        <div class="stg-app-sub">Live bus, train and carpark times for Singapore</div>
+        <div class="stg-app-sub">Live arrivals · AI-adjusted predictions</div>
       </div>
 
       <!-- Appearance -->
@@ -776,7 +799,7 @@
             <div class="stg-legend-head">Bus type</div>
             <div class="stg-legend-row"><span class="tag">DD</span><span class="stg-legend-txt">Double-deck bus</span></div>
             <div class="stg-legend-row"><span class="tag">BD</span><span class="stg-legend-txt">Bendy (articulated) bus</span></div>
-            <div class="stg-legend-row"><span class="stg-legend-na">SD</span><span class="stg-legend-txt">Single-deck bus, shown without a tag</span></div>
+            <div class="stg-legend-row"><span class="stg-legend-na">SD</span><span class="stg-legend-txt">Single-deck bus — the default, shown without a tag</span></div>
           </div>
           <div class="stg-legend-group">
             <div class="stg-legend-head">Accessibility</div>
@@ -786,11 +809,11 @@
             <div class="stg-legend-head">Crowding</div>
             <div class="stg-legend-row"><span class="load-pill SEA">Seats</span><span class="stg-legend-txt">Seats available (SEA)</span></div>
             <div class="stg-legend-row"><span class="load-pill SDA">Standing</span><span class="stg-legend-txt">Standing only (SDA)</span></div>
-            <div class="stg-legend-row"><span class="load-pill LSD">Crowded</span><span class="stg-legend-txt">Limited standing (LSD)</span></div>
+            <div class="stg-legend-row"><span class="load-pill LSD">Crowded</span><span class="stg-legend-txt">Limited standing — packed (LSD)</span></div>
           </div>
           <div class="stg-legend-group">
             <div class="stg-legend-head">Timing</div>
-            <div class="stg-legend-row"><span class="stg-legend-ai">AI</span><span class="stg-legend-txt">Machine-learning adjusted arrival. It refines the raw LTA estimate using live traffic &amp; history</span></div>
+            <div class="stg-legend-row"><span class="stg-legend-ai">AI</span><span class="stg-legend-txt">Machine-learning adjusted arrival — refines the raw LTA estimate using live traffic &amp; history</span></div>
           </div>
         </div>
       </div>
@@ -824,7 +847,7 @@
           </button>
           <div class="stg-row stg-row-sep">
             <span class="stg-row-label">Version</span>
-            <span class="stg-row-val" id="stg-version-val">1.8.0</span>
+            <span class="stg-row-val" id="stg-version-val">1.7.3</span>
           </div>
           <a class="stg-row stg-row-sep stg-row-btn stg-link" href="privacy.html">
             <span class="stg-row-label">Privacy policy</span>
@@ -836,7 +859,7 @@
           </a>
           <div class="stg-row stg-row-sep">
             <span class="stg-row-label">Data</span>
-            <span class="stg-row-val">LTA DataMall</span>
+            <span class="stg-row-val">LTA DataMall · AI-adjusted</span>
           </div>
           <p class="stg-attrib">
             Contains information from
@@ -1175,12 +1198,13 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"></script>
-<script src="sky.js?v=look2"></script>
-<script src="app.js?v=look2"></script>
-<script src="city3d.js?v=look2"></script>
-<script src="kerbside-3d.js?v=look2"></script>
-<script src="live-buses.js?v=look2"></script>
-<script src="trees.js?v=look2"></script>
-<script src="weather.js?v=look2"></script>
+<script src="sky.js?v=saved1"></script>
+<script src="app.js?v=saved1"></script>
+<script src="saved.js?v=saved1"></script>
+<script src="city3d.js?v=saved1"></script>
+<script src="kerbside-3d.js?v=saved1"></script>
+<script src="live-buses.js?v=saved1"></script>
+<script src="trees.js?v=saved1"></script>
+<script src="weather.js?v=saved1"></script>
 </body>
 </html>
