@@ -5,7 +5,9 @@
   const API = IS_LOCAL ? '/warranty-api' : 'https://alston-b550mh.tail8c7cb3.ts.net/warranty-api';
   const TOKEN_KEY = 'warranty_session_token';
 
-  const ITEM_TYPES = ['Aircon', 'Fridge', 'TV', 'Washing machine', 'Microwave', 'Air purifier', 'Other'];
+  const ITEM_TYPES = ['Aircon', 'Fridge', 'TV', 'Washing machine', 'Microwave', 'Air purifier', 'Phone', 'Laptop', 'Fan', 'Other'];
+  // The big buttons on "Add an item": the type and its short label.
+  const QUICK_TYPES = [['Aircon', 'Aircon'], ['Fridge', 'Fridge'], ['TV', 'TV'], ['Washing machine', 'Washer'], ['Phone', 'Phone'], ['Laptop', 'Laptop'], ['Fan', 'Fan'], ['Other', 'Other']];
   const DEFAULT_ROOMS = ['Living room', 'Kitchen', 'Bedroom', 'Laundry', 'Study'];
   const CURRENCIES = ['SGD', 'USD', 'MYR', 'EUR', 'GBP', 'AUD', 'JPY', 'CNY', 'HKD', 'TWD', 'THB', 'IDR', 'KRW', 'PHP', 'INR', 'NZD', 'CAD', 'CHF'];
   const PHOTO_KIND_LABEL = {
@@ -137,6 +139,18 @@
       ['path', { d: 'M4 8h3l2-3h6l2 3h3v11H4z' }],
       ['circle', { cx: 12, cy: 13, r: 3.5 }],
     ],
+    mobile: [
+      ['rect', { x: 7, y: 2.5, width: 10, height: 19, rx: 2 }],
+      ['path', { d: 'M11 18.5h2' }],
+    ],
+    laptop: [
+      ['rect', { x: 4.5, y: 5, width: 15, height: 10, rx: 1.5 }],
+      ['path', { d: 'M2.5 19h19' }],
+    ],
+    fan: [
+      ['circle', { cx: 12, cy: 8.5, r: 5.5 }],
+      ['path', { d: 'M12 14v7M8 21h8M12 8.5V5M12 8.5l3 1.7M12 8.5l-3 1.7' }],
+    ],
     plus: [['path', { d: 'M12 5v14M5 12h14' }]],
     home: [['path', { d: 'M3 11l9-7 9 7M5.5 9.5V20h13V9.5' }]],
     chev: [['path', { d: 'M9 6l6 6-6 6' }]],
@@ -196,6 +210,9 @@
     if (s.includes('wash') || s.includes('dryer') || s.includes('laundry')) return 'washer';
     if (s.includes('microwave') || s.includes('oven')) return 'microwave';
     if (s.includes('purifier') || s.includes('dehumid')) return 'purifier';
+    if (/laptop|macbook|notebook/.test(s)) return 'laptop';
+    if (/\b(i|hand|smart)?phone\b|\bmobile\b/.test(s)) return 'mobile';
+    if (/\bfan\b/.test(s)) return 'fan';
     if (s.includes('filter') || s.includes('water')) return 'drop';
     return 'shield';
   }
@@ -281,13 +298,13 @@
   function fmtDate(iso) {
     const d = parseIso(iso);
     if (!d) return '';
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function fmtShortDate(iso) {
     const d = parseIso(iso);
     if (!d) return '';
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).replace(/ /g, '\u00a0');  // "18 Dec" stays on one line
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).replace(/ /g, '\u00a0');  // "18 Dec" stays on one line
   }
 
   function addMonthsIso(iso, months) {
@@ -1049,24 +1066,25 @@
   function buildItemForm() {
     const isEdit = state.routeParams.mode === 'edit' && state.currentItem;
     const it = isEdit ? state.currentItem : null;
+    const quick = !isEdit;   // adding is one short screen and starts with nothing chosen, so no guess is saved by accident
 
     const draft = {
       name: it ? it.name : '',
-      itemType: it ? it.itemType : 'Aircon',
+      itemType: it ? it.itemType : '',
       customType: it && !ITEM_TYPES.includes(it.itemType) ? it.itemType : '',
       room: it ? it.room : '',
       brand: it ? it.brand : '',
       model: it ? it.model : '',
       serialNumber: it ? it.serialNumber : '',
       shop: it ? it.shop : '',
-      purchaseDate: it && it.purchaseDate ? it.purchaseDate : state.today,
+      purchaseDate: it && it.purchaseDate ? it.purchaseDate : '',
       price: it && it.price !== null && it.price !== undefined ? String(it.price) : '',
       currency: it ? it.currency : 'SGD',
       warrantyPreset: it
         ? ([12, 24, 36, 60].includes(it.warrantyMonths) ? String(it.warrantyMonths) : (it.warrantyMonths || it.warrantyEndDate ? 'custom' : 'none'))
-        : '24',
+        : '',
       warrantyMonths: it && it.warrantyMonths ? String(it.warrantyMonths) : '',
-      warrantyEndDate: it && it.warrantyEndDate ? it.warrantyEndDate : addMonthsIso(state.today, 24),
+      warrantyEndDate: it && it.warrantyEndDate ? it.warrantyEndDate : '',
       showExtended: Boolean(it && (it.extendedWarrantyEndDate || it.extendedWarrantyNote)),
       extendedWarrantyEndDate: it && it.extendedWarrantyEndDate ? it.extendedWarrantyEndDate : '',
       extendedWarrantyNote: it && it.extendedWarrantyNote ? it.extendedWarrantyNote : '',
@@ -1082,6 +1100,19 @@
 
     const formEl = el('form', { class: 'form', novalidate: true });
     const errSlot = el('div');
+    const saveBtn = el('button', { type: 'button', class: 'primary', text: isEdit ? 'Save changes' : 'Save item', onclick: submitForm });
+    const sumLine = el('p', { class: 'sum', role: 'status' });
+    function saveLabel() {
+      if (isEdit) return 'Save changes';
+      const t = QUICK_TYPES.find(([k]) => k === activeTypeChip);
+      return !t || t[0] === 'Other' ? 'Save item' : `Save ${t[0] === 'TV' ? 'TV' : t[1].toLowerCase()}`;
+    }
+    // A button used by hand is drawn again: keep the keyboard on it, and drop the message about it.
+    function answered(group) {
+      errSlot.replaceChildren();
+      const on = group.querySelector('.on');
+      if (on) on.focus({ preventScroll: true });
+    }
 
     function fieldBlock(labelText, inputEl, { opt = false, hint = '', id = '' } = {}) {
       if (id) inputEl.id = id;
@@ -1103,26 +1134,31 @@
     const nameInput = el('input', { value: draft.name, placeholder: 'e.g. Living room aircon', required: true });
     const customTypeInput = el('input', {
       value: draft.customType,
-      placeholder: 'Type of item (e.g. Water heater)',
+      placeholder: quick ? 'What is it? e.g. Water heater' : 'Type of item (e.g. Water heater)',
+      'aria-label': 'Type of item',
       style: { marginTop: '10px', display: draft.itemType === 'Other' || draft.customType ? 'block' : 'none' },
     });
-    const typeChips = el('div', { class: 'chips', role: 'group', 'aria-label': 'Item type' });
-    let activeTypeChip = ITEM_TYPES.includes(draft.itemType) ? draft.itemType : 'Other';
+    const known = quick ? QUICK_TYPES.map(([t]) => t) : ITEM_TYPES;
+    const typeChips = el('div', { class: quick ? 'tiles' : 'chips', role: 'group', 'aria-label': 'Item type' });
+    let activeTypeChip = quick ? '' : ITEM_TYPES.includes(draft.itemType) ? draft.itemType : 'Other';
     function renderTypeChips() {
       typeChips.replaceChildren(
-        ...ITEM_TYPES.map((t) =>
+        ...(quick ? QUICK_TYPES : ITEM_TYPES.map((t) => [t, t])).map(([t, label]) =>
           el('button', {
             type: 'button',
-            class: `chip${activeTypeChip === t ? ' on' : ''}`,
-            text: t,
+            class: `${quick ? 'tile' : 'chip'}${activeTypeChip === t ? ' on' : ''}`,
+            'aria-pressed': String(activeTypeChip === t),
             onclick: () => {
               activeTypeChip = t;
               customTypeInput.style.display = t === 'Other' ? 'block' : 'none';
               renderTypeChips();
+              answered(typeChips);
+              if (quick && t === 'Other') customTypeInput.focus({ preventScroll: true });
             },
-          }),
+          }, quick ? icon(t === 'Other' ? 'plus' : typeIconName(t)) : null, label),
         ),
       );
+      if (quick) saveBtn.textContent = saveLabel();
     }
     renderTypeChips();
 
@@ -1133,6 +1169,31 @@
     // Purchase
     const shopInput = el('input', { value: draft.shop, placeholder: 'e.g. Courts, Gain City, Shopee' });
     const purchaseInput = el('input', { type: 'date', value: draft.purchaseDate });
+    let when = '';
+    const whenChips = el('div', { class: 'chips even', role: 'group', 'aria-label': 'When did you buy it' });
+    const dayBefore = (iso) => { const d = parseIso(iso); d.setDate(d.getDate() - 1); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
+    function renderWhen() {
+      purchaseInput.style.display = when === 'pick' ? '' : 'none';
+      whenChips.replaceChildren(
+        ...[['today', 'Today'], ['yesterday', 'Yesterday'], ['pick', 'Pick a date']].map(([val, lbl]) =>
+          el('button', {
+            type: 'button',
+            class: `chip${when === val ? ' on' : ''}`,
+            'aria-pressed': String(when === val),
+            text: lbl,
+            onclick: () => {
+              when = val;
+              if (val !== 'pick') purchaseInput.value = val === 'today' ? state.today : dayBefore(state.today);
+              renderWhen();
+              purchaseInput.dispatchEvent(new Event('change'));
+              answered(whenChips);
+              if (val === 'pick') { try { purchaseInput.showPicker(); } catch { purchaseInput.focus({ preventScroll: true }); } }
+            },
+          }),
+        ),
+      );
+    }
+    if (quick) renderWhen();
     const currencySelect = el(
       'select',
       { 'aria-label': 'Currency' },
@@ -1143,14 +1204,46 @@
 
     // Warranty length + live end date
     const wMonthsInput = el('input', { type: 'number', min: '1', max: '600', inputmode: 'numeric', value: draft.warrantyMonths, 'aria-label': 'Custom warranty months' });
-    const wCustomRow = el('div', { class: 'custom-inline', style: { display: draft.warrantyPreset === 'custom' ? 'flex' : 'none' } }, wMonthsInput, el('span', { text: 'months' }));
     const wEndInput = el('input', { type: 'date', value: draft.warrantyEndDate });
+    const wMore = el('div', { class: 'chips even', role: 'group', 'aria-label': 'Other warranty lengths' });
+    const wCustomRow = quick
+      ? el('div', { class: 'len-other' }, wMore,
+          el('div', { class: 'len-row' }, el('div', { class: 'custom-inline' }, wMonthsInput, el('span', { text: 'months' })),
+            el('label', { class: 'custom-inline' }, el('span', { text: 'or until' }), wEndInput)))
+      : el('div', { class: 'custom-inline' }, wMonthsInput, el('span', { text: 'months' }));
+    const showCustom = () => { wCustomRow.style.display = draft.warrantyPreset === 'custom' ? '' : 'none'; };
+    showCustom();
+    function renderWMore() {
+      if (!quick) return;
+      wMore.replaceChildren(
+        ...[['6', '6 months'], ['36', '3 years'], ['60', '5 years']].map(([m, lbl]) =>
+          el('button', {
+            type: 'button',
+            class: `chip${wMonthsInput.value === m ? ' on' : ''}`,
+            'aria-pressed': String(wMonthsInput.value === m),
+            text: lbl,
+            onclick: () => { wMonthsInput.value = m; wMonthsInput.dispatchEvent(new Event('input')); answered(wMore); },
+          }),
+        ),
+      );
+    }
     const wEndPreview = el('p', { class: 'endline' });
     // A date typed by hand wins over the length: it isn't recomputed and no length is saved.
     let endEditedByHand = Boolean(it && it.warrantyEndDate && !it.warrantyMonths);
 
     function updateWarrantyPreview() {
       const end = wEndInput.value;
+      if (quick) {
+        const p = parseIso(end), days = parseInt(rCustomInput.value, 10);
+        if (!end) { sumLine.textContent = draft.warrantyPreset === 'none' ? 'No end date yet. You can add it later.' : 'Pick the date and length to see when it ends.'; return; }
+        if (end < state.today) { sumLine.replaceChildren('Cover ended ', el('b', { text: fmtDate(end) })); return; }
+        sumLine.replaceChildren('Covered until ', el('b', { text: fmtDate(end) }));
+        if (!(days >= 0)) return;
+        p.setDate(p.getDate() - days);
+        const iso = [p.getFullYear(), p.getMonth() + 1, p.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+        if (iso > state.today) sumLine.append(' · reminder ', el('b', { text: iso.slice(0, 4) === end.slice(0, 4) ? fmtShortDate(iso) : fmtDate(iso) }));
+        return;
+      }
       if (end) {
         wEndPreview.replaceChildren(icon('shield'), el('span', null, 'Covered until ', el('b', { text: fmtDate(end) })));
       } else {
@@ -1167,16 +1260,20 @@
       const m = draft.warrantyPreset === 'custom' ? Number(wMonthsInput.value) : Number(draft.warrantyPreset);
       if (purchaseInput.value && Number.isFinite(m) && m >= 1 && m <= 600) {
         wEndInput.value = addMonthsIso(purchaseInput.value, m);
-      }
+      } else if (quick) wEndInput.value = '';
       updateWarrantyPreview();
     }
 
     purchaseInput.addEventListener('change', () => { if (!endEditedByHand) recomputeEndFromLength(); });
-    wMonthsInput.addEventListener('input', () => { endEditedByHand = false; recomputeEndFromLength(); });
-    wEndInput.addEventListener('change', () => { endEditedByHand = true; updateWarrantyPreview(); });
-    updateWarrantyPreview();
+    wMonthsInput.addEventListener('input', () => { endEditedByHand = false; recomputeEndFromLength(); renderWMore(); });
+    wEndInput.addEventListener('change', () => {
+      endEditedByHand = true;
+      if (quick) { wMonthsInput.value = ''; renderWMore(); }
+      updateWarrantyPreview();
+    });
+    renderWMore();
 
-    const wLengthOpts = [
+    const wLengthOpts = quick ? [['12', '1 year'], ['24', '2 years'], ['custom', 'Other'], ['none', 'Not sure']] : [
       ['12', '1 year'],
       ['24', '2 years'],
       ['36', '3 years'],
@@ -1184,20 +1281,22 @@
       ['custom', 'Custom'],
       ['none', 'No warranty'],
     ];
-    const wChips = el('div', { class: 'chips', role: 'group', 'aria-label': 'Warranty length' });
+    const wChips = el('div', { class: quick ? 'chips even' : 'chips', role: 'group', 'aria-label': 'Warranty length' });
     function renderWChips() {
       wChips.replaceChildren(
         ...wLengthOpts.map(([val, lbl]) =>
           el('button', {
             type: 'button',
             class: `chip${draft.warrantyPreset === val ? ' on' : ''}`,
+            'aria-pressed': String(draft.warrantyPreset === val),
             text: lbl,
             onclick: () => {
               draft.warrantyPreset = val;
-              wCustomRow.style.display = val === 'custom' ? 'flex' : 'none';
+              showCustom();
               endEditedByHand = false;
               recomputeEndFromLength();
               renderWChips();
+              answered(wChips);
             },
           }),
         ),
@@ -1246,12 +1345,15 @@
               if (val !== 'custom') rCustomInput.value = val;
               rCustomRow.style.display = val === 'custom' ? 'flex' : 'none';
               renderRChips();
+              updateWarrantyPreview();
             },
           }),
         ),
       );
     }
     renderRChips();
+    rCustomInput.addEventListener('input', updateWarrantyPreview);
+    updateWarrantyPreview();
 
     // Room
     const existingRooms = [...new Set([...DEFAULT_ROOMS, ...state.items.map((x) => x.room).filter(Boolean)])];
@@ -1359,6 +1461,7 @@
     // hasn't touched are filled, each is marked until they change it, and nothing is saved here.
     const scanCard = el('section', { class: 'scan', 'aria-labelledby': 'scan-h', hidden: true });
     const scanInput = el('input', { type: 'file', accept: 'image/*', class: 'sr-only', id: 'f-scan', tabindex: '-1', 'aria-hidden': 'true' });
+    const orLine = el('p', { class: 'or', hidden: true });
     const touched = new Set();
     let scanPhoto = null;   // the pending photo that came from the scan
     let scanRun = null;     // the scan whose answer is still wanted
@@ -1371,8 +1474,8 @@
     const sample = window.WARRANTY_SAMPLE;               // only a draft page sets this: a made-up receipt to try
 
     const scanFields = {
-      name: nameInput, brand: brandInput, model: modelInput, serialNumber: serialInput,
-      shop: shopInput, purchaseDate: purchaseInput, price: priceInput,
+      purchaseDate: purchaseInput, name: nameInput, brand: brandInput, model: modelInput, serialNumber: serialInput,
+      shop: shopInput, price: priceInput,   // in the order of the form
     };
     function unmark(input) {
       const f = input.closest('.field');
@@ -1394,7 +1497,7 @@
     }
     currencySelect.addEventListener('change', () => touched.add('currency'));
     typeChips.addEventListener('click', () => { touched.add('type'); unmark(typeChips); });
-    wChips.addEventListener('click', () => { touched.add('warranty'); unmark(wChips); });
+    for (const c of [wChips, wMore]) c.addEventListener('click', () => { touched.add('warranty'); unmark(wChips); });
     for (const i of [wMonthsInput, wEndInput]) i.addEventListener('input', () => { touched.add('warranty'); unmark(wChips); });
 
     function applyScan(f) {
@@ -1409,8 +1512,10 @@
           input.value = key === 'price' ? Number(v).toFixed(2) : String(v);
           mark(input);
           filled += 1;
+          if (key === 'purchaseDate') { when = 'pick'; renderWhen(); } else more(true);
         } else if (wasScanned) {
-          input.value = key === 'purchaseDate' ? state.today : '';
+          input.value = '';
+          if (key === 'purchaseDate') { when = ''; renderWhen(); }
           unmark(input);
         }
       }
@@ -1422,7 +1527,8 @@
         scannedCurrency = false;
       }
       if (f.itemType && !touched.has('type')) {
-        activeTypeChip = ITEM_TYPES.includes(f.itemType) ? f.itemType : 'Other';
+        activeTypeChip = known.includes(f.itemType) ? f.itemType : 'Other';
+        customTypeInput.value = known.includes(f.itemType) ? '' : f.itemType;
         customTypeInput.style.display = activeTypeChip === 'Other' ? 'block' : 'none';
         renderTypeChips();
         mark(typeChips);
@@ -1434,16 +1540,18 @@
       }
       if (f.warrantyMonths && !touched.has('warranty')) {
         const m = String(f.warrantyMonths);
-        draft.warrantyPreset = ['12', '24', '36', '60'].includes(m) ? m : 'custom';
+        draft.warrantyPreset = ['12', '24'].includes(m) ? m : 'custom';
         wMonthsInput.value = m;
-        wCustomRow.style.display = draft.warrantyPreset === 'custom' ? 'flex' : 'none';
+        renderWMore();
+        showCustom();
         renderWChips();
         mark(wChips);
         filled += 1;
       } else if (!touched.has('warranty') && wChips.closest('.field.scanned')) {
-        draft.warrantyPreset = '24';
-        wMonthsInput.value = '24';
-        wCustomRow.style.display = 'none';
+        draft.warrantyPreset = '';
+        wMonthsInput.value = '';
+        renderWMore();
+        showCustom();
         renderWChips();
         unmark(wChips);
       }
@@ -1469,18 +1577,25 @@
     function drawCard(kind, title, text) {
       const again = kind !== 'idle';
       scanCard.className = `scan ${kind}`;
+      orLine.textContent = again && kind !== 'busy' ? 'Check the details' : 'or tap it in';
+      if (!again) {
+        scanCard.replaceChildren(scanInput, el('button', { type: 'button', class: 'scan-go', onclick: () => (sample ? trySample() : scanInput.click()) },
+          el('span', { class: 'scan-ic' }, icon('camera')),
+          el('span', { class: 'scan-txt' }, el('b', { id: 'scan-h', text: sample ? 'Try a sample receipt' : title }), el('small', { text }))));
+        return;
+      }
       scanCard.replaceChildren(
         scanInput,
         el('div', { class: 'scan-top' },
-          scanPhoto && again
+          scanPhoto
             ? stage.slot(scanPhoto.previewUrl) || el('img', { class: 'scan-img', src: scanPhoto.previewUrl, alt: 'Your receipt' })
             : el('span', { class: 'scan-ic' }, icon('receipt')),
           el('div', { class: 'scan-txt', role: kind === 'error' ? 'alert' : 'status' },
             el('h2', { id: 'scan-h', text: title }), el('p', { text }))),
         kind === 'busy'
           ? el('div', { class: 'scan-bar', 'aria-hidden': 'true' }, el('i'))
-          : el('button', { type: 'button', class: again ? 'ghost sm' : 'primary', onclick: () => (sample ? trySample() : scanInput.click()) },
-              icon('camera'), sample ? 'Try a sample receipt' : again ? 'Scan another photo' : 'Scan a receipt'),
+          : el('button', { type: 'button', class: 'ghost sm', onclick: () => (sample ? trySample() : scanInput.click()) },
+              icon('camera'), sample ? 'Try a sample receipt' : 'Scan another photo'),
       );
     }
 
@@ -1525,7 +1640,7 @@
           stage.say('Filled in from your receipt', 'Check the details before you save.');
           const shown = await stage.play(res.places, Object.entries(scanFields).filter(([k]) => !touched.has(k)));
           if (!shown.ok || !current()) return;
-          drawScan('done', 'Filled in from your receipt', `Check the highlighted details before you save.${missing.length ? ` Not found: ${missing.join(', ')}.` : ''}${!f.purchaseDate && !touched.has('purchaseDate') ? ' The purchase date is still set to today.' : ''}`, shown.back);
+          drawScan('done', 'Filled in from your receipt', `Check the highlighted details before you save.${missing.length ? ` Not found: ${missing.join(', ')}.` : ''}`, shown.back);
         }
       } catch (e) {
         if (!current()) return;
@@ -1549,52 +1664,93 @@
       for (const p of draft.pendingPhotos) URL.revokeObjectURL(p.previewUrl);
     }, { once: true });
     if (!isEdit) {
-      drawScan('idle', 'Have the receipt?', 'Take a photo and we’ll fill in what we can. You check it before saving.');
-      ensureConfig().then((c) => { if (c && c.receiptScan) scanCard.hidden = false; }).catch(() => {});
-      if (sample) scanCard.hidden = false;
+      drawScan('idle', 'Take a photo of the receipt', 'Shop, date and price fill in for you');
+      const canScan = (c) => { if (c && c.receiptScan) scanCard.hidden = orLine.hidden = false; };
+      canScan(sample ? { receiptScan: true } : state.config);
+      if (scanCard.hidden) ensureConfig().then(canScan).catch(() => {});
     }
 
-    formEl.append(
-      errSlot,
-      scanCard,
-      el('h2', { class: 'fsec', text: 'The item' }),
-      fieldBlock('Name', nameInput, { id: 'f-name' }),
-      el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Type' })), typeChips, customTypeInput),
-      el('div', { class: 'row2' }, fieldBlock('Brand', brandInput, { opt: true, id: 'f-brand' }), fieldBlock('Model', modelInput, { opt: true, id: 'f-model' })),
-      fieldBlock('Serial number', serialInput, { opt: true, id: 'f-serial' }),
+    // Adding: three taps and Save; everything else waits behind "Optional".
+    const morePanel = el('div', { class: 'more-panel', id: 'f-more', hidden: true });
+    const moreBtn = el('button', { type: 'button', class: 'more-btn', 'aria-expanded': 'false', 'aria-controls': 'f-more', onclick: () => more(morePanel.hidden) },
+      el('span', { text: 'Brand, serial number, room…' }), el('span', { class: 'more-opt' }, 'Optional', icon('chev')));
+    function more(open) {
+      morePanel.hidden = !open;
+      moreBtn.setAttribute('aria-expanded', String(open));
+    }
+    const titled = (text, opt, ...nodes) => el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text }), opt ? el('span', { class: 'opt', text: 'Optional' }) : null), ...nodes);
 
-      el('h2', { class: 'fsec', text: 'Where and when you bought it' }),
-      fieldBlock('Shop', shopInput, { opt: true, id: 'f-shop' }),
-      el(
-        'div',
-        { class: 'row2' },
-        fieldBlock('Purchase date', purchaseInput, { opt: true, id: 'f-bought' }),
+    if (quick) {
+      morePanel.append(
+        fieldBlock('Name', nameInput, { id: 'f-name' }),
+        el('div', { class: 'row2' }, fieldBlock('Brand', brandInput, { id: 'f-brand' }), fieldBlock('Model', modelInput, { id: 'f-model' })),
+        fieldBlock('Serial number', serialInput, { id: 'f-serial' }),
+        el('div', { class: 'row2' }, fieldBlock('Shop', shopInput, { id: 'f-shop' }),
+          el('div', { class: 'field' }, el('div', { class: 'flab' }, el('label', { for: 'f-price', text: 'Price' })), el('div', { class: 'price-row' }, currencySelect, (priceInput.id = 'f-price', priceInput)))),
+        titled('Room', false, roomChips, roomInput),
+        photosBlock,
+        titled('Remind me before it ends', false, rChips, rCustomRow),
+        titled('Extended warranty', false, extToggle, extPanel),
+        fieldBlock('Service centre or contact', contactNameInput, { id: 'f-cname' }),
+        el('div', { class: 'row2' }, fieldBlock('Phone', contactPhoneInput, { id: 'f-cphone' }), fieldBlock('Email', contactEmailInput, { id: 'f-cemail' })),
+        fieldBlock('Warranty claim link', claimUrlInput, { id: 'f-curl' }),
+        fieldBlock('Notes', notesInput, { id: 'f-notes' }),
+      );
+      purchaseInput.setAttribute('aria-label', 'Purchase date');
+      formEl.classList.add('quick');
+      formEl.append(
+        errSlot,
+        el('h2', { class: 'fsec', text: 'What did you buy?' }),
+        scanCard,
+        orLine,
+        el('div', { class: 'field' }, el('div', { class: 'flab bare' }), typeChips, customTypeInput),
+        titled('When?', false, whenChips, purchaseInput),
+        titled('How long is the warranty?', false, wChips, wCustomRow),
+        moreBtn,
+        morePanel,
+      );
+    } else {
+      formEl.append(
+        errSlot,
+        el('h2', { class: 'fsec', text: 'The item' }),
+        fieldBlock('Name', nameInput, { id: 'f-name' }),
+        el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Type' })), typeChips, customTypeInput),
+        el('div', { class: 'row2' }, fieldBlock('Brand', brandInput, { opt: true, id: 'f-brand' }), fieldBlock('Model', modelInput, { opt: true, id: 'f-model' })),
+        fieldBlock('Serial number', serialInput, { opt: true, id: 'f-serial' }),
+
+        el('h2', { class: 'fsec', text: 'Where and when you bought it' }),
+        fieldBlock('Shop', shopInput, { opt: true, id: 'f-shop' }),
         el(
           'div',
-          { class: 'field' },
-          el('div', { class: 'flab' }, el('label', { for: 'f-price', text: 'Price' }), el('span', { class: 'opt', text: 'Optional' })),
-          el('div', { class: 'price-row' }, currencySelect, (priceInput.id = 'f-price', priceInput)),
+          { class: 'row2' },
+          fieldBlock('Purchase date', purchaseInput, { opt: true, id: 'f-bought' }),
+          el(
+            'div',
+            { class: 'field' },
+            el('div', { class: 'flab' }, el('label', { for: 'f-price', text: 'Price' }), el('span', { class: 'opt', text: 'Optional' })),
+            el('div', { class: 'price-row' }, currencySelect, (priceInput.id = 'f-price', priceInput)),
+          ),
         ),
-      ),
 
-      el('h2', { class: 'fsec', text: 'Warranty' }),
-      el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'How long it’s covered' })), wChips, wCustomRow, wEndPreview),
-      fieldBlock('Warranty end date', wEndInput, { opt: true, id: 'f-wend', hint: 'Filled automatically from purchase date and length, or set your own.' }),
-      el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Extended warranty' }), el('span', { class: 'opt', text: 'Optional' })), extToggle, extPanel),
-      el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Remind me before it ends' })), rChips, rCustomRow, el('p', { class: 'fhint', text: 'This item turns amber ("Ending soon") from this time.' })),
+        el('h2', { class: 'fsec', text: 'Warranty' }),
+        el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'How long it’s covered' })), wChips, wCustomRow, wEndPreview),
+        fieldBlock('Warranty end date', wEndInput, { opt: true, id: 'f-wend', hint: 'Filled automatically from purchase date and length, or set your own.' }),
+        el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Extended warranty' }), el('span', { class: 'opt', text: 'Optional' })), extToggle, extPanel),
+        el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Remind me before it ends' })), rChips, rCustomRow, el('p', { class: 'fhint', text: 'This item turns amber ("Ending soon") from this time.' })),
 
-      el('h2', { class: 'fsec', text: 'Where it lives' }),
-      el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Room' }), el('span', { class: 'opt', text: 'Optional' })), roomChips, roomInput),
+        el('h2', { class: 'fsec', text: 'Where it lives' }),
+        el('div', { class: 'field' }, el('div', { class: 'flab' }, el('span', { class: 'lab', text: 'Room' }), el('span', { class: 'opt', text: 'Optional' })), roomChips, roomInput),
 
-      el('h2', { class: 'fsec', text: 'Brand service and claims' }),
-      fieldBlock('Service centre or contact', contactNameInput, { opt: true, id: 'f-cname' }),
-      el('div', { class: 'row2' }, fieldBlock('Phone', contactPhoneInput, { opt: true, id: 'f-cphone' }), fieldBlock('Email', contactEmailInput, { opt: true, id: 'f-cemail' })),
-      fieldBlock('Warranty claim link', claimUrlInput, { opt: true, id: 'f-curl' }),
+        el('h2', { class: 'fsec', text: 'Brand service and claims' }),
+        fieldBlock('Service centre or contact', contactNameInput, { opt: true, id: 'f-cname' }),
+        el('div', { class: 'row2' }, fieldBlock('Phone', contactPhoneInput, { opt: true, id: 'f-cphone' }), fieldBlock('Email', contactEmailInput, { opt: true, id: 'f-cemail' })),
+        fieldBlock('Warranty claim link', claimUrlInput, { opt: true, id: 'f-curl' }),
 
-      el('h2', { class: 'fsec', text: 'Notes and photos' }),
-      fieldBlock('Notes', notesInput, { opt: true, id: 'f-notes' }),
-      photosBlock,
-    );
+        el('h2', { class: 'fsec', text: 'Notes and photos' }),
+        fieldBlock('Notes', notesInput, { opt: true, id: 'f-notes' }),
+        photosBlock,
+      );
+    }
 
     const cancelBtn = el('button', {
       type: 'button',
@@ -1602,18 +1758,39 @@
       text: 'Cancel',
       onclick: () => navigate(isEdit ? `#/item/${it.id}` : '#/'),
     });
-    const saveBtn = el('button', {
-      type: 'button',
-      class: 'primary',
-      text: isEdit ? 'Save changes' : 'Save item',
-      onclick: submitForm,
-    });
+
+    // No name typed: "Aircon", then "Bedroom aircon" or "Aircon 2" when there is one already.
+    function autoName() {
+      const base = activeTypeChip === 'Other' ? customTypeInput.value.trim() : QUICK_TYPES.find(([t]) => t === activeTypeChip)[1];
+      const taken = new Set(state.items.map((x) => x.name.toLowerCase())), room = roomInput.value.trim();
+      const names = [base, ...(room ? [`${room} ${base === 'TV' ? base : base.toLowerCase()}`] : [])];
+      for (let n = 2; n < 1000; n += 1) names.push(`${base} ${n}`);
+      return names.find((n) => !taken.has(n.toLowerCase())) || base;
+    }
 
     async function submitForm() {
       if (state.busy) return;
       if (sample && !state.user) { toast('This is only a sample, so nothing is saved.'); return; }
       errSlot.replaceChildren();
-      const name = nameInput.value.trim();
+      if (isEdit) formEl.prepend(errSlot);
+      // On the short form the message stands at the question it is about.
+      const ask = (node, text) => {
+        const f = node.closest('.field');
+        if (morePanel.contains(f)) more(true);
+        f.append(errSlot);
+        errSlot.replaceChildren(el('div', { class: 'errbox', role: 'alert', text }));
+        f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      };
+      const custom = customTypeInput.value.trim();
+      if (quick) {
+        const len = draft.warrantyPreset, months = Number(len === 'custom' ? wMonthsInput.value : len), until = endEditedByHand && wEndInput.value;
+        if (!activeTypeChip) return ask(typeChips, 'Tap what you bought first.');
+        if (activeTypeChip === 'Other' && !custom && !nameInput.value.trim()) return ask(typeChips, 'Type what it is, e.g. Water heater.');
+        if (!purchaseInput.value && len !== 'none' && !until) return ask(whenChips, 'When did you buy it? The warranty is counted from that day.');
+        if (!len) return ask(wChips, 'Choose a length, or tap “Not sure”.');
+        if (len === 'custom' && !until && !(Number.isInteger(months) && months >= 1 && months <= 600)) return ask(wChips, 'Choose a length, or the date it ends.');
+      }
+      const name = nameInput.value.trim() || (quick ? autoName() : '');
       if (!name) {
         errSlot.replaceChildren(el('div', { class: 'errbox', role: 'alert', text: 'Give this item a name first.' }));
         nameInput.focus();
@@ -1629,11 +1806,13 @@
       }
       const remindVal = draft.remindPreset === 'custom' ? parseInt(rCustomInput.value, 10) : parseInt(draft.remindPreset, 10);
       if (!Number.isFinite(remindVal) || remindVal < 0 || remindVal > 365) {
+        if (quick) return ask(rChips, 'Enter reminder days between 0 and 365.');
         errSlot.replaceChildren(el('div', { class: 'errbox', role: 'alert', text: 'Enter reminder days between 0 and 365.' }));
         return;
       }
       const priceVal = priceInput.value.trim() === '' ? null : Number(priceInput.value);
       if (priceVal !== null && (!Number.isFinite(priceVal) || priceVal < 0)) {
+        if (quick) return ask(priceInput, 'Enter a valid price.');
         errSlot.replaceChildren(el('div', { class: 'errbox', role: 'alert', text: 'Enter a valid price.' }));
         return;
       }
@@ -1700,13 +1879,14 @@
         }
         navigate(`#/item/${saved.id}`);
       } catch (e) {
+        formEl.prepend(errSlot);
         errSlot.replaceChildren(el('div', { class: 'errbox', role: 'alert', text: e.message }));
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } finally {
         state.busy = false;
         saveBtn.disabled = false;
         cancelBtn.disabled = false;
-        saveBtn.textContent = isEdit ? 'Save changes' : 'Save item';
+        saveBtn.textContent = saveLabel();
       }
     }
 
@@ -1716,7 +1896,7 @@
       backLabel: 'Cancel',
       showTabs: false,
       pageClass: 'page-form',
-      saveBar: el('div', { class: 'savebar' }, cancelBtn, saveBtn),
+      saveBar: quick ? el('div', { class: 'savebar one' }, sumLine, saveBtn) : el('div', { class: 'savebar' }, cancelBtn, saveBtn),
     });
   }
 
@@ -1879,7 +2059,7 @@
             'p',
             { class: 'remindline' },
             icon('bell'),
-            el('span', { text: `We’ll remind you ${it.remindDays === 0 ? 'on the day' : `${it.remindDays} days before`} it ends.` }),
+            el('span', { text: `App reminder ${it.remindDays === 0 ? 'on the last day' : `${it.remindDays} day${it.remindDays === 1 ? '' : 's'} before`}` }),
             el('button', {
               type: 'button',
               class: 'link',
@@ -1887,6 +2067,9 @@
               onclick: () => openRemindDaysModal('warranty', it.id, it.remindDays, it.name),
             }),
           )
+        : null,
+      it.activeWarrantyEnd && it.warrantyStatus !== 'expired'
+        ? el('button', { type: 'button', class: 'ghost calbtn', onclick: (e) => addToCalendar(it, e.currentTarget) }, icon('calendar'), 'Add to calendar')
         : null,
     );
 
@@ -2694,6 +2877,38 @@
     renderModal();
   }
 
+  // Apple devices open the calendar file straight in Calendar; elsewhere people choose.
+  function addToCalendar(it, btn) {
+    if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) openCalendarFile(it, btn, false);
+    else { state.modal = { type: 'calendar', item: it }; renderModal(); }
+  }
+
+  async function openCalendarFile(it, btn, save) {
+    btn.disabled = true;
+    try {
+      const { path } = await api('POST', `/items/${it.id}/calendar`);
+      location.href = `${API}${path}${save ? '?save=1' : ''}`;
+      if (save) closeModal();
+    } catch (e) {
+      toast(e.network ? 'Couldn’t reach Warranty. Check your connection and try again.' : e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Google can't take alerts from a link, so this event sits on the reminder day itself, at 9 in the morning.
+  function googleCalendarUrl(it) {
+    const end = it.activeWarrantyEnd, d = parseIso(end);
+    d.setDate(d.getDate() - it.remindDays);
+    const iso = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    const day = (iso > state.today ? iso : end).replace(/-/g, '');
+    const q = new URLSearchParams({
+      action: 'TEMPLATE', text: `${it.name} warranty ends ${fmtDate(end)}`, dates: `${day}T090000/${day}T091500`,
+      details: `Receipt and details: https://alstonshi.com/warranty/#/item/${it.id}`,
+    });
+    return `https://calendar.google.com/calendar/render?${q}`;
+  }
+
   async function confirmDeleteHistory(itemId, historyId) {
     state.modal = { type: 'delete-history', itemId, historyId };
     renderModal();
@@ -2947,6 +3162,15 @@
         authImg(p, p.caption || PHOTO_KIND_LABEL[p.kind], 'lightbox-img'),
         p.caption ? el('p', { text: p.caption }) : null,
         el('div', { class: 'modal-acts' }, delBtn, el('button', { type: 'button', class: 'primary', text: 'Close', onclick: closeModal })),
+      );
+    } else if (m.type === 'calendar') {
+      modalEl.append(
+        el('h2', { text: 'Add to calendar' }),
+        el('p', { text: 'You’ll get an alert before the warranty ends.' }),
+        el('div', { class: 'cal-ways' },
+          el('a', { class: 'primary', href: googleCalendarUrl(m.item), target: '_blank', rel: 'noopener noreferrer', onclick: () => setTimeout(closeModal, 0) }, 'Google Calendar'),
+          el('button', { type: 'button', class: 'ghost', onclick: (e) => openCalendarFile(m.item, e.currentTarget, true) }, 'Another calendar (file)')),
+        el('div', { class: 'modal-acts' }, el('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: closeModal })),
       );
     } else if (m.type === 'remind-days') {
       const presets = m.targetKind === 'service' ? [0, 3, 7, 14] : [7, 30, 60];
