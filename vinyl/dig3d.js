@@ -210,17 +210,19 @@ const Dig3D = (() => {
       const near = Math.max(0, 1 - ad * 1.6), rise = near * near * (3 - 2 * near);
       return { x: g * (e * 24 + more * 5.2), y: 2 + SLEEVE / 2 + rise * 1.6, z: 9.5 - e * 14.5 - more * 1.2, ry: -g * e * 0.9, ad, rise };
     }
-    const shown = sleeves.map(() => true);
+    const shown = sleeves.map(() => true), wrote = sleeves.map(() => ({}));
+    const set = (i, k, el, name, v) => { const w = wrote[i]; if (w[k] !== v || el.style[name] !== v) { w[k] = v; el.style[name] = v; } };
     function flip(f) {
-      const kept = run ? run.i : -1;
+      const kept = run ? run.i : -1, front = Math.round(f);
       sleeves.forEach((el, i) => {
         if (i === kept || wall && wall.out.some((m) => m.i === i)) return;
         const p = stand(i - f), hide = p.ad > 5.7;
         if (hide === shown[i]) { el.style.display = hide ? 'none' : ''; shown[i] = !hide; }
         if (hide) return;
         place(el, pos.set(p.x, p.y, p.z), rot(-0.03, p.ry), SLEEVE, px);
-        el.style.zIndex = String(1000 - Math.round(p.ad * 10)); el.style.opacity = clamp((5.7 - p.ad) * 2);
-        peeks[i].style.transform = `translateY(${-p.rise * 27}%) rotate(${(f * 70 + i * 47) % 360}deg)`;
+        // The order only changes when another record comes to the front; written every frame, it made the browser sort all layers again.
+        set(i, 'z', el, 'zIndex', String(1000 - 2 * Math.abs(i - front))); set(i, 'o', el, 'opacity', String(+clamp((5.7 - p.ad) * 2).toFixed(3)));
+        if (p.ad < 2.4) peeks[i].style.transform = `translateY(${-p.rise * 27}%) rotate(${(f * 70 + i * 47) % 360}deg)`; // further back the record is out of sight
         shades[i].style.opacity = Math.min(0.6, p.ad * 0.17) + S.dim;
       });
     }

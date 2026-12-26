@@ -158,10 +158,11 @@ const Dig = (() => {
     const scroller = root.querySelector('.dig-scroller');
     const sleeves = [...root.querySelectorAll('.dig-sleeve')];
     // Each sleeve's record, in its real colour, with the cover art on its label.
+    const looks = records.map((r) => vinylLook(r.colored ? r.color || r.format : '', r.cover).background);
     const peeks = sleeves.map((el, i) => {
       const r = records[i];
       const peek = el.querySelector('.peek');
-      peek.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
+      peek.style.background = looks[i];
       const url = sleeveArt(r.hdCover) || r.cover || r.thumb;
       if (url) {
         const css = `url("${String(url).replace(/"/g, '%22')}")`;
@@ -172,6 +173,16 @@ const Dig = (() => {
       }
       return peek;
     });
+    // Covers a few records ahead are fetched and unpacked before they come into view, so none is unpacked mid-swipe.
+    const asked = new Set();
+    const ready = (i) => {
+      for (let k = Math.max(0, i - 14); k <= Math.min(records.length - 1, i + 14); k++) {
+        if (asked.has(k)) continue;
+        asked.add(k);
+        const img = sleeves[k].querySelector('.face img');
+        if (img) { img.loading = 'eager'; img.decoding = 'async'; if (img.decode) img.decode().catch(() => {}); }
+      }
+    };
     // Looked up once: layout() runs every frame while scrolling, so it only writes styles.
     const shades = sleeves.map((el) => el.querySelector('.shade'));
     const shown = sleeves.map(() => true);
@@ -190,7 +201,24 @@ const Dig = (() => {
     let sideways = false;
     let tall = false; // portrait phone layout, set in sizeTail
     const step = () => (sideways ? STEP_X : STEP);
-    const pos = () => (sideways ? scroller.scrollLeft : scroller.scrollTop) / step();
+    const axis = () => (sideways ? 'scrollLeft' : 'scrollTop');
+    // Where the crate is drawn, in records. A browser reports the scroll position in whole pixels (iPhones do), and
+    // one pixel moves the front cover by about five: drawn directly, a slow swipe goes in small jumps. So the drawn
+    // place follows the scroll with its own speed, which keeps it even without falling behind.
+    let exact = null; // the wheel, a drag and the shuffle know the place to a fraction: no following needed
+    let at = null, speed = 0, seen = 0, moved = 0;
+    const target = () => (exact != null ? exact : scroller[axis()] / step());
+    const pos = () => (at == null ? target() : at);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function follow(now) {
+      const to = target(), dt = Math.min(0.05, Math.max(0.004, (now - seen) / 1000)); seen = now;
+      if (at == null || exact != null || still.matches || Math.abs(to - at) > 3) { at = to; speed = 0; return false; }
+      at += speed * dt;
+      const off = to - at, a = 1 - Math.exp(-dt / 0.045), b = 2 - a - 2 * Math.sqrt(1 - a); // critically damped
+      at += a * off; speed += (b * off) / dt;
+      if (now - moved > 60 && Math.abs(to - at) < 0.002 && Math.abs(speed) < 0.05) { at = to; speed = 0; return false; }
+      return true;
+    }
     const goTo = (i, smooth = true) => scroller.scrollTo({ [sideways ? 'left' : 'top']: i * step(), behavior: smooth ? 'smooth' : 'auto' });
     let wanted = null; // target of the last step click, until the scroll reaches it
     const base = () => (wanted != null ? wanted : current < 0 ? 0 : current);
@@ -245,8 +273,10 @@ const Dig = (() => {
       return { shadeA: Math.min(0.55, ad * 0.16), opacity: tall ? (ad > 3.5 ? Math.max(0, 4.5 - ad) : 1) : ad > 6 ? Math.max(0, 7 - ad) : 1, rise: near * near * (3 - 2 * near) };
     }
 
-    function layout() {
+    function layout(now) {
       frame = null;
+      if (now == null) { at = null; speed = 0; } // drawn at once: a resize, or the first time
+      else if (follow(now)) frame = requestAnimationFrame(layout);
       const f = pos();
       if (scene) scene.flip(f);
       else sleeves.forEach((el, i) => {
@@ -274,7 +304,8 @@ const Dig = (() => {
         info.n.textContent = `${idx + 1} / ${records.length}`;
         if (info.prev) info.prev.disabled = idx <= 0;
         if (info.next) info.next.disabled = idx >= records.length - 1;
-        info.disc.style.background = vinylLook(r.colored ? r.color || r.format : '', r.cover).background;
+        info.disc.style.background = looks[idx];
+        ready(idx);
         // Little pop on the mini disc. Web Animations, not a class toggle: restarting a CSS animation needs a
         // forced layout of the whole page, every time a record passes the front.
         if (info.disc.animate) info.disc.animate([{ transform: 'scale(.7) rotate(-120deg)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.22,1.28,.36,1)' });
@@ -328,7 +359,7 @@ const Dig = (() => {
       if (scene) scene.size();
     };
     sizeTail();
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
+    const schedule = () => { moved = performance.now(); if (!frame) { seen = moved - 16; frame = requestAnimationFrame(layout); } };
     // Rotating (the Duo) fires resize before the bottom bar has moved: measure again once it has settled.
     // Only when the screen really changed size: iOS fires these while its toolbars slide during scrolling,
     // and re-sizing the crate then redraws every record (that was the lag).
@@ -350,29 +381,31 @@ const Dig = (() => {
     // Mouse wheel / trackpad on a computer: momentum, not one record per notch. A wheel notch adds speed and
     // the crate coasts, slowing down, through several records; a trackpad (lots of small deltas, already
     // smoothed by the OS) moves it directly. Only once it has almost stopped does it ease onto a record.
-    const axis = () => (sideways ? 'scrollLeft' : 'scrollTop');
     const maxScroll = () => (sideways ? scroller.scrollWidth - scroller.clientWidth : scroller.scrollHeight - scroller.clientHeight);
-    let wpos = 0, vel = 0, wheelFrame = null, lastWheel = 0;
+    let wpos = 0, vel = 0, wheelFrame = null, lastWheel = 0, lastCoast = 0;
     const FRICTION = 0.92;
     const coast = (now) => {
-      const max = maxScroll();
+      const max = maxScroll(), k = lastCoast ? Math.min(3, Math.max(0.2, (now - lastCoast) / 16.7)) : 1; // the same speed on a 60 and a 120 Hz screen
+      lastCoast = now;
       if (Math.abs(vel) > 0.4) {
-        wpos += vel;
-        vel *= FRICTION;
+        wpos += vel * k;
+        vel *= FRICTION ** k;
         if (wpos <= 0 || wpos >= max) { wpos = Math.max(0, Math.min(max, wpos)); vel = 0; }
       } else if (now - lastWheel > 90) {
         // Nearly stopped and no more input: glide onto the closest record.
         vel = 0;
         const rest = Math.max(0, Math.min(max, Math.round(wpos / step()) * step()));
-        wpos += (rest - wpos) * 0.18;
+        wpos += (rest - wpos) * (1 - 0.82 ** k);
         if (Math.abs(rest - wpos) < 0.5) {
-          scroller[axis()] = rest;
-          wheelFrame = null;
+          exact = rest / step(); scroller[axis()] = rest; layout(now); exact = null;
+          wheelFrame = null; lastCoast = 0;
           scroller.style.scrollSnapType = '';
           return;
         }
       }
+      exact = wpos / step();
       scroller[axis()] = wpos;
+      schedule();
       wheelFrame = requestAnimationFrame(coast);
     };
     scroller.addEventListener('wheel', (e) => {
@@ -486,7 +519,7 @@ const Dig = (() => {
     // Shuffle: riffle through the crate to a record picked at random, slowing down like a wheel coming
     // to rest, then pull it out. With a big enough crate the pick is at least a few records away.
     let picking = 0;
-    const endShuffle = () => { picking++; scroller.style.scrollSnapType = ''; };
+    const endShuffle = () => { picking++; if (!wheelFrame) exact = null; scroller.style.scrollSnapType = ''; };
     function shuffle() {
       if (!records.length) return;
       const from = Math.max(0, current);
@@ -498,7 +531,7 @@ const Dig = (() => {
       const last = records.length - 1;
       const turn = Math.abs(last - start) + Math.abs(last - i) >= Math.abs(start) + Math.abs(i) ? last : 0;
       const leg1 = Math.abs(turn - start), total = leg1 + Math.abs(turn - i) || 1;
-      const at = (d) => (d <= leg1 ? start + Math.sign(turn - start) * d : turn + Math.sign(i - turn) * (d - leg1));
+      const at_ = (d) => (d <= leg1 ? start + Math.sign(turn - start) * d : turn + Math.sign(i - turn) * (d - leg1));
       const dur = fast() ? 1 : 2800;
       // Speeds up over the first quarter, then a long glide in; the two halves meet at the same speed.
       const ease = (t) => (t < 0.25 ? (16 / 3) * t * t : 1 - (1 / (0.5625 * 1.125)) * Math.pow(1 - t, 3));
@@ -507,7 +540,7 @@ const Dig = (() => {
       const tick = (now) => {
         if (run !== picking) return;
         const t = Math.min(1, (now - t0) / dur);
-        scroller[sideways ? 'scrollLeft' : 'scrollTop'] = at(total * ease(t)) * step();
+        exact = at_(total * ease(t)); scroller[axis()] = exact * step(); schedule();
         if (t < 1) return requestAnimationFrame(tick);
         endShuffle();
         setTimeout(() => open(i), fast() ? 0 : 180);
@@ -560,12 +593,10 @@ const Dig = (() => {
     const mark = (li) => { list.querySelectorAll('.trk.playing').forEach((x) => { x.classList.remove('playing'); x.querySelector('.play').setAttribute('aria-label', 'Play preview'); }); if (li) { li.classList.add('playing'); li.querySelector('.play').setAttribute('aria-label', 'Stop preview'); } };
     const stop = () => { audio.pause(); on = null; mark(null); if (deck) deck.want(false); };
     audio.onended = () => { if (on) stop(); };
-    if (tracks) tracks(r).then(({ tracklist, previews }) => {
+    if (tracks) tracks(r).then(({ tracklist, songAt, videoAt, asVideo }) => {
       if (gone) return;
       const items = tracklist.filter((t) => !t.heading);
       if (!items.length) { list.innerHTML = '<li class="muted" style="padding:6px 0">No tracklist on Discogs.</li>'; return; }
-      const norm = (t) => (t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]+/g, '');
-      const byTitle = new Map(previews.map((p) => [norm(p.title), p.preview]));
       list.innerHTML = tracklist.map((t, i) => t.heading ? `<li class="trk-head">${esc(t.title)}</li>`
         : `<li class="trk" data-i="${i}"><button class="play" aria-label="Play preview" disabled>▶</button><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></li>`).join('');
       let first = null; const firsts = {};
@@ -583,9 +614,8 @@ const Dig = (() => {
         };
       }
       list.querySelectorAll('.trk').forEach((li) => {
-        const t = tracklist[Number(li.dataset.i)], n = items.indexOf(t);
-        const url = byTitle.get(norm(t.title)) || (previews.length === items.length ? previews[n].preview : null);
-        if (!url) return;
+        const i = Number(li.dataset.i), t = tracklist[i], url = songAt(i);
+        if (!url) { if (videoAt(i)) { asVideo(li.querySelector('.play'), videoAt(i), t.title); li.querySelector('.play').addEventListener('click', stop); } return; }
         const btn = li.querySelector('.play');
         btn.disabled = false;
         const start = () => {

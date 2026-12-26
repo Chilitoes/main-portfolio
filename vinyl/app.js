@@ -42,6 +42,14 @@
   const pct = (now, then) => (now != null && then ? ((now - then) / then) * 100 : null);
   const pctHtml = (p) => (p == null || !isFinite(p) ? '' : `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%</span>`);
   const abs = (url) => (url && url.startsWith('photos/') ? API + '/' + url : url);
+  // The server says which preview belongs to which track (i: its place in the track list), and which songs only have a video.
+  const songAt = (pv, i) => { const s = (pv.tracks || []).find((t) => t.i === i); return s ? s.preview : null; };
+  const videoAt = (pv, i) => { const v = (pv.videos || []).find((t) => t.i === i); return v && /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(v.uri) ? v.uri : null; };
+  const asVideo = (btn, uri, title) => {
+    btn.disabled = false; btn.classList.add('video'); btn.textContent = '↗';
+    btn.setAttribute('aria-label', `Listen to ${title} on YouTube`); btn.title = 'Listen on YouTube';
+    btn.onclick = () => { stopPreview(); window.open(uri, '_blank', 'noopener'); };
+  };
   const art = (url, alt = '') => (url = abs(url), url ? `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">` : '<div class="noart">♪</div>');
   const initial = (name) => esc((name || '?').trim().charAt(0).toUpperCase());
   const ago = (sec) => {
@@ -319,7 +327,7 @@
         onDetails: () => { toast('Sign in to start your own crate'); openSignIn(); },
         tracks: async (r) => {
           const [rel, pv] = await Promise.all([api('GET', '/releases/' + r.releaseId), api('GET', `/releases/${r.releaseId}/previews`).catch(() => ({ tracks: [] }))]);
-          return { tracklist: rel.tracklist || [], previews: pv.tracks || [] };
+          return { tracklist: rel.tracklist || [], songAt: (i) => songAt(pv, i), videoAt: (i) => videoAt(pv, i), asVideo };
         },
       });
     };
@@ -514,7 +522,7 @@
           onDetails: (r) => openRecord(r, { owner, onChange: rerender || route }),
           tracks: async (r) => {
             const [rel, pv] = await Promise.all([api('GET', '/releases/' + r.releaseId), api('GET', `/releases/${r.releaseId}/previews`).catch(() => ({ tracks: [] }))]);
-            return { tracklist: rel.tracklist || [], previews: pv.tracks || [] };
+            return { tracklist: rel.tracklist || [], songAt: (i) => songAt(pv, i), videoAt: (i) => videoAt(pv, i), asVideo };
           },
         });
       };
@@ -675,7 +683,6 @@
     });
   }
 
-  const normTitle = (t) => (t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^0-9a-z぀-ヿ一-鿿]+/g, '');
 
   async function openRecord(r, { owner, onChange }) {
     if (!r) return;
@@ -762,17 +769,12 @@
         const facts = $('.facts', root);
         if (rel.have != null) facts.insertAdjacentHTML('beforeend', `<br>${rel.have.toLocaleString()} own it · ${rel.want.toLocaleString()} want it on Discogs`);
 
-        // 30-second previews from Apple, matched to tracks by title (falling back to track order).
+        // 30-second previews (Apple, Deezer), matched to the tracks by the server.
         api('GET', `/releases/${r.releaseId}/previews`).then((pv) => {
           if (pv.appleUrl && $('#appleLink', root)) $('#appleLink', root).href = pv.appleUrl;
-          if (!pv.tracks.length) return;
-          const byTitle = new Map(pv.tracks.map((t) => [normTitle(t.title), t.preview]));
-          const playable = tracks.filter((t) => !t.heading);
           root.querySelectorAll('.trk').forEach((li) => {
-            const t = tracks[Number(li.dataset.i)];
-            const url = byTitle.get(normTitle(t.title)) || (pv.tracks.length === playable.length ? pv.tracks[playable.indexOf(t)].preview : null);
-            if (!url) return;
-            const btn = li.querySelector('.play');
+            const i = Number(li.dataset.i), url = songAt(pv, i), film = videoAt(pv, i), btn = li.querySelector('.play');
+            if (!url) { if (film) asVideo(btn, film, tracks[i].title); return; }
             btn.disabled = false;
             btn.onclick = () => {
               const wasPlaying = li.classList.contains('playing');
@@ -1205,15 +1207,12 @@
       box.innerHTML = `<ol class="tracks">${tracks.map((t, i) => t.heading ? `<li class="trk-head">${esc(t.title)}</li>`
         : `<li class="trk" data-i="${i}"><button class="play" aria-label="Play preview" disabled>▶</button><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></li>`).join('')}</ol>`;
       const pv = await api('GET', `/releases/${releaseId}/previews`).catch(() => ({ tracks: [] }));
-      const byTitle = new Map(pv.tracks.map((t) => [normTitle(t.title), t.preview]));
-      const playable = tracks.filter((t) => !t.heading);
       let any = false;
       box.querySelectorAll('.trk').forEach((li) => {
-        const t = tracks[Number(li.dataset.i)];
-        const url = byTitle.get(normTitle(t.title)) || (pv.tracks.length === playable.length ? pv.tracks[playable.indexOf(t)].preview : null);
-        if (!url) return;
+        const i = Number(li.dataset.i), url = songAt(pv, i), film = videoAt(pv, i), btn = li.querySelector('.play');
+        if (!url && !film) return;
         any = true;
-        const btn = li.querySelector('.play');
+        if (!url) return asVideo(btn, film, tracks[i].title);
         btn.disabled = false;
         btn.onclick = () => {
           const was = li.classList.contains('playing');
@@ -1228,7 +1227,7 @@
       if (!any) {
         const yt = (rel.videos || [])[0];
         box.insertAdjacentHTML('beforeend', yt
-          ? `<p class="muted" style="font-size:12px;margin:8px 0 6px">Not on Apple Music, so no previews here.</p><a class="btn wide" href="${esc(yt.uri)}" target="_blank" rel="noopener">▶ Listen on YouTube ↗</a>`
+          ? `<p class="muted" style="font-size:12px;margin:8px 0 6px">No previews found for this one.</p><a class="btn wide" href="${esc(yt.uri)}" target="_blank" rel="noopener">▶ Listen on YouTube ↗</a>`
           : '<p class="muted" style="font-size:12px;margin:8px 0 0">No previews found for this one.</p>');
       }
     } catch (e) {
