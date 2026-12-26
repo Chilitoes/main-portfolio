@@ -1,8 +1,8 @@
 # The camera models: packed numbers, they shrink well on the way.
 <IfModule mod_deflate.c>
-  <Files "gear.bin">
+  <FilesMatch "^(gear\.bin|cam3\.glb|dark\.glb|room\.glb)$">
     SetOutputFilter DEFLATE
-  </Files>
+  </FilesMatch>
 </IfModule>
 <IfModule mod_expires.c>
   ExpiresActive On
