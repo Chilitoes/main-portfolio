@@ -45,7 +45,7 @@ const DISPLAY_KEY = "sgbus_display_name";
 //   PATCH  → bug fixes & small tweaks (bumped on most pushes)
 // Bump this on every push and keep the <span id="stg-version-val"> in
 // index.html in sync.
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.9.0";
 
 const POPULAR = [
   // Names as LTA has them (check with /api/stops/search?q=<code> before adding one).
@@ -5779,6 +5779,11 @@ function _sgTuneStyle(base, dark, { buildings3d = false } = {}) {
       },
       paint: { "text-color": P.station, "text-halo-color": P.halo, "text-halo-width": 1.4 },
     });
+    // Shopping centres by name (OpenStreetMap), same look as the stations
+    s.sources.sg_places = { type: "geojson", data: new URL("city/places.json?v=" + APP_VERSION, document.baseURI).href };
+    const st = s.layers.find((l) => l.id === "sg_mrt_station");
+    s.layers.splice(s.layers.indexOf(st), 0, { id: "sg_mall", type: "symbol", source: "sg_places", minzoom: 14.5,
+      layout: { ...st.layout, "icon-image": "shop", "text-field": ["get", "name"] }, paint: { ...st.paint } });
   }
   // Fewer area names: whole districts until street level, neighbourhoods only there, no hamlets, and more
   // empty space around each name the further out the map is.

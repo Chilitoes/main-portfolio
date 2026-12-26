@@ -11,7 +11,7 @@
    trees and the colours of the ground (see the worker). */
 (() => {
   // V: the worker, pictures and props; it moves only when one of those files changes
-  const V = "1.7.1", MIN_Z = 13.55, Z = 14, NT = 1 << Z, ORIGIN = { lat: 1.3521, lng: 103.8198 }, RAD = Math.PI / 180, R = 6371000;
+  const V = "1.9.0", MIN_Z = 13.55, Z = 14, NT = 1 << Z, ORIGIN = { lat: 1.3521, lng: 103.8198 }, RAD = Math.PI / 180, R = 6371000;
   let old = false; try { old = /[?&]old3d=1/.test(performance.getEntriesByType("navigation")[0]?.name || location.href); } catch {}
   const small = Math.min(screen.width, screen.height) < 600, weak = (navigator.deviceMemory || 8) < 4, MAX_TILES = weak ? 4 : small ? 7 : 14, SIZE = weak ? 256 : 512;
   const states = new WeakMap();
@@ -106,6 +106,7 @@
       if (L == 41) alb *= .97 + .05 * noise(vec2(al * .5, vP.z * .3));
       vec3 day = alb * (AMB * (L == 41 ? 1.16 + .14 * N.z : .92 + .18 * N.z) + SUNC * ndl * 1.24 * lit), nt = alb * (vec3(.17, .195, .27) + vec3(.30, .24, .16) * (L == 41 ? .75 : .35));
       if (L == 46) { day += alb * .10; nt += alb * .25; }
+      if (L == 45) nt += alb * .95;   // signs and lamps
       if (L == 47) { vec3 n = normalize(N + vec3(noise(vP.xy * 1.3 + uTime * .4) - .5, noise(vP.yx * 1.1 - uTime * .3) - .5, 0.) * .10); r = reflect(-V, n); day = mix(day, sky(vec3(r.xy, abs(r.z))), .10 + .6 * pow(1. - max(dot(V, n), 0.), 4.)); }
       if (glass > 0.) { r = normalize(r); float fr = (L == 43 ? .16 : L == 42 ? .42 : .26) + .55 * pow(1. - max(dot(V, N), 0.), 3.); vec3 m = mirror(r, clamp(log2(max(fw * 60., 1.)), 0., 4.)); day = mix(day, m * mix(vec3(1.), vC.rgb * 1.25, .4) * (.8 + .2 * lit), glass * min(.85, fr)) + glass * SUNC * 1.3 * pow(max(dot(r, uSun), 0.), 160.) * lit; nt = mix(nt, sky(vec3(0., 0., .2)), glass * .2) + emit * vec3(.95, .80, .55) * (L == 40 ? .75 : .55); }
       o = vec4(pale(tone(mix(day, nt, uNight)), vP), 1.); return; }
