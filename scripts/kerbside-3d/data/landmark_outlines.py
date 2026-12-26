@@ -7,6 +7,7 @@ def put(n,i,org=None):
 M=(103.86076,1.28370)
 for n,i in dict(t1=4266,t2=16759,t3=16758,sky=4265).items(): put(n,i,M)
 for n,i in dict(art=31227,esp1=29996,esp2=29997,flower=14905,cloud=14906,jewel=106735,stad=87688,stad0=22382,roofo=87671,roofa=87669,roofb=87670).items(): put(n,i)
+put('khatib',19401,(103.8326519,1.4171539)); put('wisteria',49407,(103.8407877,1.4181277))
 P['flyer']=dict(org=(103.86313,1.28941),ring=loc([(103.86363,1.28981),(103.86262,1.28902)],(103.86313,1.28941)))
 S={}
 for i,(t,g,h) in enumerate(B):

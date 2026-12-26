@@ -13,9 +13,11 @@ KIND=['hdb','condo','office','ribbon','mall','factory','school','shophouse','lan
 SHAPE=['','flat','gabled','hipped','pyramidal','skillion','round','dome','mansard']
 MAT={'':0,'concrete':1,'plaster':1,'cement_block':1,'metal':2,'glass':3,'brick':4,'stone':5,'grass':6,'wood':7}
 NAMED={'white':'#ffffff','grey':'#9a9a9a','gray':'#9a9a9a','lightgrey':'#d0d0d0','lightgray':'#d0d0d0','silver':'#c4c6c8','darkgrey':'#6f6f6f','darkgray':'#6f6f6f','dimgray':'#696969','brown':'#8a5a3c','teal':'#a9b4b6','black':'#33363a','red':'#b04a40','maroon':'#7a3b3a','beige':'#ece3cc','burlywood':'#d8b98c','tan':'#d2b48c','navy':'#33456b','blue':'#4a6fa5','lightblue':'#a9c4dc','green':'#5f8f62','yellow':'#e3cd76','gold':'#d9b656','orange':'#d98b4a','cream':'#f3ead2','ivory':'#f4f1e2','pink':'#e0b7b7','terracotta':'#b8623f','firebrick':'#a83c30','indianred':'#b8605a','sandybrown':'#dda46c'}
+LOOK={'The Wisteria':'#8b918f'}   # wall colours seen on photos, where the map has none
 def rgb(c):
     if not c: return None
     c=NAMED.get(c.strip().lower().replace(' ','').replace('_',''),c.strip().split(';')[0])
+    if re.fullmatch('#[0-9a-fA-F]{5}',c): c+=c[-1]   # typing slip on the map
     if re.fullmatch('#[0-9a-fA-F]{3}',c): c='#'+''.join(q*2 for q in c[1:])
     return tuple(int(c[i:i+2],16) for i in(1,3,5)) if re.fullmatch('#[0-9a-fA-F]{6}',c) else None
 def num(v):
@@ -40,7 +42,8 @@ def load():
         if 'building' in d and TP[i].area>20:
             c=sum(TP[PRT[j]].intersection(TP[i]).area for j in t.query(TP[i]) if TP[i].contains(TP[PRT[j]].representative_point()))
             if c>.55*TP[i].area: hide.add(i)
-    global LMH; LMH=set(json.load(open('src/lmhide.json'))) if os.path.exists('src/lmhide.json') else set()
+    global LMH,CAP,MI,SH_; rd=lambda f,e:json.load(open(f)) if os.path.exists(f) else e
+    LMH=set(rd('src/lmhide.json',[]))|set(rd('src/sthide.json',[])); CAP={int(k):v for f in('src/cap.json',) for k,v in rd(f,{}).items()}; MI={int(k):v for k,v in rd('src/mallidx.json',{}).items()}; SH_={int(k):v for k,v in rd('src/seth.json',{}).items()}
     LG=[]; lk=[]
     for k,o in D['L']:
         if len(o)<3: continue
@@ -73,7 +76,7 @@ def tile(a):
     hgt=rast([f'src/gbh/{i}.tif' for i in range(15)],b,(1024,1024)); sat=s2(b)
     def col(px,py,r=1):   # satellite colour around a spot (metres in the tile)
         i,j=int(py/S*256+32),int(px/S*256+32); q=sat[:3,max(0,i-r):i+r+1,max(0,j-r):j+r+1].reshape(3,-1); return q.mean(1) if q.size else np.zeros(3)
-    recs=[]; foot=np.zeros((2048,2048),'u1'); st=collections.Counter()
+    mall={}; recs=[]; foot=np.zeros((2048,2048),'u1'); st=collections.Counter()
     for i in I:
         d,_,_=D['B'][i]; g=TP[i]
         if i in hide or g.is_empty or g.area*k*k<7: continue
@@ -126,13 +129,18 @@ def tile(a):
                 else: H=3.4
             r=SHAPE.index({'equal_hipped':'hipped','side_hipped':'hipped','half-hipped':'hipped','hipped-and-gabled':'hipped','saltbox':'gabled','gambrel':'gabled','round_gabled':'round','onion':'dome'}.get(d.get('roof:shape',''),d.get('roof:shape',''))) if d.get('roof:shape') and {'equal_hipped':'hipped','side_hipped':'hipped','half-hipped':'hipped','hipped-and-gabled':'hipped','saltbox':'gabled','gambrel':'gabled','round_gabled':'round','onion':'dome'}.get(d['roof:shape'],d['roof:shape']) in SHAPE else 0
             rh=num(d.get('roof:height')) or (num(d.get('roof:levels')) or 0)*2.2
-            wc=rgb(d.get('building:colour')); rc=rgb(d.get('roof:colour')); sc=0
+            if i in CAP: H=min(H,CAP[i]); r=rh=0; lo=0 if H-lo<3 else lo   # station halls under the platforms, mall podiums below their towers
+            if i in SH_: H=SH_[i]; lv=round(H/4.8)   # malls with no height on the map, or with that of the tower above
+            if i in MI and K in('block','office','ribbon','works','condo','station') and A>900 and 8<=H<37: K='mall'
+            if i in MI: mall[int(i)]=(round(H,2),K,round(A),lo,gh)
+            wc=rgb(d.get('building:colour') or LOOK.get(d.get('name',''))); rc=rgb(d.get('roof:colour')); sc=0
             if rc is None and A>60: # colour of the roof as the satellite sees it, relative to the brightest surfaces
                 q=col(cx,cy,0 if A<900 else 1)/3000.; q=np.clip(q,0.02,1)**(1/2.0); rc=tuple(int(min(255,v*255)) for v in q); sc=1
             yr=int(h['year_completed']) if h and h['year_completed'].isdigit() else 0
             if not yr: m=re.match(r'(\d{4})',d.get('start_date','')); yr=int(m[1]) if m else 0
             m=MAT.get(d.get('building:material',''),0); rm={'roof_tiles':1,'tile':1,'tiles':1,'metal':2,'metal_sheet':2,'glass':3,'concrete':4,'grass':5,'solar_panels':6}.get(d.get('roof:material',''),0); num_=no if K in('hdb','carpark') and re.fullmatch(r'\d{1,4}[A-F]?',no) and not part else ''
             st[K]+=1; recs.append((KIND.index(K),r,m,rm,min(255,max(0,yr-1880)) if yr else 0,(1 if wc else 0)|(2 if rc and not sc else 0)|(4 if sc and rc else 0)|(8 if est else 0)|(16 if part else 0)|(32 if n>3 else 0),min(255,int(lv or round((H-lo)/f))),min(255,round(rh*10)),round(H*10),round(lo*10),wc or (0,0,0),rc or (0,0,0),num_,rings,A))
+    if os.environ.get('MALLS'): return mall   # only the heights, for malls.py
     # ---- trees
     m=np.zeros((2048+128,)*2,'u1'); e=64*s/2048; bb=(b[0]-e,b[1]-e,b[2]+e,b[3]+e)
     m=rast([f'src/chm/{q}.tif' for q in('1322322132','1322322133','1322322310','1322322311')],bb,m.shape); g=ndi.gaussian_filter(m,1.1); px=S/2048; canopy=(g[64:-64,64:-64]>2.5).astype('f4')
@@ -202,5 +210,7 @@ if __name__=='__main__':
     else:
         J=sorted({(int(a),int(b),out) for a,b in CEN if a>0}); lim=(mx(103.6),mx(104.05),my(1.475),my(1.2)); J=[j for j in J if lim[0]-1<j[0]<lim[1] and lim[2]-1<j[1]<lim[3]]
     with multiprocessing.get_context("fork").Pool(5) as p:
+        if os.environ.get('MALLS'):
+            M_={}; [M_.update(r) for r in p.imap_unordered(tile,J)]; json.dump(M_,open('src/mallh.json','w')); sys.exit(print(len(M_),'malls'))
         for r in p.imap_unordered(tile,J): print(r,flush=True)
     print('total',round(time.time()-t0))
