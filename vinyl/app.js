@@ -332,7 +332,12 @@
       });
     };
     if (cached?.records?.length) mount(cached.records);
-    else box.innerHTML = '<div class="skel"><div class="skel-sleeve"></div><div class="skel-bar w35 c"></div></div>';
+    else {
+      // As tall as the crate will be (see fit() in dig.js), so the text below stays where it is.
+      const max = window.innerWidth >= 900 ? 400 : 480, rest = window.innerHeight - box.getBoundingClientRect().top - window.scrollY - 64 - 16;
+      box.style.minHeight = 64 + Math.min(max, rest >= 340 ? rest : Math.max(300, window.innerHeight - 32)) + 'px';
+      box.innerHTML = '<div class="skel"><div class="skel-sleeve"></div><div class="skel-bar w35 c"></div></div>';
+    }
     try {
       const { records } = await api('GET', '/demo');
       if (!records.length) { if (!cached) box.closest('.demo')?.remove(); return; }

@@ -46,7 +46,7 @@ button {
   border-radius: 6px;
   padding: 5px 9px;
 }
-button:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { button:hover { background: var(--hover); } }
 button.active { background: var(--accent); color: #fff; }
 
 input[type="text"], input[type="password"] {
@@ -94,7 +94,7 @@ input:focus { border-color: var(--accent); }
   padding: 6px 10px; font-weight: 500; white-space: nowrap;
   background: var(--panel-2); border: 1px solid var(--border); color: var(--strong);
 }
-.sym-open-btn:hover { background: var(--hover); border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .sym-open-btn:hover { background: var(--hover); border-color: var(--accent); } }
 .symbol-info { display: flex; align-items: baseline; gap: 10px; }
 .symbol-name { font-weight: 700; font-size: 16px; color: var(--strong); }
 .last-price { font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -251,7 +251,7 @@ input:focus { border-color: var(--accent); }
 .dp-colors { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .dp-colors button { width: 20px; height: 20px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
 .dp-colors button.active { border-color: #fff; }
-.dp-colors button:hover { border-color: #fff; }
+@media (hover: hover) and (pointer: fine) { .dp-colors button:hover { border-color: #fff; } }
 .dp-styles { display: flex; gap: 4px; }
 .dp-styles button { padding: 3px 7px; font-size: 11px; border: 1px solid var(--border); }
 .dp-styles button.active { background: var(--accent); color: #fff; border-color: transparent; }
@@ -351,10 +351,10 @@ input:focus { border-color: var(--accent); }
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
-#watchlist li:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { #watchlist li:hover { background: var(--hover); } }
 #watchlist li.active { background: #1d2a48; }
 #watchlist li.wl-empty { display: block; cursor: default; color: var(--muted); font-size: 12px; padding: 12px 8px; }
-#watchlist li.wl-empty:hover { background: transparent; }
+@media (hover: hover) and (pointer: fine) { #watchlist li.wl-empty:hover { background: transparent; } }
 .wl-tag {
   width: 12px;
   height: 12px;
@@ -363,7 +363,7 @@ input:focus { border-color: var(--accent); }
   border: 1px solid var(--border);
 }
 .wl-tag.empty { background: transparent; }
-.wl-tag.empty:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .wl-tag.empty:hover { background: var(--hover); } }
 .wl-sym { font-weight: 600; }
 .wl-chg { font-size: 12px; }
 .wl-remove { padding: 0 4px; color: var(--muted); line-height: 1; }
@@ -390,7 +390,7 @@ input:focus { border-color: var(--accent); }
   padding: 0;
   border: 2px solid transparent;
 }
-.swatch:hover { border-color: #fff; }
+@media (hover: hover) and (pointer: fine) { .swatch:hover { border-color: #fff; } }
 .swatch.none {
   background: var(--panel-2);
   color: var(--muted);
@@ -467,8 +467,8 @@ input:focus { border-color: var(--accent); }
 .primary { background: var(--accent); color: #fff; }
 .danger { background: var(--down); color: #fff; }
 /* iOS keeps :hover after a tap, which would otherwise grey these out */
-.primary:hover { background: var(--accent); filter: brightness(1.1); }
-.danger:hover { background: var(--down); filter: brightness(1.1); }
+@media (hover: hover) and (pointer: fine) { .primary:hover { background: var(--accent); filter: brightness(1.1); } }
+@media (hover: hover) and (pointer: fine) { .danger:hover { background: var(--down); filter: brightness(1.1); } }
 
 @media (max-width: 1000px) {
   .watchlist { width: 240px; }
@@ -568,7 +568,7 @@ input:focus { border-color: var(--accent); }
   width: 2px;
   background: var(--border);
 }
-.splitter:hover::after { background: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .splitter:hover::after { background: var(--accent); } }
 
 /* Collapsed watchlist: the list is hidden and the chart takes the full width. */
 .main.wl-collapsed .watchlist,
@@ -638,7 +638,7 @@ input:focus { border-color: var(--accent); }
 .seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 3px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; }
 .seg button { padding: 8px; border-radius: 7px; color: var(--muted); font-weight: 600; }
 .seg button.active { background: var(--panel); color: var(--strong); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
-.seg button.active:hover { background: var(--panel); }
+@media (hover: hover) and (pointer: fine) { .seg button.active:hover { background: var(--panel); } }
 .account-blurb { text-align: center; }
 .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
 .field input { width: 100%; box-sizing: border-box; padding: 10px 12px; }
@@ -678,9 +678,9 @@ input:focus { border-color: var(--accent); }
   border-radius: 6px;
   color: var(--text);
 }
-.wl-more-menu button:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .wl-more-menu button:hover { background: var(--hover); } }
 .wl-more-menu button.wl-danger { color: var(--down); }
-.wl-more-menu button.wl-danger:hover { background: rgba(239, 83, 80, 0.14); }
+@media (hover: hover) and (pointer: fine) { .wl-more-menu button.wl-danger:hover { background: rgba(239, 83, 80, 0.14); } }
 .wl-menu-sep { height: 1px; background: var(--border); margin: 3px 4px; }
 .account-card > .modal-head { flex-direction: row; }
 
@@ -753,7 +753,7 @@ input:focus { border-color: var(--accent); }
 /* ---------- watchlist: drag to reorder, resizable ---------- */
 #watchlist li { grid-template-columns: 14px 14px 1fr auto auto 18px; position: relative; }
 .wl-handle { color: var(--muted); font-size: 12px; letter-spacing: -3px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; text-align: center; opacity: 0.6; }
-.wl-handle:hover { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .wl-handle:hover { opacity: 1; } }
 #watchlist.filtered .wl-handle { visibility: hidden; }
 #watchlist li.dragging { z-index: 5; background: var(--panel-2); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: grabbing; }
 #watchlist li.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
@@ -829,14 +829,14 @@ input:focus { border-color: var(--accent); }
 .sym-item { display: flex; align-items: baseline; gap: 10px; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .sym-item b { color: var(--strong); font-weight: 600; flex-shrink: 0; }
 .sym-item span { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sym-item:hover, .sym-item.on { background: var(--hover); }
+.sym-item.on { background: var(--hover); } @media (hover: hover) and (pointer: fine) { .sym-item:hover { background: var(--hover); } }
 
 /* ---------- lock drawings ---------- */
 .lock-btn .shackle-shut { display: none; }
 .lock-btn[aria-pressed="true"] .shackle-shut { display: inline; }
 .lock-btn[aria-pressed="true"] .shackle-open { display: none; }
 .drawbar button[aria-disabled="true"] { opacity: 0.38; }
-.drawbar button[aria-disabled="true"]:hover { background: transparent; }
+@media (hover: hover) and (pointer: fine) { .drawbar button[aria-disabled="true"]:hover { background: transparent; } }
 
 /* ---------- event markers: D dividend, S split, E earnings ---------- */
 .ind-head { padding: 8px 8px 2px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--border); margin-top: 4px; }
@@ -852,14 +852,14 @@ input:focus { border-color: var(--accent); }
 }
 .ev-badge[hidden] { display: none; }
 .ev-badge::before { content: ''; position: absolute; inset: -5px; } /* bigger tap area */
-.ev-badge:hover { filter: brightness(1.15); }
+@media (hover: hover) and (pointer: fine) { .ev-badge:hover { filter: brightness(1.15); } }
 .ev-badge:focus-visible { outline: 2px solid var(--strong); outline-offset: 1px; }
 .ev-d { background: #2962ff; }
 .ev-s { background: #8e24aa; }
 .ev-e { background: #ff9800; color: #1a1300; }
-.ev-d:hover { background: #2962ff; }
-.ev-s:hover { background: #8e24aa; }
-.ev-e:hover { background: #ff9800; }
+@media (hover: hover) and (pointer: fine) { .ev-d:hover { background: #2962ff; } }
+@media (hover: hover) and (pointer: fine) { .ev-s:hover { background: #8e24aa; } }
+@media (hover: hover) and (pointer: fine) { .ev-e:hover { background: #ff9800; } }
 .event-tip {
   position: absolute; z-index: 8; left: 0; top: 0;
   min-width: 170px; max-width: min(260px, calc(100% - 12px));
@@ -948,3 +948,11 @@ input:focus { border-color: var(--accent); }
 @keyframes app-middle { to { transform: translate(calc(50vw - 50%), calc(50vh - 50%)); } }
 @keyframes app-small { from { transform: scale(calc(1 / 2.4)); } }
 @keyframes app-show { from { opacity: 0; } }
+
+/* Under a finger: buttons shrink a little, at once, and rows take a tint. Touch screens show no hover, so
+   this is the sign that a tap arrived. */
+:where(button, a.primary) { transition: scale .16s cubic-bezier(.23, 1, .32, 1); -webkit-tap-highlight-color: transparent; }
+:is(button, a.primary):not(:disabled, [aria-disabled="true"], .wl-more-menu button, .top-menu button, .sym-item, .splitter):active { scale: .97; }
+:is(.wl-more-menu button, .top-menu button, .sym-item, #watchlist li:not(.wl-empty)) { -webkit-tap-highlight-color: transparent; }
+:is(.wl-more-menu button, .top-menu button, .sym-item, #watchlist li:not(.wl-empty)):active { background: var(--hover); }
+@media (prefers-reduced-motion: reduce) { :is(button, a.primary):not(:disabled, [aria-disabled="true"], .wl-more-menu button, .top-menu button, .sym-item, .splitter):active { scale: none; opacity: .75; } }

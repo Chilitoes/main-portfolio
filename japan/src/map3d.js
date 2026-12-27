@@ -148,12 +148,14 @@
   async function files() {
     if (typeof DecompressionStream === 'undefined') throw new Error('old browser');
     const big = Math.min(devicePixelRatio || 1, 2) * Math.max(innerWidth, 600) > 1500 && (navigator.deviceMemory || 8) >= 4;
+    // The shading comes last: the map opens with a small soft copy of it (light-xs) and takes the sharp one when it is there.
     const [, bin, light, dist, id] = await Promise.all([
       script('/lib/three.min.js?v=159'),
       fetch(url('relief.bin.gz')).then((r) => { if (!r.ok) throw new Error('file'); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }),
-      picture(big ? 'light.webp' : 'light-s.webp'), picture('dist.webp'), picture('id.png'),
+      picture('light-xs.webp'), picture('dist.webp'), picture('id.png'),
     ]);
-    return { bin, light, dist, id };
+    const sharp = picture(big ? 'light.webp' : 'light-s.webp'); sharp.catch(() => {});
+    return { bin, light, dist, id, sharp };
   }
 
   function build({ bin, light, dist, id }) {
@@ -523,7 +525,7 @@
     if (load || M3.failed) return load;
     let off = false; try { off = sessionStorage.getItem('jp3d-off') === '1' || /[?&]flat=1/.test(location.search); } catch {}
     if (off || !window.WebGL2RenderingContext) { M3.failed = true; return null; }
-    load = files().then((f) => { build(f); M3.ready = true; intro = reduced() ? null : { t: 0 }; if (!intro) { view.relief = 1; view.tilt = TILT; } JP.render(); })
+    load = files().then((f) => { build(f); f.sharp.then((i) => { const u = M3.U.tL, old = u.value; u.value = M3.tex(i, { anisotropy: old.anisotropy }); old.dispose(); wake(); }).catch(() => {}); M3.ready = true; intro = reduced() ? null : { t: 0 }; if (!intro) { view.relief = 1; view.tilt = TILT; } JP.render(); })
       .catch((e) => { console.warn('3D map off:', e.message); M3.failed = true; });
     return load;
   };

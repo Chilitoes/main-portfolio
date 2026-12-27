@@ -164,25 +164,35 @@ const Dig = (() => {
       const peek = el.querySelector('.peek');
       peek.style.background = looks[i];
       const url = sleeveArt(r.hdCover) || r.cover || r.thumb;
-      if (url) {
+      // No picture is asked for until ready() says so: twelve covers at once would hold up the first one.
+      const img = el.querySelector('.face img');
+      if (img) { img.dataset.src = img.getAttribute('src'); img.removeAttribute('src'); }
+      if (url) el.dress = () => {
         const css = `url("${String(url).replace(/"/g, '%22')}")`;
         // The centre shows the record's real label photo (from Discogs) when there is one.
         peek.querySelector('.peek-label').style.backgroundImage = r.labelImg ? `url("${String(r.labelImg).replace(/"/g, '%22')}")` : css;
         // Spines take their colour from the cover (stretched and darkened in CSS).
         el.querySelector('.spine-flat').style.backgroundImage = css;
-      }
+      };
       return peek;
     });
     // Covers a few records ahead are fetched and unpacked before they come into view, so none is unpacked mid-swipe.
+    // On opening, only the front ones: then the 3D crate, then the rest.
     const asked = new Set();
+    let reach = 2;
     const ready = (i) => {
-      for (let k = Math.max(0, i - 14); k <= Math.min(records.length - 1, i + 14); k++) {
+      for (let k = Math.max(0, i - reach); k <= Math.min(records.length - 1, i + reach); k++) {
         if (asked.has(k)) continue;
         asked.add(k);
+        if (sleeves[k].dress) sleeves[k].dress();
         const img = sleeves[k].querySelector('.face img');
-        if (img) { img.loading = 'eager'; img.decoding = 'async'; if (img.decode) img.decode().catch(() => {}); }
+        if (img) {
+          img.loading = 'eager'; img.decoding = 'async'; if (k === i) img.fetchPriority = 'high';
+          img.src = img.dataset.src; if (img.decode) img.decode().catch(() => {});
+        }
       }
     };
+    const readyAll = () => { if (reach < 14) { reach = 14; ready(Math.max(0, current)); } };
     // Looked up once: layout() runs every frame while scrolling, so it only writes styles.
     const shades = sleeves.map((el) => el.querySelector('.shade'));
     const shown = sleeves.map(() => true);
@@ -489,15 +499,21 @@ const Dig = (() => {
       scene.play(i, pos(), audio);
     };
     const wallBtn = root.querySelector('.dig-wall'); wallBtn.addEventListener('click', () => { if (scene && !scene.open) { endShuffle(); scene.wall(wallBtn); } });
-    if (typeof Dig3D !== 'undefined') {
-      Dig3D.attach({
+    // The front cover first: the 3D files would share the connection with it.
+    const front = sleeves[Math.max(0, current)].querySelector('.face img');
+    const shownFirst = Promise.race([front && front.decode ? front.decode().catch(() => {}) : null, new Promise((r) => setTimeout(r, 2500))]);
+    setTimeout(readyAll, 16000);
+    if (typeof Dig3D === 'undefined') shownFirst.then(readyAll);
+    else {
+      shownFirst.then(() => Dig3D.attach({
         frame: root.querySelector('.dig-frame'), scroller, stage, sleeves, peeks, shades, records, at: pos,
         look: (r) => vinylLook(r.colored ? r.color || r.format : '', r.cover),
         panelFor: (r, overlay, deck, close) => deckPanel(r, overlay, deck, close, parts),
         art: (r) => art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title), spineArt, esc, startAudio: quietStart, showAt: (i) => { wanted = null; scroller.style.scrollSnapType = ''; goTo(i, false); },
         caption: (r) => `<div class="t">${esc(r.title)}</div><div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div><div class="v">${r.value != null ? money(r.value) : 'No listings'}</div>`,
         onLost: () => { wallBtn.hidden = true; scene = null; sleeves.forEach((el, i) => { el.style.transform = ''; el.style.display = ''; shown[i] = true; risen[i] = true; }); sizeTail(); layout(); },
-      }).then((s) => {
+      })).then((s) => {
+        readyAll();
         if (!s || !root.contains(scroller)) return;
         scene = s; wallBtn.hidden = !s.wall;
         sleeves.forEach((el, i) => { el.style.display = ''; shown[i] = true; });

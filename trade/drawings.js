@@ -487,7 +487,7 @@ class DrawingLayer {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.font = '11px -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.font = '12px -apple-system, Segoe UI, Roboto, sans-serif';
     ctx.setLineDash(isDraft ? DASHES.dashed : dash);
 
     if (d.type === 'hline') {

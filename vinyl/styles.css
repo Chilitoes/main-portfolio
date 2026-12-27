@@ -67,17 +67,17 @@ img { display: block; }
 .nav > * { flex-shrink: 0; }
 .nav-brand { display: none; }
 .disc-mark { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle, var(--bg) 0 8%, var(--accent) 9% 30%, #111 31% 100%); }
-.nav-item { position: relative; width: 64px; padding: 9px 0 7px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.01em; transition: color 0.15s, background 0.15s; }
+.nav-item { position: relative; width: 64px; padding: 9px 0 7px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.01em; transition: color 0.15s, background 0.15s, scale .16s cubic-bezier(.23, 1, .32, 1); }
 .nav-item .ni { font-size: 19px; line-height: 1; }
-.nav-item:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .nav-item:hover { color: var(--text); } }
 .nav-item.active { color: var(--text); background: var(--panel-2); }
 .nav-add { width: 46px; height: 46px; margin: 8px 0; padding: 0; justify-content: center; border-radius: 50%; background: var(--accent-btn); color: #fff; }
 .nav-item .ni { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 .nav-item .ni svg { display: block; width: 18px; height: 18px; }
 .nav-add .ni svg { width: 20px; height: 20px; }
-.nav-add:hover, .nav-add.active { background: var(--accent-btn); color: #fff; opacity: 0.92; }
+.nav-add.active { background: var(--accent-btn); color: #fff; opacity: 0.92; } @media (hover: hover) and (pointer: fine) { .nav-add:hover { background: var(--accent-btn); color: #fff; opacity: 0.92; } }
 .nav-signin { display: none; padding: 9px 16px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.nav-signin:hover { opacity: 0.88; }
+@media (hover: hover) and (pointer: fine) { .nav-signin:hover { opacity: 0.88; } }
 body.signed-out .nav-item[data-tab="feed"],
 body.signed-out .nav-item[data-tab="wishlist"],
 body.signed-out .nav-item[data-tab="me"],
@@ -122,8 +122,8 @@ body.signed-out .nav-signin { display: inline-flex; align-items: center; justify
 .big-value .cur { font-size: 0.34em; font-weight: 500; letter-spacing: 0; vertical-align: 1.45em; margin-right: 6px; color: var(--muted); }
 .sub { font-size: 14px; color: var(--muted); margin: 4px 0; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; align-items: center; }
-.chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; background: var(--panel-2); border: 1px solid transparent; font-size: 13px; font-weight: 500; color: var(--text); transition: background 0.15s, color 0.15s; }
-.chip:hover { border-color: var(--line-2); }
+.chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; background: var(--panel-2); border: 1px solid transparent; font-size: 13px; font-weight: 500; color: var(--text); transition: background 0.15s, color 0.15s, scale .16s cubic-bezier(.23, 1, .32, 1); }
+@media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--line-2); } }
 .chip.on { background: var(--text); color: var(--bg); }
 .chip.solid { background: transparent; border-color: var(--line); color: var(--muted); }
 .chip .n { opacity: 0.55; }
@@ -132,12 +132,12 @@ body.signed-out .nav-signin { display: inline-flex; align-items: center; justify
 .dot.own { background: var(--up); margin-right: 6px; }
 select.chip { appearance: none; -webkit-appearance: none; padding-right: 28px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 54%, calc(100% - 11px) 54%; background-size: 4px 4px; background-repeat: no-repeat; }
 select.chip option { background: var(--panel); color: var(--text); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: 12px; border: 1px solid var(--line-2); background: transparent; font-weight: 600; transition: background 0.15s, opacity 0.15s; }
-.btn:hover:not(:disabled) { background: var(--panel-2); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: 12px; border: 1px solid var(--line-2); background: transparent; font-weight: 600; transition: background 0.15s, opacity 0.15s, scale .16s cubic-bezier(.23, 1, .32, 1); }
+@media (hover: hover) and (pointer: fine) { .btn:hover:not(:disabled) { background: var(--panel-2); } }
 .btn:active:not(:disabled) { opacity: 0.8; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn.primary { background: var(--text); color: var(--bg); border-color: transparent; }
-.btn.primary:hover:not(:disabled) { background: var(--text); opacity: 0.88; }
+@media (hover: hover) and (pointer: fine) { .btn.primary:hover:not(:disabled) { background: var(--text); opacity: 0.88; } }
 .btn.danger { color: var(--down); }
 .btn.wide { width: 100%; }
 .btn.round { width: 42px; height: 42px; padding: 0; border-radius: 50%; font-size: 20px; }
@@ -163,7 +163,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 /* ---------- record lists (wishlist) ---------- */
 .records { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); }
 .rec { position: relative; display: grid; grid-template-columns: 72px 1fr auto; gap: 16px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
-.rec:hover { background: var(--panel-2); }
+@media (hover: hover) and (pointer: fine) { .rec:hover { background: var(--panel-2); } }
 .sleeve { position: relative; width: 72px; height: 72px; }
 .sleeve img, .sleeve .noart { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; background: var(--panel-2); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .noart { display: grid; place-items: center; font-size: 26px; color: var(--faint); background: var(--panel-2); }
@@ -265,7 +265,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 /* ---------- search ---------- */
 .results { list-style: none; margin: 0; padding: 0; }
 .result { display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
-.result:hover { background: var(--panel-2); }
+@media (hover: hover) and (pointer: fine) { .result:hover { background: var(--panel-2); } }
 .result img, .result .noart { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; font-size: 16px; }
 .result .t { font-weight: 600; font-size: 15px; }
 .result .a { font-size: 14px; color: var(--muted); }
@@ -298,7 +298,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .fmt-tab:disabled { opacity: 0.35; cursor: default; }
 .pressings { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
 .pressing { display: grid; grid-template-columns: 72px 1fr 24px; gap: 14px; align-items: center; padding: 14px 6px; border-bottom: 1px solid var(--line); cursor: pointer; transition: background 0.15s; }
-.pressing:hover { background: var(--panel-2); }
+@media (hover: hover) and (pointer: fine) { .pressing:hover { background: var(--panel-2); } }
 .pressing.on { background: var(--accent-soft); }
 .sleeve.sm { width: 72px; height: 72px; }
 .py { font-size: 15px; }
@@ -401,13 +401,14 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .dig-nav { position: absolute; top: 10px; right: 12px; z-index: 5; display: flex; align-items: center; gap: 6px; }
 .dig-count { font-size: 12px; font-weight: 600; color: #5E5A54; font-variant-numeric: tabular-nums; min-width: 38px; text-align: center; pointer-events: none; }
 .dig-step {
-  width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  position: relative; width: 36px; height: 36px; padding: 0; border-radius: 50%;
   display: inline-grid; place-items: center;
   background: var(--panel); color: var(--text);
-  border: 1px solid var(--line-2); font-size: 16px; line-height: 1; cursor: pointer;
-  transition: background 0.15s, opacity 0.15s;
+  border: 1px solid var(--line-2); font-size: 18px; line-height: 1; cursor: pointer;
+  transition: background 0.15s, opacity 0.15s, scale .16s cubic-bezier(.23, 1, .32, 1);
 }
-.dig-step:hover:not(:disabled) { background: var(--bg); }
+@media (hover: hover) and (pointer: fine) { .dig-step:hover:not(:disabled) { background: var(--bg); } }
+.dig-step::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; } /* 44 px to tap */
 .dig-step:disabled { opacity: 0.35; cursor: default; }
 .dig-hint { position: absolute; top: 14px; left: 14px; z-index: 5; font-size: 12px; font-weight: 500; color: #5E5A54; pointer-events: none; }
 @media (prefers-color-scheme: dark) {
@@ -603,7 +604,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 
 /* Destructive actions are small grey links, not big red buttons. */
 .quiet-link { align-self: center; margin-top: 6px; padding: 6px 10px; font-size: 13px; color: var(--faint); text-decoration: underline; text-underline-offset: 3px; }
-.quiet-link:hover { color: var(--down); }
+@media (hover: hover) and (pointer: fine) { .quiet-link:hover { color: var(--down); } }
 
 .toast.tappable { cursor: pointer; pointer-events: auto; }
 
@@ -627,11 +628,11 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 @media (orientation: portrait) { .dig-scroller.sideways .dig-sleeve { bottom: 30% !important; } }
 
 /* iPhones zoom the page when a field under 16px is tapped, and then the fixed nav floats mid-screen.
-   Every field is 16px on touch screens, and pinch-zoom is off (the app scales itself). */
+   Every field is 16px on touch screens. Pinching to zoom stays possible. */
 @media (pointer: coarse) {
   input, select, textarea, .input, .chip select, .dig-filters select { font-size: 16px !important; }
 }
-html, body { touch-action: pan-x pan-y; overflow-x: clip; }
+html, body { touch-action: manipulation; overflow-x: clip; }
 
 /* Swipe left/right to flip through the crate; up/down over it scrolls the page as usual. */
 .dig-scroller.sideways { touch-action: pan-x pan-y; overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
@@ -667,7 +668,7 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 
 /* Shuffle: the app picks a record from the crate. */
 .chip.shuffle-chip { background: var(--accent-btn); color: #fff; font-weight: 600; }
-.chip.shuffle-chip:hover { border-color: transparent; filter: brightness(1.05); }
+@media (hover: hover) and (pointer: fine) { .chip.shuffle-chip:hover { border-color: transparent; filter: brightness(1.05); } }
 
 /* Friends: a row of everyone you follow that stays at the top while the feed scrolls under it. */
 .friend-strip { margin: 6px auto 0; padding: 10px 2px 12px; border-bottom: 1px solid var(--line); }
@@ -917,6 +918,14 @@ html, body { touch-action: pan-x pan-y; overflow-x: clip; }
 .wall-text .v { margin-top: 2px; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wall-keys { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .wall-keys .btn { min-height: 40px; white-space: nowrap; }
-.wall-keys .dig-step { position: static; }
 @media (max-height: 480px) { .wall-card { left: auto; right: calc(14px + env(safe-area-inset-right)); bottom: 12px; width: 330px; transform: none; min-height: 60px; padding: 9px 10px 9px 14px; } }
 @media (prefers-reduced-motion: reduce) { .wall-ui, .dig-wall { transition: none; } }
+
+/* Under a finger: buttons shrink a little, at once, and rows take a tint. Touch screens show no hover, so
+   this is the sign that a tap arrived. */
+:where(button, .btn, .nav-item, .chip, a.more-apps) { transition: scale .16s cubic-bezier(.23, 1, .32, 1); -webkit-tap-highlight-color: transparent; }
+:is(button, .btn, .nav-item, .chip, a.more-apps):not(:disabled, [aria-disabled="true"], select, .quick-add, .side-flip, .dig-wall, .rec, .result, .pressing):active { scale: .97; }
+:is(.rec, .result, .pressing) { -webkit-tap-highlight-color: transparent; }
+:is(.rec, .result, .pressing):active { background: var(--panel-2); }
+@media (prefers-reduced-motion: reduce) { :is(button, .btn, .nav-item, .chip, a.more-apps):not(:disabled, [aria-disabled="true"], select, .quick-add, .side-flip, .dig-wall, .rec, .result, .pressing):active { scale: none; opacity: .75; } }
+.nav-brand:active { opacity: .6; }

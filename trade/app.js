@@ -184,7 +184,7 @@
   function baseOptions() {
     return {
       // attributionLogo off: the TradingView credit is a text link in Data settings instead.
-      layout: { background: { type: 'solid', color: COLORS.bg }, textColor: COLORS.text, fontSize: 11, attributionLogo: false },
+      layout: { background: { type: 'solid', color: COLORS.bg }, textColor: COLORS.text, fontSize: 12, attributionLogo: false },
       grid: { vertLines: { color: COLORS.grid }, horzLines: { color: COLORS.grid } },
       crosshair: { mode: LW.CrosshairMode.Normal },
       rightPriceScale: { borderColor: COLORS.border, minimumWidth: 72 },
@@ -1450,3 +1450,6 @@
 
   init();
 })();
+
+// iPhones show the pressed look of a button only on pages that listen for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });

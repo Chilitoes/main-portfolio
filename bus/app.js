@@ -7502,3 +7502,6 @@ if (hasShareParams) {
     }, 90_000); // 90 seconds into the session
   }
 })();
+
+// iPhones show the pressed look of a button only on pages that listen for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });

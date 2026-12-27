@@ -10,6 +10,7 @@ Raise `V` in app.src.js and `?v=` in index.html with every publish: the host cac
 - `post.py`, `enc2.py`: tone, glow and WebP. `room4.py`, `enc.py`: the room and its light, one bake per photo.
 - Tests: `act.js`, `shots.js`, `perf.js`.
 - `phone.py`: half-size copies (`-s.webp`) of the maps, rooms and facades for phones, which drew them at half size anyway. Run it again after any change to those files.
+- `phone-avif.js`: the same half-size pictures as AVIF, about 40% lighter and closer to the originals. Phones take these when they can read AVIF, else the `-s.webp`. Run it after `phone.py`, and put the new sizes (KB) in `MAPS` and `fetchAll`.
 Large working files (EXR, map data) are only on the server in /mnt/hdd/scratch/combo and room4.
 
 Second round (2026-12-22): `city5.py` (descent without the bent photo or motion blur; the lens loses focus), `post5.py` (crossfade while out of focus; the photo is only scaled and defocused),

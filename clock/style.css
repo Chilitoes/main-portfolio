@@ -143,7 +143,7 @@ h1, h2, h3, p { margin: 0; }
   width: 100%; border: 0; background: none; text-align: left; padding: 14px 4px; display: grid; gap: 4px;
   border-radius: 10px; min-height: 44px;
 }
-.shift:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .shift:hover { background: var(--hover); } }
 .shift .l1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; }
 .shift .l1 .paid { margin-left: auto; font-family: var(--mono); font-weight: 600; }
 .shift .l2 { font-family: var(--mono); font-weight: 500; }
@@ -292,3 +292,11 @@ input:focus, textarea:focus, select:focus { outline: 3px solid rgba(31, 107, 80,
 @keyframes app-middle { to { transform: translate(calc(50vw - 50%), calc(50vh - 50%)); } }
 @keyframes app-small { from { transform: scale(calc(1 / 2.4)); } }
 @keyframes app-show { from { opacity: 0; } }
+
+/* Under a finger: buttons shrink a little, at once, and rows take a tint. Touch screens show no hover, so
+   this is the sign that a tap arrived. */
+:where(button, a.btn) { transition: scale .16s cubic-bezier(.23, 1, .32, 1); -webkit-tap-highlight-color: transparent; }
+:is(button, a.btn):not(:disabled, [aria-disabled="true"], .punch, .shift):active { scale: .97; }
+:is(.shift) { -webkit-tap-highlight-color: transparent; }
+:is(.shift):active { background: var(--hover); }
+@media (prefers-reduced-motion: reduce) { :is(button, a.btn):not(:disabled, [aria-disabled="true"], .punch, .shift):active { scale: none; opacity: .75; } }

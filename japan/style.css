@@ -76,7 +76,7 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
   background: transparent; border: 1px solid var(--rule-strong); border-radius: var(--r);
   font-size: 16px; font-weight: 600; white-space: nowrap; color: var(--ink);
 }
-.top-btn:hover { background: var(--paper); }
+@media (hover: hover) and (pointer: fine) { .top-btn:hover { background: var(--paper); } }
 .top-btn.account-on { border: 0; padding: 0; }
 .avatar {
   width: 36px; height: 36px; border-radius: var(--r);
@@ -143,9 +143,9 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
   background: var(--paper); color: var(--ink); font-weight: 600;
   text-decoration: none;
 }
-.btn:hover { background: var(--bg); }
+@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--bg); } }
 .btn.primary { background: var(--stamp); border-color: var(--stamp); color: var(--on); }
-.btn.primary:hover { background: var(--stamp-deep); border-color: var(--stamp-deep); }
+@media (hover: hover) and (pointer: fine) { .btn.primary:hover { background: var(--stamp-deep); border-color: var(--stamp-deep); } }
 .btn.danger { background: var(--stamp); border-color: var(--stamp); color: var(--on); }
 .btn.quiet { border-color: transparent; background: transparent; color: var(--want); text-decoration: underline; text-underline-offset: 3px; }
 .btn.quiet.danger-text { color: var(--stamp); }
@@ -209,11 +209,11 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
   cursor: pointer;
   transition: fill 120ms ease;
 }
-.pref-path:hover { fill: var(--land-hover); stroke: var(--ink); stroke-width: 1.4; }
+@media (hover: hover) and (pointer: fine) { .pref-path:hover { fill: var(--land-hover); stroke: var(--ink); stroke-width: 1.4; } }
 .pref-path.visited { fill: var(--visited); stroke: var(--visited-line); }
-.pref-path.visited:hover { fill: var(--stamp-deep); }
+@media (hover: hover) and (pointer: fine) { .pref-path.visited:hover { fill: var(--stamp-deep); } }
 .pref-path.want { fill: var(--want-fill); stroke: var(--want-line); }
-.pref-path.want:hover { fill: var(--want); }
+@media (hover: hover) and (pointer: fine) { .pref-path.want:hover { fill: var(--want); } }
 .pref-path.selected { stroke: var(--ink); stroke-width: 2.2; }
 .pref-path.dimmed { opacity: 0.35; }
 
@@ -239,13 +239,13 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
 .swatch.want { background: var(--want-fill); }
 .swatch.unvisited { background: var(--land); }
 
-.region-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.region-bar { display: flex; flex-wrap: wrap; gap: 10px 6px; }
 .reg-btn {
   position: relative; min-height: 34px; padding: 3px 9px; font-size: 14px;
   border: 1px solid var(--rule); border-radius: var(--r);
   background: var(--paper); color: var(--ink); font-weight: 600;
 }
-.reg-btn::after { content: ''; position: absolute; inset: -4px -3px; }  /* small to see, easy to tap */
+.reg-btn::after { content: ''; position: absolute; inset: -6px -3px; }  /* small to see, easy to tap */
 .reg-btn.on { background: var(--ink); border-color: var(--ink); color: var(--on); }
 .reg-btn.complete:not(.on) { border-color: var(--stamp); color: var(--stamp); }
 
@@ -257,7 +257,7 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
   border: 1px solid var(--rule); border-radius: var(--r);
   background: var(--paper); color: var(--ink);
 }
-.pref-pick:hover { border-color: var(--rule-strong); }
+@media (hover: hover) and (pointer: fine) { .pref-pick:hover { border-color: var(--rule-strong); } }
 .pref-pick.visited { border-left: 4px solid var(--stamp); background: var(--stamp-tint); }
 .pref-pick.want { border-left: 4px solid var(--want); background: var(--want-tint); }
 .pref-pick.selected { border-color: var(--ink); outline: 1px solid var(--ink); }
@@ -304,7 +304,7 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
   width: 100%; min-height: 50px; padding: 10px 8px; text-align: left;
   background: transparent; border: 0; border-bottom: 1px solid var(--rule);
 }
-.pref-row:hover { background: var(--paper); }
+@media (hover: hover) and (pointer: fine) { .pref-row:hover { background: var(--paper); } }
 .pref-row-left { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .pref-row-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .status-mark { font-weight: 700; color: var(--dim); }
@@ -355,7 +355,7 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
   width: 100%; min-height: 50px; padding: 12px 6px; text-align: left;
   background: transparent; border: 0;
 }
-.log-btn:hover { background: var(--paper); }
+@media (hover: hover) and (pointer: fine) { .log-btn:hover { background: var(--paper); } }
 .log-date { font-weight: 700; color: var(--stamp); flex: none; }
 .log-pref { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .credit-line { color: var(--dim); padding-top: 6px; }
@@ -478,3 +478,12 @@ h1, h2, h3, p, ul, dl, dd, dt, figure { margin: 0; }
 @keyframes app-middle { to { transform: translate(calc(50vw - 50%), calc(50vh - 50%)); } }
 @keyframes app-small { from { transform: scale(calc(1 / 2.4)); } }
 @keyframes app-show { from { opacity: 0; } }
+
+/* Under a finger: buttons shrink a little, at once, and rows take a tint. Touch screens show no hover, so
+   this is the sign that a tap arrived. */
+:where(button, a.btn) { transition: scale .16s cubic-bezier(.23, 1, .32, 1); -webkit-tap-highlight-color: transparent; }
+:is(button, a.btn):not(:disabled, [aria-disabled="true"], .pref-row, .log-btn, .tab, .map3d-tag):active { scale: .97; }
+:is(.pref-row, .log-btn) { -webkit-tap-highlight-color: transparent; }
+:is(.pref-row, .log-btn):active { background: var(--paper); }
+@media (prefers-reduced-motion: reduce) { :is(button, a.btn):not(:disabled, [aria-disabled="true"], .pref-row, .log-btn, .tab, .map3d-tag):active { scale: none; opacity: .75; } }
+.tab:active { opacity: .6; }

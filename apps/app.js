@@ -143,3 +143,6 @@
     appSections.forEach((s) => swObs.observe(s));
   }
 })();
+
+// iPhones show the pressed look of a button only on pages that listen for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
