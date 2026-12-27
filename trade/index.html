@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- Content-Security-Policy: only this site, the backend, the chart library (pinned with SRI below), Google sign-in and, for people who bring their own keys, Alpaca/Polygon. The one inline script is allowed by its hash: if you edit it, update the sha256 here. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/ https://accounts.google.com/gsi/client 'sha256-GOpd1kAZ6Ag0tcL6YKdgAE1YrJTl9qmXM6d0+jFnTNo='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://alston-b550mh.tail8c7cb3.ts.net https://data.alpaca.markets https://api.polygon.io https://accounts.google.com/gsi/; frame-src https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
   <title>ChartDesk · Stock Charts</title>
   <meta name="description" content="Free interactive stock and crypto charts with unlimited indicators, price alerts, drawings, and synced watchlists.">
@@ -31,7 +31,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
   <div class="app">
@@ -415,13 +415,13 @@
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
   <script src="data.js?v=8"></script>
   <script src="indicators.js?v=1"></script>
-  <script src="drawings.js?v=5"></script>
+  <script src="drawings.js?v=6"></script>
   <script src="watchlists.js?v=7"></script>
   <script src="extras.js?v=11"></script>
   <script src="events.js?v=1"></script>
   <script src="notes.js?v=3"></script>
   <script src="alerts.js?v=6"></script>
   <script src="account.js?v=8"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
