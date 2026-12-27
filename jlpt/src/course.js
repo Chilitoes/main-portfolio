@@ -513,15 +513,30 @@
     const status = el('p', { class: 'fine', role: 'status' });
     const input = el('textarea', { class: 'write-box dict-box', id: 'dict-input', rows: 2, lang: 'en', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off',
       'aria-label': t('typeWhatYouHear'), oninput: () => ctx.onReady(!!input.value.trim()) });
-    const play = el('button', { class: 'play-btn', type: 'button', id: 'play', 'aria-label': t('play'), onclick: async () => {
-      if (J.audio.speaking()) { J.audio.stop(); return; }
+    let run = 0;                   // the latest play; an earlier one that was cut off leaves the screen alone
+    const start = async () => {
+      const my = ++run;
       play.classList.add('on');
       status.textContent = t('playing');
       const ok = await J.audio.play([{ t: item.t, sp: 'N' }], { rate: slow ? 0.6 : 0.85 });
+      if (my !== run) return;
       play.classList.remove('on');
       status.textContent = ok === false && !(await J.audio.ready()) ? t('noVoiceShort') : '';
+    };
+    const play = el('button', { class: 'play-btn', type: 'button', id: 'play', 'aria-label': t('play'), onclick: () => {
+      if (!J.audio.speaking()) { start(); return; }
+      run++;
+      J.audio.stop();
+      play.classList.remove('on');
+      status.textContent = '';
     } }, J.icon('speak', 34));
-    const slowBtn = el('button', { class: 'seg', type: 'button', id: 'slow', 'aria-pressed': 'false', text: t('slower'), onclick: () => { slow = !slow; slowBtn.setAttribute('aria-pressed', String(slow)); slowBtn.classList.toggle('on', slow); } });
+    // A browser voice can't change speed halfway, so a change while it speaks starts the sentence again.
+    const slowBtn = el('button', { class: 'seg', type: 'button', id: 'slow', 'aria-pressed': 'false', text: t('slower'), onclick: () => {
+      slow = !slow;
+      slowBtn.setAttribute('aria-pressed', String(slow));
+      slowBtn.classList.toggle('on', slow);
+      if (J.audio.speaking()) start();
+    } });
     const box = el('div', { class: 'listen-box dict' }, el('div', { class: 'row2' }, play, slowBtn), status);
     // No English voice: the Japanese meaning and the words, shuffled, take the place of the sound.
     J.audio.ready().then((has) => {
