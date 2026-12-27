@@ -3529,3 +3529,18 @@ button.duo-tile.duo-hint { cursor: pointer; opacity: 1; }
 @media (min-width: 720px) and (orientation: landscape) { .sv-sheet { padding: 16px 0 6px; } }
 /* The two kinds of button that showed nothing under a finger. */
 :is(.lb-chip, .stop-pin-btn):active { opacity: .6; }
+
+/* Stop page and bottom menu: larger small text, and a grey that is easy to read (4.5:1 or more). The map page keeps its own look. */
+#arr-detail, .bottomnav { --ink-3: #5f6672; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(#arr-detail, .bottomnav) { --ink-3: #a1a1a8; } }
+[data-theme="dark"] :is(#arr-detail, .bottomnav) { --ink-3: #a1a1a8; }
+.stop-head .stop-meta { font-size: .84rem; }
+.stop-head .stop-code { font-size: .82rem; }
+.stop-live { font-size: .84rem; }
+.lb-ticks { font-size: .8rem; height: 1.15rem; }
+.rows-tip { font-size: .875rem; }
+.svc-list .svc-head { gap: .6rem; padding-block: .5rem; }
+.svc-list .eta-now { font-size: 1.55rem; }
+.svc-list .eta-now .eta-unit { font-size: .9rem; margin-left: .16rem; }
+.svc-list .svc-sub { font-size: .8125rem; gap: .2rem .17rem; margin-top: .05rem; }
+@media (max-width: 719px), (orientation: portrait) { .bottomnav .nav-label { font-size: .74rem; } }
