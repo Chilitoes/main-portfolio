@@ -194,15 +194,17 @@ const Dig3D = (() => {
     const mixView = (a, b, e) => { const o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * e; o.s = Math.exp(Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * e); return o; };
     const model = m4(), tmp = m4(), one = v3([1, 1, 1]);
     // The page transform that puts a flat square of `size` cm (drawn `box` px wide) at a place in the scene.
-    function place(el, pos, q, size, box) {
-      const k = size / box; model.compose(pos, q, one).multiply(tmp.makeScale(k, -k, 1)).multiply(tmp.makeTranslation(-box / 2, -box / 2, 0)); put(el, box / 2);
+    function placed(pos, q, size, box) {
+      const k = size / box; model.compose(pos, q, one).multiply(tmp.makeScale(k, -k, 1)).multiply(tmp.makeTranslation(-box / 2, -box / 2, 0)); return css3(box / 2);
     }
-    function put(el, mid = 0) {
+    const place = (el, pos, q, size, box) => { el.style.transform = placed(pos, q, size, box); };
+    const put = (el, mid) => { el.style.transform = css3(mid); };
+    function css3(mid = 0) {
       const s = lens.F / lens.D;
       model.premultiply(lens.view).premultiply(tmp.makeScale(s, -s, s)).premultiply(tmp.makeTranslation(0, 0, lens.F));
       // Perspective and place in one matrix, divided so that the middle of the element needs no further division: some browsers leave that out.
       const e = model.elements, F = lens.F, out = new Array(16); for (let c = 0; c < 4; c++) { const o = c * 4; out[o] = e[o]; out[o + 1] = e[o + 1]; out[o + 2] = e[o + 2]; out[o + 3] = e[o + 3] - e[o + 2] / F; } const k = 1 / (out[15] + (out[3] + out[7]) * mid);
-      el.style.transform = `translate(${lens.cx.toFixed(2)}px,${lens.cy.toFixed(2)}px) matrix3d(${out.map((n, q) => (n * k).toFixed(q % 4 === 3 ? 9 : 6)).join(',')})`;
+      return `translate(${lens.cx.toFixed(2)}px,${lens.cy.toFixed(2)}px) matrix3d(${out.map((n, q) => (n * k).toFixed(q % 4 === 3 ? 9 : 6)).join(',')})`;
     }
     const pos = v3([0, 0, 0]);
     function stand(d) { // where a record stands: d records away from the front one
@@ -214,18 +216,46 @@ const Dig3D = (() => {
     }
     const shown = sleeves.map(() => true), wrote = sleeves.map(() => ({}));
     const set = (i, k, el, name, v) => { const w = wrote[i]; if (w[k] !== v || el.style[name] !== v) { w[k] = v; el.style[name] = v; } };
-    function flip(f) {
+    const ORDER = (i, front) => String(1000 - 2 * Math.abs(i - front)), SEEN = 5.7, PEEK = 2.4;
+    const fade = (p) => String(+clamp((SEEN - p.ad) * 2).toFixed(3)), shade = (p) => String(+(Math.min(0.6, p.ad * 0.17) + S.dim).toFixed(4));
+    const sleeveAt = (p) => placed(pos.set(p.x, p.y, p.z), rot(-0.03, p.ry), SLEEVE, px);
+    // ---------- a movement known in advance, given to the browser whole ----------
+    // Safari runs a page's own drawing 60 times a second at most, also on a 120 Hz screen; animations it can run by itself
+    // may go at the screen's full rate. So a glide is worked out once, as keyframes, and flip() only keeps the order of the
+    // records and which ones are there. Any full flip() ends it: what is on the page is then right again.
+    let riding = null;
+    const land = () => { if (riding) { const all = riding; riding = null; for (const a of all) a.cancel(); } };
+    // path(t): the crate's place t ms after `start` (the page's clock), for `ms` long.
+    function ride(path, ms, start) {
+      land(); if (run || wall || !(ms > 60)) return false;
+      const marks = []; for (let t = 0; t < ms - 4;) { const f = path(t); marks.push([t / ms, f]); t += Math.max(1000 / 120, Math.min(1000 / 30, 0.09 / (Math.abs(path(t + 1) - f) + 1e-6))); } // closer together where it goes fast
+      marks.push([1, path(ms)]);
+      const all = [], go = (el, keys) => { const a = el.animate(keys, { duration: ms, fill: 'both' }); a.startTime = start; all.push(a); };
+      // Only the moments a record is near enough to be seen, and one more on each side; before and after, it holds still.
+      const during = (i, far) => { const on = marks.map(([, f]) => Math.abs(i - f) < far), k = marks.filter(([, f], n) => { const d = Math.abs(i - f); return (on[n] || on[n - 1] || on[n + 1]) && (d < 1.4 || d > 5 || n % 3 === 0); }); // (in the row beside the front one it goes straight: a third will do)
+        if (!k.length) return k; if (k[0][0] > 0) k.unshift([0, k[0][1]]); if (k[k.length - 1][0] < 1) k.push([1, k[k.length - 1][1]]); return k; };
+      sleeves.forEach((el, i) => {
+        const k = during(i, SEEN); if (!k.length) return; const at_ = k.map(([offset, f]) => [offset, stand(i - f)]);
+        go(el, at_.map(([offset, p]) => ({ offset, transform: sleeveAt(p), opacity: fade(p) })));
+        go(shades[i], at_.map(([offset, p]) => ({ offset, opacity: shade(p) })));
+        const near = during(i, PEEK); if (near.length) go(peeks[i], near.map(([offset, f]) => ({ offset, transform: peekAt(stand(i - f), i, f) })));
+      });
+      riding = all; return true;
+    }
+    const peekAt = (p, i, f) => `translateY(${(-p.rise * 27).toFixed(3)}%) rotate(${(f * 70 + i * 47).toFixed(2)}deg)`;
+    function flip(f, alone) { // alone: the glide draws the records itself
+      if (!alone) land(); else alone = !!riding;
       const kept = run ? run.i : -1, front = Math.round(f);
       sleeves.forEach((el, i) => {
         if (i === kept || wall && wall.out.some((m) => m.i === i)) return;
-        const p = stand(i - f), hide = p.ad > 5.7;
+        const p = stand(i - f), hide = p.ad > SEEN;
         if (hide === shown[i]) { el.style.display = hide ? 'none' : ''; shown[i] = !hide; }
         if (hide) return;
-        place(el, pos.set(p.x, p.y, p.z), rot(-0.03, p.ry), SLEEVE, px);
         // The order only changes when another record comes to the front; written every frame, it made the browser sort all layers again.
-        set(i, 'z', el, 'zIndex', String(1000 - 2 * Math.abs(i - front))); set(i, 'o', el, 'opacity', String(+clamp((5.7 - p.ad) * 2).toFixed(3)));
-        if (p.ad < 2.4) peeks[i].style.transform = `translateY(${-p.rise * 27}%) rotate(${(f * 70 + i * 47) % 360}deg)`; // further back the record is out of sight
-        shades[i].style.opacity = Math.min(0.6, p.ad * 0.17) + S.dim;
+        set(i, 'z', el, 'zIndex', ORDER(i, front)); if (alone) return;
+        el.style.transform = sleeveAt(p); set(i, 'o', el, 'opacity', fade(p));
+        if (p.ad < PEEK) peeks[i].style.transform = peekAt(p, i, f); // further back the record is out of sight
+        shades[i].style.opacity = shade(p);
       });
     }
 
@@ -552,7 +582,7 @@ const Dig3D = (() => {
     window.addEventListener('resize', onResize);
     const gone = () => { if (active !== me) return window.removeEventListener('hashchange', gone); if (wall) { if (run) { run.then = null; close(true); } shut(true); } }; window.addEventListener('hashchange', gone); // another page of the app
     const me = active = {
-      flip(f) { if (!run && !wall) flip(f); }, play, wall: openWall, close(now, then) { close(now, then); if (now) shut(true); }, get open() { return !!run || !!wall; },
+      flip(f, alone) { if (!run && !wall) flip(f, alone); }, ride, play, wall: openWall, close(now, then) { close(now, then); if (now) shut(true); }, get open() { return !!run || !!wall; },
       size() { if (run || wall) return void stage.style.setProperty('--sw', px + 'px'); size(); flip(at()); render(); },
       draw() { if (run) show(run); else if (wall) showWall(); else if (w) { flip(at()); render(); } },
       lost() { close(true); shut(true); scroller.classList.remove('is-3d'); frame.classList.remove('is-3d'); S = null; onLost(); },

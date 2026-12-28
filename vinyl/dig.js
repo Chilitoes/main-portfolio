@@ -249,6 +249,10 @@ const Dig = (() => {
       seen = now;
       return more;
     }
+    // Safari (iPhone, iPad, Mac) draws a page 60 times a second at most, but can run a prepared animation at the screen's
+    // full rate: there the 3D crate gets each glide whole (ride() in dig3d.js). This drive still says where the crate is.
+    const handOver = !!scroller.animate && CSS.supports('font', '-apple-system-body');
+    let ridden = null;
     // One slowing-down movement that ends exactly on a record. It starts at the present speed; `quick` is how briskly it settles.
     function glideTo(i, quick = 10) {
       const T = inside(i), x0 = pos(), D = T - x0;
@@ -261,12 +265,17 @@ const Dig = (() => {
       at = x0; goal = T;
       if (!frame) wake();
       const t0 = seen;
+      const place = (t) => T - (D + B * t) * Math.exp(-W * t), pace = (t) => (v0 + W * B * t) * Math.exp(-W * t); // t in seconds
+      const going = (t) => Math.abs(T - place(t)) > 0.003 || Math.abs(pace(t)) > 0.04;
       drive = (now) => {
-        const t = Math.max(0, now - t0) / 1000, k = Math.exp(-W * t);
-        at = T - (D + B * t) * k; speed = (v0 + W * B * t) * k;
-        if (Math.abs(T - at) > 0.003 || Math.abs(speed) > 0.04) return true;
+        const t = Math.max(0, now - t0) / 1000;
+        if (going(t)) { at = place(t); speed = pace(t); return true; }
         at = T; speed = 0; return false;
       };
+      if (scene && handOver) {
+        let end = 0; while (end < 5 && (going(end) || going(end + 0.05))) end += 1 / 60;
+        ridden = scene.ride((ms) => (ms >= end * 1000 ? T : place(ms / 1000)), end * 1000, t0) ? drive : null;
+      }
     }
     function goTo(i, smooth = true) {
       if (smooth) return glideTo(i, Math.abs(i - pos()) > 1.6 ? 7.5 : 10);
@@ -330,7 +339,7 @@ const Dig = (() => {
       if (now == null) { drive = hold = goal = at = null; speed = 0; } // drawn at once: the first time, or without 3D again
       else if (move(now) && !frame) frame = requestAnimationFrame(layout);
       const f = pos();
-      if (scene) scene.flip(f);
+      if (scene) scene.flip(f, !!drive && drive === ridden);
       else sleeves.forEach((el, i) => {
         const d = i - f;
         const hidden = sideways ? Math.abs(d) > (tall ? 4.5 : 7.5) : d > VISIBLE_BEHIND || d < -VISIBLE_FRONT; // phones show ~4 each side
