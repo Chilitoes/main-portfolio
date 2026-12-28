@@ -180,8 +180,8 @@ const Dig = (() => {
     // On opening, only the front ones: then the 3D crate, then the rest.
     const asked = new Set();
     let reach = 2;
-    const ready = (i) => {
-      for (let k = Math.max(0, i - reach); k <= Math.min(records.length - 1, i + reach); k++) {
+    const ready = (i, around = reach) => {
+      for (let k = Math.max(0, i - around); k <= Math.min(records.length - 1, i + around); k++) {
         if (asked.has(k)) continue;
         asked.add(k);
         if (sleeves[k].dress) sleeves[k].dress();
@@ -525,7 +525,14 @@ const Dig = (() => {
         frame: root.querySelector('.dig-frame'), scroller, stage, sleeves, peeks, shades, records, at: pos,
         look: (r) => vinylLook(r.colored ? r.color || r.format : '', r.cover),
         panelFor: (r, overlay, deck, close) => deckPanel(r, overlay, deck, close, parts),
-        art: (r) => art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title), spineArt, esc, startAudio: quietStart, showAt: (i) => goTo(i, false),
+        art: (r) => art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title), spineArt, esc, startAudio: quietStart,
+        // A record taken off the shelf can be far from the front: ask for its cover now, with the small one in its place until it is there.
+        want: (i) => {
+          const url = !asked.has(i) && spineArt(records[i]), face = sleeves[i].querySelector('.face');
+          if (url) face.style.background = `url("${String(url).replace(/"/g, '%22')}") center / cover`;
+          ready(i, 1);
+        },
+        showAt: (i) => goTo(i, false),
         caption: (r) => `<div class="t">${esc(r.title)}</div><div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div><div class="v">${r.value != null ? money(r.value) : 'No listings'}</div>`,
         onLost: () => { wallBtn.hidden = true; scene = null; sleeves.forEach((el, i) => { el.style.transform = ''; el.style.display = ''; shown[i] = true; risen[i] = true; }); sizeTail(); layout(); },
       })).then((s) => {

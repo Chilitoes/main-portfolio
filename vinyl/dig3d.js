@@ -168,7 +168,7 @@ const Dig3D = (() => {
 
   // ---------- one crate on the page ----------
   // Returns null when this device can't do it.
-  async function attach({ frame, scroller, stage, sleeves, peeks, shades, records, look, panelFor, onLost, at, art, spineArt, esc, caption, startAudio, showAt }) {
+  async function attach({ frame, scroller, stage, sleeves, peeks, shades, records, look, panelFor, onLost, at, art, spineArt, esc, caption, startAudio, showAt, want }) {
     if (/[?&]flat=1/.test(location.search)) return null;
     try { await (load = load || start()); } catch (e) { console.warn('3D crate off:', e.message); return null; }
     if (!stage.isConnected || !S) return null;
@@ -289,11 +289,21 @@ const Dig3D = (() => {
         el.innerHTML = mine.map((i, k) => { const r = records[i]; return `<i data-i="${i}" style="left:${(k * t * u).toFixed(2)}px;width:${(t * u - 0.25).toFixed(2)}px;--v:${((i * 37) % 11) / 90}">${label ? `<b>${esc(r.artist)}&ensp;${esc(r.title)}</b>` : ''}</i>`; }).join('');
         [...el.children].forEach((s, k) => { s.style.backgroundImage = css(spineArt(records[mine[k]])); W.spine[mine[k]] = s; });
         box.append(el); W.runs.push({ el, x: left + 0.3, y: y + SLEEVE });
-        const last = mine[mine.length - 1], end = make('wall-plate wall-end'); end.style.backgroundImage = css(spineArt(records[last])); box.append(end); W.ends.push({ el: end, i: last, x: W.at[last].x + t / 2, y: y + SLEEVE / 2, stop: right });
+        const last = mine[mine.length - 1], end = make('wall-plate wall-end'); end.style.backgroundImage = css(spineArt(records[last])); box.append(end); W.ends.push({ el: end, i: last, bay: b, x: W.at[last].x + t / 2, y: y + SLEEVE / 2, stop: right });
       });
       W.order.filter((i) => W.at[i].face).forEach((i) => { const el = make('wall-plate wall-face', art(records[i])); box.append(el); W.faces.push({ el, i, a: W.at[i] }); });
       W.shadow = make('wall-plate wall-shadow'); box.append(W.shadow);
       stage.insertBefore(box, S.back.c.nextSibling);
+    }
+    // The page elements lie on top of the picture of the shelf, so what its front edges hide has to be cut off them.
+    // Seen through the opening of bay b: how far you can look at depth z. The opening is 33.6 high, its edges stand at z -2.
+    const EDGE_Z = -2, through = (b, z) => { const c = lens.cam, k = z < EDGE_Z ? (c.z - z) / (c.z - EDGE_Z) : 1, [l, q, y] = BAYS[b]; return { l: c.x + (l - c.x) * k, r: c.x + (q - c.x) * k, b: c.y + (y - c.y) * k, t: c.y + (y + 33.6 - c.y) * k }; };
+    const pc = (x) => (clamp(x, 0, 1) * 100).toFixed(2) + '%';
+    function behind(b, p) { // the visible part of a cover standing at p in bay b, leaning back
+      const half = SLEEVE / 2, dz = half * Math.sin(0.13), dy = half * Math.cos(0.13); if (p.z - dz >= EDGE_Z) return '';
+      const u = through(b, p.z - dz), d = through(b, p.z + dz), X = (x) => (x - p.x) / SLEEVE + 0.5, Y = (y) => 0.5 - (y - p.y) / (2 * dy);
+      if (X(Math.max(u.l, d.l)) <= 0 && X(Math.min(u.r, d.r)) >= 1 && Y(u.t) <= 0 && Y(d.b) >= 0.9995) return '';
+      return `polygon(${pc(X(u.l))} ${pc(Y(u.t))},${pc(X(u.r))} ${pc(Y(u.t))},${pc(X(d.r))} ${pc(Y(d.b))},${pc(X(d.l))} ${pc(Y(d.b))})`;
     }
     const sheet = (el, x, y, z, u) => { model.makeTranslation(x, y, z).multiply(tmp.makeScale(1 / u, -1 / u, 1)); put(el); };
     const LEAN = rot(-0.13), EDGE = rot(0, Math.PI / 2), plate = (el, p, q, size = SLEEVE) => place(el, p, q, size, px);
@@ -302,22 +312,23 @@ const Dig3D = (() => {
       const c = lens.cam, d = c.z - SPINE_Z;
       for (const e of W.ends) {
         const seen = c.x > e.x + 0.4 && !W.out.some((m) => m.i === e.i); e.el.style.visibility = seen ? '' : 'hidden'; if (!seen) continue;
-        const deep = c.x > e.stop ? d * (c.x - e.x) / (c.x - e.stop) - d : 99; e.el.style.clipPath = `inset(0 ${(clamp(1 - deep / SLEEVE) * 100).toFixed(1)}% 0 0)`;
+        const deep = c.x > e.stop ? d * (c.x - e.x) / (c.x - e.stop) - d : 99; const v = clamp(deep / SLEEVE), n = through(e.bay, SPINE_Z), f = through(e.bay, SPINE_Z - SLEEVE * v), Y = (y) => pc(0.5 - (y - e.y) / SLEEVE);
+        e.el.style.clipPath = `polygon(0 ${Y(n.t)},${pc(v)} ${Y(f.t)},${pc(v)} ${Y(f.b)},0 ${Y(n.b)})`;
         plate(e.el, pos.set(e.x + 0.01, e.y, SPINE_Z - SLEEVE / 2), EDGE);
       }
-      for (const f of W.faces) { const away = W.out.some((m) => m.i === f.i); f.el.style.visibility = away ? 'hidden' : ''; if (!away) plate(f.el, pos.set(f.a.x, f.a.y, f.a.z), LEAN); }
+      for (const f of W.faces) { const away = W.out.some((m) => m.i === f.i); f.el.style.visibility = away ? 'hidden' : ''; if (!away) { plate(f.el, pos.set(f.a.x, f.a.y, f.a.z), LEAN); f.el.style.clipPath = behind(f.a.bay, f.a); } }
     }
     // In your hands: in front of the shelf, in the middle of the free part of the window.
     const hand = (W) => { const f = W.room, size = Math.max(W.s * SLEEVE * 1.15, Math.min(w * 0.76, f.h * 0.55, 470)), d = lens.F * SLEEVE / size; return v3([lens.cam.x, lens.cam.y - (f.y + f.h * 0.53 - lens.cy) * d / lens.F, lens.cam.z - d]); };
     function moved(W, m) { // one record between its place (p 0) and your hands (p 1)
-      const a = W.at[m.i], el = sleeves[m.i], H = hand(W), P = v3([a.x, a.y, a.z]), q = a.face ? LEAN.clone() : EDGE.clone(), turn = soft(part(m.p, a.face ? 0 : 0.36, 1)), slide = a.face ? 0 : soft(part(m.p, 0, 0.44)) * 34;
-      P.z += slide; P.lerp(H, turn); q.slerp(rot(0), turn);
+      const a = W.at[m.i], el = sleeves[m.i], H = hand(W), P = v3([a.x, a.y, a.z]), q = a.face ? LEAN.clone() : EDGE.clone(), turn = soft(part(m.p, 0.36, 1)), slide = soft(part(m.p, 0, 0.44)) * (a.face ? 28 : 34); // straight out of the shelf first
+      P.z += slide; const cut = a.face && !turn ? behind(a.bay, P) : ''; P.lerp(H, turn); q.slerp(rot(0), turn);
       if (!shown[m.i]) { el.style.display = ''; shown[m.i] = true; }
       el.style.zIndex = String(1200 + m.n); el.style.opacity = 1; shades[m.i].style.opacity = S.dim + (1 - turn) * 0.16;
       m.rise = soft(part(m.p, 0.8, 1)) * 0.62; peeks[m.i].style.transform = `translateY(${-m.rise * 27}%) rotate(${(m.i * 47) % 360}deg)`; peeks[m.i].style.visibility = m.p > 0.78 ? '' : 'hidden';
       plate(el, P, q); m.pos = P; m.q = q;
       const bare = a.face || slide > 33 ? 1 : clamp(slide / SLEEVE), t = W.t0, front = v3([0, 0, 1]).applyQuaternion(q).dot(lens.cam.clone().sub(P)) > 0;
-      el.style.clipPath = bare < 1 ? `inset(0 ${((1 - bare) * 100).toFixed(1)}% 0 0)` : ''; m.back.style.clipPath = bare < 1 ? `inset(0 0 0 ${((1 - bare) * 100).toFixed(1)}%)` : '';
+      el.style.clipPath = bare < 1 ? `inset(0 ${((1 - bare) * 100).toFixed(1)}% 0 0)` : cut; m.back.style.clipPath = bare < 1 ? `inset(0 0 0 ${((1 - bare) * 100).toFixed(1)}%)` : '';
       const edge = v3([-1, 0, 0]).applyQuaternion(q), side = !a.face && edge.dot(lens.cam.clone().sub(P)) > SLEEVE / 2;
       m.spine.style.visibility = side ? '' : 'hidden'; m.back.style.visibility = front || a.face ? 'hidden' : '';
       m.spine.style.zIndex = m.back.style.zIndex = String(1200 + m.n);
@@ -362,6 +373,7 @@ const Dig3D = (() => {
       const W = wall; if (!W || W.closing || run || W.t < 1 && i != null) return; const was = held(); if (was && was.i === i) return;
       if (was) was.dir = -1; W.hot && W.hot.classList.remove('hot'); W.hot = null;
       if (i != null && W.at[i]) {
+        want(i);
         let m = W.out.find((o) => o.i === i);
         if (!m) { m = { i, p: 0, spine: make('wall-plate wall-side', '<u></u>'), back: make('wall-plate wall-back') }; const u = m.spine.firstChild; u.style.width = `${(W.t0 / SLEEVE * 100).toFixed(2)}%`; u.style.backgroundImage = m.back.style.backgroundImage = css(spineArt(records[i])); W.box.after(m.spine, m.back); W.out.push(m); if (W.spine[i]) W.spine[i].style.visibility = 'hidden'; }
         m.dir = 1; m.n = W.n = (W.n || 0) + 3; W.kept = i; const x = W.at[i].x, half = w / 2 / W.s - 6; W.v = 0; if (W.zTo) W.nx = x; else if (Math.abs(x - W.x) > half) W.xTo = x;
