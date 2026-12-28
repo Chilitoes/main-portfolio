@@ -212,28 +212,69 @@ const Dig = (() => {
     let tall = false; // portrait phone layout, set in sizeTail
     const step = () => (sideways ? STEP_X : STEP);
     const axis = () => (sideways ? 'scrollLeft' : 'scrollTop');
-    // Where the crate is drawn, in records. A browser reports the scroll position in whole pixels (iPhones do), and
-    // one pixel moves the front cover by about five: drawn directly, a slow swipe goes in small jumps. So the drawn
-    // place follows the scroll with its own speed, which keeps it even without falling behind.
-    let exact = null; // the wheel, a drag and the shuffle know the place to a fraction: no following needed
+    // How the crate moves. Its place (`at`, in records) and speed are kept here and drawn once a frame; the page's own
+    // scrolling is not used while it moves, because that goes in whole pixels and one pixel moves the front cover by
+    // several. One `drive` at a time says where to go next: a finger or trackpad (hand), a glide, or the shuffle. Each
+    // starts from the place and speed the last one left, so nothing jumps when one takes over from another.
     let at = null, speed = 0, seen = 0, moved = 0;
-    const target = () => (exact != null ? exact : scroller[axis()] / step());
+    let drive = null, hold = null, goal = null; // hold.to: where the hand is; goal: the record a glide ends on
+    let own = NaN; // the scroll position written here, so its scroll event is not taken for somebody scrolling
+    const last = records.length - 1;
+    const inside = (x) => Math.max(0, Math.min(last, x));
+    const target = () => scroller[axis()] / step();
     const pos = () => (at == null ? target() : at);
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    function follow(now) {
-      const to = target(), dt = Math.min(0.05, Math.max(0.004, (now - seen) / 1000)); seen = now;
-      if (at == null || exact != null || still.matches || Math.abs(to - at) > 3) { at = to; speed = 0; return false; }
+    const wake = () => { if (!frame) { seen = performance.now() - 16; frame = requestAnimationFrame(layout); } };
+    // Follow a place with a speed of its own: even steps from uneven input, without falling behind (critically damped).
+    function chase(to, dt, slack) {
       at += speed * dt;
-      const off = to - at, a = 1 - Math.exp(-dt / 0.045), b = 2 - a - 2 * Math.sqrt(1 - a); // critically damped
+      const off = to - at, a = 1 - Math.exp(-dt / slack), b = 2 - a - 2 * Math.sqrt(1 - a);
       at += a * off; speed += (b * off) / dt;
-      if (now - moved > 60 && Math.abs(to - at) < 0.002 && Math.abs(speed) < 0.05) { at = to; speed = 0; return false; }
-      return true;
     }
-    const goTo = (i, smooth = true) => scroller.scrollTo({ [sideways ? 'left' : 'top']: i * step(), behavior: smooth ? 'smooth' : 'auto' });
-    let wanted = null; // target of the last step click, until the scroll reaches it
-    const base = () => (wanted != null ? wanted : current < 0 ? 0 : current);
-    if (info.prev) info.prev.addEventListener('click', (e) => { e.stopPropagation(); wanted = Math.max(0, base() - 1); goTo(wanted); });
-    if (info.next) info.next.addEventListener('click', (e) => { e.stopPropagation(); wanted = Math.min(records.length - 1, base() + 1); goTo(wanted); });
+    const sync = () => { own = Math.round(at * step()); scroller[axis()] = own; };
+    function move(now) { // true while there is more to come
+      const dt = Math.min(0.05, Math.max(0.004, (now - seen) / 1000));
+      let more, d = drive;
+      if (d) {
+        while ((more = d(now, dt)), drive && drive !== d) d = drive; // a hand that lets go hands over to a glide in the same frame
+        if (!more) { drive = goal = null; sync(); }
+      } else { // somebody scrolled it: the keyboard, a screen reader
+        const to = target();
+        if (at == null || still.matches || Math.abs(to - at) > 3) { at = to; speed = 0; more = false; } else {
+          chase(to, dt, 0.045);
+          more = now - moved < 60 || Math.abs(to - at) > 0.002 || Math.abs(speed) > 0.05;
+          if (!more) { at = to; speed = 0; }
+        }
+      }
+      seen = now;
+      return more;
+    }
+    // One slowing-down movement that ends exactly on a record. It starts at the present speed; `quick` is how briskly it settles.
+    function glideTo(i, quick = 10) {
+      const T = inside(i), x0 = pos(), D = T - x0;
+      hold = null;
+      if (still.matches) { at = T; speed = 0; drive = goal = null; sync(); return wake(); }
+      // Twice speed over distance: it leaves the finger without speeding up or slowing down first.
+      const W = Math.min(14, Math.max(quick, speed * D > 0 ? (2 * speed) / D : 0));
+      const most = W * Math.abs(D) + 9; // at the ends of the crate: past the last record by a little at most
+      const v0 = Math.max(-most, Math.min(most, speed)), B = W * D - v0;
+      at = x0; goal = T;
+      if (!frame) wake();
+      const t0 = seen;
+      drive = (now) => {
+        const t = Math.max(0, now - t0) / 1000, k = Math.exp(-W * t);
+        at = T - (D + B * t) * k; speed = (v0 + W * B * t) * k;
+        if (Math.abs(T - at) > 0.002 || Math.abs(speed) > 0.03) return true;
+        at = T; speed = 0; return false;
+      };
+    }
+    function goTo(i, smooth = true) {
+      if (smooth) return glideTo(i, Math.abs(i - pos()) > 1.6 ? 7.5 : 10);
+      drive = hold = goal = null; at = inside(i); speed = 0; sync(); wake();
+    }
+    const base = () => (goal != null ? goal : current < 0 ? 0 : current); // several taps in a row add up
+    if (info.prev) info.prev.addEventListener('click', (e) => { e.stopPropagation(); goTo(base() - 1); });
+    if (info.next) info.next.addEventListener('click', (e) => { e.stopPropagation(); goTo(base() + 1); });
 
     function placeUpright(el, i, d, f) {
       let rot, z, y, shadeA, opacity = 1;
@@ -267,9 +308,10 @@ const Dig = (() => {
       const ad = Math.abs(d), sgn = Math.sign(d) || 1;
       let x, rot, z;
       if (ad < 1) {
-        const e = ad * ad * (3 - 2 * ad);
-        x = sgn * e * w * 0.66;
-        rot = -sgn * e * 52;
+        // (No stop at the front, and the row's own speed beside it: see stand() in dig3d.js.)
+        const e = ad * ad * (3 - 2 * ad), on = ad * (1 - ad) * (1 - ad);
+        x = sgn * w * (0.66 * e + 0.35 * on + 0.2 * ad * ad * (ad - 1));
+        rot = -sgn * (e + 0.4 * on) * 52;
         z = -e * 140;
       } else {
         x = sgn * (w * 0.66 + (ad - 1) * w * 0.2);
@@ -285,8 +327,8 @@ const Dig = (() => {
 
     function layout(now) {
       frame = null;
-      if (now == null) { at = null; speed = 0; } // drawn at once: a resize, or the first time
-      else if (follow(now)) frame = requestAnimationFrame(layout);
+      if (now == null) { drive = hold = goal = at = null; speed = 0; } // drawn at once: the first time, or without 3D again
+      else if (move(now) && !frame) frame = requestAnimationFrame(layout);
       const f = pos();
       if (scene) scene.flip(f);
       else sleeves.forEach((el, i) => {
@@ -304,7 +346,6 @@ const Dig = (() => {
         shades[i].style.opacity = shadeA;
       });
       const idx = Math.max(0, Math.min(records.length - 1, Math.round(f)));
-      if (wanted != null && idx === wanted) wanted = null;
       if (idx !== current) {
         current = idx;
         const r = records[idx];
@@ -369,126 +410,101 @@ const Dig = (() => {
       if (scene) scene.size();
     };
     sizeTail();
-    const schedule = () => { moved = performance.now(); if (!frame) { seen = moved - 16; frame = requestAnimationFrame(layout); } };
     // Rotating (the Duo) fires resize before the bottom bar has moved: measure again once it has settled.
     // Only when the screen really changed size: iOS fires these while its toolbars slide during scrolling,
     // and re-sizing the crate then redraws every record (that was the lag).
-    let settle = null, lastSize = '';
+    let settle = null, lastSize = '', resized = -1e4;
     const screenKey = () => `${window.innerWidth}x${Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight)}`;
     const refit = () => {
       const key = screenKey();
       if (key === lastSize) return;
       lastSize = key;
-      sizeTail(); schedule();
+      // The browser moves the scroll position when the width changes: the crate stays at its record, and puts it back.
+      const place = () => { sizeTail(); if (!drive) { at = Math.max(0, current); speed = 0; sync(); } wake(); };
+      resized = performance.now(); place();
       clearTimeout(settle);
-      settle = setTimeout(() => { sizeTail(); schedule(); }, 350);
+      settle = setTimeout(place, 350);
     };
     lastSize = screenKey();
     window.addEventListener('resize', refit);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
-    scroller.addEventListener('scroll', schedule, { passive: true });
-    // Mouse wheel / trackpad on a computer: momentum, not one record per notch. A wheel notch adds speed and
-    // the crate coasts, slowing down, through several records; a trackpad (lots of small deltas, already
-    // smoothed by the OS) moves it directly. Only once it has almost stopped does it ease onto a record.
-    const maxScroll = () => (sideways ? scroller.scrollWidth - scroller.clientWidth : scroller.scrollHeight - scroller.clientHeight);
-    let wpos = 0, vel = 0, wheelFrame = null, lastWheel = 0, lastCoast = 0;
-    const FRICTION = 0.92;
-    const coast = (now) => {
-      const max = maxScroll(), k = lastCoast ? Math.min(3, Math.max(0.2, (now - lastCoast) / 16.7)) : 1; // the same speed on a 60 and a 120 Hz screen
-      lastCoast = now;
-      if (Math.abs(vel) > 0.4) {
-        wpos += vel * k;
-        vel *= FRICTION ** k;
-        if (wpos <= 0 || wpos >= max) { wpos = Math.max(0, Math.min(max, wpos)); vel = 0; }
-      } else if (now - lastWheel > 90) {
-        // Nearly stopped and no more input: glide onto the closest record.
-        vel = 0;
-        const rest = Math.max(0, Math.min(max, Math.round(wpos / step()) * step()));
-        wpos += (rest - wpos) * (1 - 0.82 ** k);
-        if (Math.abs(rest - wpos) < 0.5) {
-          exact = rest / step(); scroller[axis()] = rest; layout(now); exact = null;
-          wheelFrame = null; lastCoast = 0;
-          scroller.style.scrollSnapType = '';
-          return;
-        }
-      }
-      exact = wpos / step();
-      scroller[axis()] = wpos;
-      schedule();
-      wheelFrame = requestAnimationFrame(coast);
+    scroller.addEventListener('scroll', () => {
+      if (drive || Math.abs(scroller[axis()] - own) < 1.5 || performance.now() - resized < 340) return;
+      own = NaN; moved = performance.now(); wake();
+    }, { passive: true });
+
+    // ---------- a finger, the mouse, the wheel ----------
+    const REACH = 88; // pixels of finger for one record
+    const hand = (now, dt) => {
+      if (hold.wheel && now - lastWheel > 90) { letGo(); return true; } // the trackpad has gone quiet
+      if (still.matches) { at = hold.to; speed = 0; } else chase(hold.to, dt, 0.028 + 0.05 / (1 + ((hold.to - at) / 0.05) ** 2)); // steadier for small steps (a slow finger moves by one pixel or none), quick for a flick
+      return true;
     };
+    const take = (wheel) => { at = pos(); goal = null; hold = { to: at, wheel }; drive = hand; wake(); };
+    // Past either end the crate gives a little and comes back.
+    const give = (x) => (x < 0 ? -0.35 * (1 - Math.exp(x)) : x > last ? last + 0.35 * (1 - Math.exp(last - x)) : x);
+    // Let go: on with the speed it had, to the record that speed reaches, at least the next one after a clear flick.
+    function letGo() {
+      const x = pos(), v = Math.max(-45, Math.min(45, speed));
+      let to = Math.round(x + v * 0.4);
+      if (hold && hold.wheel) to = Math.round(hold.to); // a trackpad has already slowed down by itself
+      else if (v > 0.9) to = Math.max(to, Math.floor(x) + 1); else if (v < -0.9) to = Math.min(to, Math.ceil(x) - 1);
+      speed = v; glideTo(to, 5.5);
+    }
+    let drag = null, noTap = 0;
+    scroller.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0 || (scene && scene.open)) return;
+      const caught = !!drive && Math.abs(speed) > 0.8; // a finger on a moving crate stops it, and isn't a tap on a record
+      const carry = caught && !shuffling() ? speed : 0;
+      if (caught || shuffling()) { take(); hold.to = inside(at + speed * 0.06); } // braked, over a short distance
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: 0, moved: false, caught, carry, since: performance.now(), slack: e.pointerType === 'mouse' ? 5 : 7 };
+    });
+    scroller.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved) {
+        const dx = Math.abs(e.clientX - drag.x);
+        if (dx < drag.slack || dx < Math.abs(e.clientY - drag.y)) return; // still a tap, or the page scrolling
+        drag.moved = true; drag.x = e.clientX; // from here on, so it doesn't jump by the distance it waited for
+        take(); drag.from = hold.to;
+        try { scroller.setPointerCapture(e.pointerId); } catch (_) { /* the finger has already gone */ }
+        scroller.classList.add('dragging');
+        return;
+      }
+      if (hold) hold.to = give(drag.from - (e.clientX - drag.x) / REACH);
+    });
+    const endDrag = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null;
+      scroller.classList.remove('dragging');
+      if (d.moved || d.caught) noTap = performance.now() + 350;
+      if (!hold || hold.wheel) return;
+      // Flick after flick in one direction adds up, so a long way through the crate is one movement.
+      if (d.moved && speed * d.carry > 0 && performance.now() - d.since < 400) speed += d.carry * 0.5;
+      letGo();
+    };
+    scroller.addEventListener('pointerup', endDrag);
+    scroller.addEventListener('pointercancel', endDrag);
+    scroller.addEventListener('click', (e) => { if (performance.now() < noTap) { noTap = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+    scroller.addEventListener('dragstart', (e) => e.preventDefault()); // covers are images: no ghost-image drag
+    // A wheel notch moves on by about three records, more if you keep rolling; a trackpad (a stream of small steps,
+    // already smoothed by the computer) moves the crate directly.
+    let lastWheel = 0, stream = false;
     scroller.addEventListener('wheel', (e) => {
       let d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       if (!d || e.ctrlKey) return; // pinch-zoom on a trackpad comes through as ctrl+wheel
       if (e.deltaMode === 1) d *= 40; else if (e.deltaMode === 2) d *= scroller.clientWidth;
-      const max = maxScroll();
-      const from = wheelFrame ? wpos : scroller[axis()];
-      if ((d < 0 && from <= 0) || (d > 0 && from >= max - 1)) return; // past either end, the page scrolls on
+      const from = goal != null ? goal : hold ? hold.to : pos();
+      if ((d < 0 && from <= 0.01) || (d > 0 && from >= last - 0.01)) return; // past either end, the page scrolls on
       e.preventDefault();
-      picking++; // the wheel takes over from a shuffle that's still going
-      if (!wheelFrame) { wpos = from; vel = 0; }
-      scroller.style.scrollSnapType = 'none'; // snapping would fight the coast
-      lastWheel = performance.now();
-      if (Math.abs(d) < 40) {
-        // Trackpad: follow the fingers.
-        vel = 0;
-        wpos = Math.max(0, Math.min(max, wpos + d));
-      } else {
-        // Mouse wheel notch (~100px): about 3 records of travel, adding up if you keep rolling.
-        vel = Math.max(-90, Math.min(90, vel + d * 0.15));
-      }
-      if (!wheelFrame) wheelFrame = requestAnimationFrame(coast);
+      const now = performance.now();
+      stream = Math.abs(d) < 40 || (stream && now - lastWheel < 60);
+      lastWheel = now;
+      if (stream) {
+        if (!hold || !hold.wheel) take(true);
+        hold.to = inside(hold.to + d / step());
+      } else glideTo(Math.round(from + Math.sign(d) * Math.max(1, Math.min(8, Math.abs(d) * 0.026))), 6);
     }, { passive: false });
-    // Mouse: grab the crate and drag it. It follows the pointer exactly, and on release carries on with the
-    // speed of the flick, then eases onto a record. A click that didn't move still pulls a record out.
-    let drag = null;
-    scroller.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0) return;
-      picking++;
-      wpos = wheelFrame ? wpos : scroller[axis()];
-      vel = 0;
-      drag = { start: sideways ? e.clientX : e.clientY, from: wpos, moved: false, trail: [[performance.now(), wpos]] };
-    });
-    scroller.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerType !== 'mouse') return;
-      const delta = drag.start - (sideways ? e.clientX : e.clientY);
-      if (!drag.moved) {
-        if (Math.abs(delta) < 5) return; // still a click
-        drag.moved = true;
-        scroller.setPointerCapture(e.pointerId);
-        scroller.classList.add('dragging');
-        scroller.style.scrollSnapType = 'none';
-      }
-      wpos = Math.max(0, Math.min(maxScroll(), drag.from + delta));
-      lastWheel = performance.now();
-      drag.trail.push([lastWheel, wpos]);
-      if (drag.trail.length > 6) drag.trail.shift();
-      if (!wheelFrame) wheelFrame = requestAnimationFrame(coast);
-    });
-    const endDrag = (e) => {
-      if (!drag) return;
-      if (drag.moved) {
-        // Release speed from the last ~100ms of movement, in px per frame.
-        const now = performance.now();
-        const recent = drag.trail.filter(([t]) => now - t < 100);
-        if (recent.length > 1) {
-          const [t0, p0] = recent[0], [t1, p1] = recent[recent.length - 1];
-          vel = t1 > t0 ? Math.max(-90, Math.min(90, ((p1 - p0) / (t1 - t0)) * 16.7)) : 0;
-        }
-        scroller.classList.remove('dragging');
-        if (scroller.hasPointerCapture(e.pointerId)) scroller.releasePointerCapture(e.pointerId);
-        // The click that follows a drag isn't a tap on a record.
-        scroller.addEventListener('click', (c) => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });
-        setTimeout(() => { drag = null; }, 0);
-        if (!wheelFrame) wheelFrame = requestAnimationFrame(coast);
-        return;
-      }
-      drag = null;
-    };
-    scroller.addEventListener('dragstart', (e) => e.preventDefault()); // covers are images: no ghost-image drag
-    scroller.addEventListener('pointerup', endDrag);
-    scroller.addEventListener('pointercancel', endDrag);
     layout();
 
     const parts = { art, esc, money, pctHtml, pct, onDetails, tracks };
@@ -498,7 +514,7 @@ const Dig = (() => {
       const audio = quietStart();
       scene.play(i, pos(), audio);
     };
-    const wallBtn = root.querySelector('.dig-wall'); wallBtn.addEventListener('click', () => { if (scene && !scene.open) { endShuffle(); scene.wall(wallBtn); } });
+    const wallBtn = root.querySelector('.dig-wall'); wallBtn.addEventListener('click', () => { if (scene && !scene.open) { goTo(Math.round(pos()), false); scene.wall(wallBtn); } });
     // The front cover first: the 3D files would share the connection with it.
     const front = sleeves[Math.max(0, current)].querySelector('.face img');
     const shownFirst = Promise.race([front && front.decode ? front.decode().catch(() => {}) : null, new Promise((r) => setTimeout(r, 2500))]);
@@ -509,7 +525,7 @@ const Dig = (() => {
         frame: root.querySelector('.dig-frame'), scroller, stage, sleeves, peeks, shades, records, at: pos,
         look: (r) => vinylLook(r.colored ? r.color || r.format : '', r.cover),
         panelFor: (r, overlay, deck, close) => deckPanel(r, overlay, deck, close, parts),
-        art: (r) => art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title), spineArt, esc, startAudio: quietStart, showAt: (i) => { wanted = null; scroller.style.scrollSnapType = ''; goTo(i, false); },
+        art: (r) => art(sleeveArt(r.hdCover) || r.cover || r.thumb, r.title), spineArt, esc, startAudio: quietStart, showAt: (i) => goTo(i, false),
         caption: (r) => `<div class="t">${esc(r.title)}</div><div class="a">${esc([r.artist, r.year].filter(Boolean).join(' · '))}</div><div class="v">${r.value != null ? money(r.value) : 'No listings'}</div>`,
         onLost: () => { wallBtn.hidden = true; scene = null; sleeves.forEach((el, i) => { el.style.transform = ''; el.style.display = ''; shown[i] = true; risen[i] = true; }); sizeTail(); layout(); },
       })).then((s) => {
@@ -528,23 +544,21 @@ const Dig = (() => {
       else goTo(i);
     }));
     scroller.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goTo(current + 1); }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(current - 1); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goTo(base() + 1); }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(base() - 1); }
       if (e.key === 'Enter') open(current);
     });
     // Shuffle: riffle through the crate to a record picked at random, slowing down like a wheel coming
     // to rest, then pull it out. With a big enough crate the pick is at least a few records away.
-    let picking = 0;
-    const endShuffle = () => { picking++; if (!wheelFrame) exact = null; scroller.style.scrollSnapType = ''; };
+    let riffle = null;
+    const shuffling = () => riffle && drive === riffle;
     function shuffle() {
       if (!records.length) return;
       const from = Math.max(0, current);
       const far = records.map((_, k) => k).filter((k) => k !== from && (records.length < 7 || Math.abs(k - from) >= 3));
       const i = far.length ? far[Math.floor(Math.random() * far.length)] : from;
-      const run = ++picking;
-      const start = (sideways ? scroller.scrollLeft : scroller.scrollTop) / step();
+      const start = pos();
       // Out to the far end of the crate and back to the pick, so plenty of records fly past.
-      const last = records.length - 1;
       const turn = Math.abs(last - start) + Math.abs(last - i) >= Math.abs(start) + Math.abs(i) ? last : 0;
       const leg1 = Math.abs(turn - start), total = leg1 + Math.abs(turn - i) || 1;
       const at_ = (d) => (d <= leg1 ? start + Math.sign(turn - start) * d : turn + Math.sign(i - turn) * (d - leg1));
@@ -552,20 +566,18 @@ const Dig = (() => {
       // Speeds up over the first quarter, then a long glide in; the two halves meet at the same speed.
       const ease = (t) => (t < 0.25 ? (16 / 3) * t * t : 1 - (1 / (0.5625 * 1.125)) * Math.pow(1 - t, 3));
       const t0 = performance.now();
-      scroller.style.scrollSnapType = 'none'; // snapping would fight the animation
-      const tick = (now) => {
-        if (run !== picking) return;
-        const t = Math.min(1, (now - t0) / dur);
-        exact = at_(total * ease(t)); scroller[axis()] = exact * step(); schedule();
-        if (t < 1) return requestAnimationFrame(tick);
-        endShuffle();
-        setTimeout(() => open(i), fast() ? 0 : 180);
+      hold = goal = null; speed = 0;
+      drive = riffle = (now) => {
+        const t = Math.min(1, Math.max(0, now - t0) / dur);
+        at = at_(total * ease(t));
+        if (t < 1) return true;
+        riffle = null; at = i;
+        setTimeout(() => { if (!drive) open(i); }, fast() ? 0 : 180);
+        return false;
       };
-      requestAnimationFrame(tick);
+      wake();
     }
     const fast = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // A finger on the crate (or the wheel) stops a shuffle that's still going.
-    scroller.addEventListener('pointerdown', () => { if (scroller.style.scrollSnapType) endShuffle(); }, { passive: true });
     return { records, sleeves, goTo, current: () => current, open, shuffle };
   }
 

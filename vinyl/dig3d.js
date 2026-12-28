@@ -206,9 +206,11 @@ const Dig3D = (() => {
     }
     const pos = v3([0, 0, 0]);
     function stand(d) { // where a record stands: d records away from the front one
-      const ad = Math.abs(d), g = Math.sign(d) || 1, e = ad < 1 ? ad * ad * (3 - 2 * ad) : 1, more = Math.max(0, ad - 1);
+      // e alone would stop every cover at the front and again beside it, then send it off at once. `on` keeps it moving
+      // through the front, `off` brings it to the speed of the row as it gets there.
+      const ad = Math.abs(d), g = Math.sign(d) || 1, t = Math.min(1, ad), e = t * t * (3 - 2 * t), on = t * (1 - t) * (1 - t), off = t * t * (t - 1), more = Math.max(0, ad - 1);
       const near = Math.max(0, 1 - ad * 1.6), rise = near * near * (3 - 2 * near);
-      return { x: g * (e * 24 + more * 5.2), y: 2 + SLEEVE / 2 + rise * 1.6, z: 9.5 - e * 14.5 - more * 1.2, ry: -g * e * 0.9, ad, rise };
+      return { x: g * (e * 24 + on * 12 + (off + more) * 5.2), y: 2 + SLEEVE / 2 + rise * 1.6, z: 9.5 - e * 14.5 - more * 1.2, ry: -g * (e + on * 0.4) * 0.9, ad, rise };
     }
     const shown = sleeves.map(() => true), wrote = sleeves.map(() => ({}));
     const set = (i, k, el, name, v) => { const w = wrote[i]; if (w[k] !== v || el.style[name] !== v) { w[k] = v; el.style[name] = v; } };
