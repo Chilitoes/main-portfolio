@@ -264,7 +264,7 @@ const Dig = (() => {
       drive = (now) => {
         const t = Math.max(0, now - t0) / 1000, k = Math.exp(-W * t);
         at = T - (D + B * t) * k; speed = (v0 + W * B * t) * k;
-        if (Math.abs(T - at) > 0.002 || Math.abs(speed) > 0.03) return true;
+        if (Math.abs(T - at) > 0.003 || Math.abs(speed) > 0.04) return true;
         at = T; speed = 0; return false;
       };
     }
@@ -435,54 +435,92 @@ const Dig = (() => {
     }, { passive: true });
 
     // ---------- a finger, the mouse, the wheel ----------
-    const REACH = 88; // pixels of finger for one record
+    const REACH = 60; // pixels of finger for one record
     const hand = (now, dt) => {
       if (hold.wheel && now - lastWheel > 90) { letGo(); return true; } // the trackpad has gone quiet
-      if (still.matches) { at = hold.to; speed = 0; } else chase(hold.to, dt, 0.028 + 0.05 / (1 + ((hold.to - at) / 0.05) ** 2)); // steadier for small steps (a slow finger moves by one pixel or none), quick for a flick
+      if (still.matches) { at = hold.to; speed = 0; } else chase(hold.to, dt, 0.028 + 0.055 / (1 + ((hold.to - at) / 0.07) ** 2)); // steadier for small steps (a slow finger moves by one pixel or none), quick for a flick
       return true;
     };
     const take = (wheel) => { at = pos(); goal = null; hold = { to: at, wheel }; drive = hand; wake(); };
     // Past either end the crate gives a little and comes back.
     const give = (x) => (x < 0 ? -0.35 * (1 - Math.exp(x)) : x > last ? last + 0.35 * (1 - Math.exp(last - x)) : x);
-    // Let go: on with the speed it had, to the record that speed reaches, at least the next one after a clear flick.
-    function letGo() {
-      const x = pos(), v = Math.max(-45, Math.min(45, speed));
-      let to = Math.round(x + v * 0.4);
+    // Let go: on with the speed it had, to the record that speed reaches (as far as an iPhone page would run on), and at
+    // least the next one after a clear push.
+    function letGo(push = 0) {
+      const x = pos(), v = Math.max(-60, Math.min(60, speed)), way = v > 0.9 || push > 0.25 ? 1 : v < -0.9 || push < -0.25 ? -1 : 0;
+      let to = Math.round(x + v * 0.5);
       if (hold && hold.wheel) to = Math.round(hold.to); // a trackpad has already slowed down by itself
-      else if (v > 0.9) to = Math.max(to, Math.floor(x) + 1); else if (v < -0.9) to = Math.min(to, Math.ceil(x) - 1);
-      speed = v; glideTo(to, 5.5);
+      else if (way > 0) to = Math.max(to, Math.ceil(x - 0.02)); else if (way < 0) to = Math.min(to, Math.floor(x + 0.02));
+      speed = v; glideTo(to, 4 + 5 / (1 + v * v / 9));
     }
     let drag = null, noTap = 0;
-    scroller.addEventListener('pointerdown', (e) => {
-      if (!e.isPrimary || e.button !== 0 || (scene && scene.open)) return;
+    const press = (x, y, slack) => {
       const caught = !!drive && Math.abs(speed) > 0.8; // a finger on a moving crate stops it, and isn't a tap on a record
       const carry = caught && !shuffling() ? speed : 0;
       if (caught || shuffling()) { take(); hold.to = inside(at + speed * 0.06); } // braked, over a short distance
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: 0, moved: false, caught, carry, since: performance.now(), slack: e.pointerType === 'mouse' ? 5 : 7 };
-    });
-    scroller.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      if (!drag.moved) {
-        const dx = Math.abs(e.clientX - drag.x);
-        if (dx < drag.slack || dx < Math.abs(e.clientY - drag.y)) return; // still a tap, or the page scrolling
-        drag.moved = true; drag.x = e.clientX; // from here on, so it doesn't jump by the distance it waited for
-        take(); drag.from = hold.to;
-        try { scroller.setPointerCapture(e.pointerId); } catch (_) { /* the finger has already gone */ }
-        scroller.classList.add('dragging');
-        return;
-      }
-      if (hold) hold.to = give(drag.from - (e.clientX - drag.x) / REACH);
-    });
-    const endDrag = (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
+      drag = { x, y, from: 0, began: 0, moved: false, caught, carry, since: performance.now(), slack, trail: [] };
+    };
+    const grab = (x, when) => { // from here on, so it doesn't jump by the distance it waited for
+      drag.moved = true; drag.x = x; take(); drag.from = drag.began = hold.to; drag.trail = [[when, x]];
+      scroller.classList.add('dragging');
+    };
+    const pullTo = (x, when) => {
+      if (!hold) return;
+      hold.to = give(drag.from - (x - drag.x) / REACH);
+      drag.trail.push([when, x]); if (drag.trail.length > 16) drag.trail.shift();
+    };
+    const lift = (when = performance.now()) => {
       const d = drag; drag = null;
+      if (!d) return;
       scroller.classList.remove('dragging');
       if (d.moved || d.caught) noTap = performance.now() + 350;
       if (!hold || hold.wheel) return;
-      // Flick after flick in one direction adds up, so a long way through the crate is one movement.
-      if (d.moved && speed * d.carry > 0 && performance.now() - d.since < 400) speed += d.carry * 0.5;
-      letGo();
+      if (d.moved) {
+        // The finger's own speed over its last moments: what the crate is drawn with runs a little behind in a short flick.
+        const q = d.trail.filter(([t]) => when - t < 110), a = q[0], z = q[q.length - 1];
+        if (!q.length || when - z[0] > 80) speed = 0; // it had stopped before it let go
+        else if (z[0] - a[0] > 20) speed = -(z[1] - a[1]) / REACH / ((z[0] - a[0]) / 1000);
+        // Flick after flick in one direction adds up, so a long way through the crate is one movement.
+        if (speed * d.carry > 0 && performance.now() - d.since < 500) speed += d.carry * 0.6;
+      }
+      letGo(d.moved ? hold.to - d.began : 0);
     };
+    // Fingers. A thumb draws an arc, so a swipe counts as sideways up to about 60 degrees.
+    // From then on it is kept from the page (preventDefault): otherwise the page takes over halfway and the swipe is lost.
+    let finger = null;
+    const tallPage = () => document.documentElement.scrollHeight > window.innerHeight + 4;
+    const mine = (e) => [...e.changedTouches].find((t) => t.identifier === finger);
+    scroller.addEventListener('touchstart', (e) => {
+      if (scene && scene.open) return;
+      if (e.touches.length > 1) { finger = null; lift(); return; } // two fingers: zoom
+      const t = e.changedTouches[0]; finger = t.identifier; press(t.clientX, t.clientY, 5);
+    }, { passive: true });
+    scroller.addEventListener('touchmove', (e) => {
+      const t = finger != null && drag && mine(e); if (!t) return;
+      if (!drag.moved) {
+        const dx = Math.abs(t.clientX - drag.x), dy = Math.abs(t.clientY - drag.y);
+        if (!e.cancelable) { finger = null; lift(); return; } // the page is scrolling already
+        if (Math.max(dx, dy) < drag.slack || (dx < dy * 0.6 && tallPage())) return; // still a tap, or up and down so far
+        grab(t.clientX, e.timeStamp);
+      } else pullTo(t.clientX, e.timeStamp);
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    const off = (e) => { if (finger != null && mine(e)) { finger = null; lift(e.timeStamp); } };
+    scroller.addEventListener('touchend', off); scroller.addEventListener('touchcancel', off);
+    // The mouse (and a pen that isn't a finger).
+    let mouse = null;
+    scroller.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0 || finger != null || (scene && scene.open)) return;
+      mouse = e.pointerId; press(e.clientX, e.clientY, 5);
+    });
+    scroller.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== mouse) return;
+      if (drag.moved) return pullTo(e.clientX, e.timeStamp);
+      if (Math.abs(e.clientX - drag.x) < drag.slack) return; // still a click
+      grab(e.clientX, e.timeStamp);
+      try { scroller.setPointerCapture(e.pointerId); } catch (_) { /* already let go */ }
+    });
+    const endDrag = (e) => { if (e.pointerId === mouse) { mouse = null; lift(e.timeStamp); } };
     scroller.addEventListener('pointerup', endDrag);
     scroller.addEventListener('pointercancel', endDrag);
     scroller.addEventListener('click', (e) => { if (performance.now() < noTap) { noTap = 0; e.stopPropagation(); e.preventDefault(); } }, true);
