@@ -635,8 +635,8 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 html, body { touch-action: manipulation; overflow-x: clip; }
 
 /* Swipe left/right to flip through the crate; up/down over it scrolls the page as usual. */
-/* The phone scrolls the crate sideways and the page up and down; two fingers still zoom. */
-.dig-scroller.sideways { touch-action: manipulation; }
+/* Sideways swipes are followed in dig.js; up and down still scrolls the page, and two fingers still zoom. */
+.dig-scroller.sideways, .dig-scroller.sideways .dig-stage { touch-action: pan-y pinch-zoom; }
 .dig-scroller.sideways { overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
 
 /* Phones: slim bar with the total and Crate | List | Stats once the header has scrolled off the top. */
