@@ -212,9 +212,11 @@ const Dig = (() => {
     let tall = false; // portrait phone layout, set in sizeTail
     const step = () => (sideways ? STEP_X : STEP);
     const axis = () => (sideways ? 'scrollLeft' : 'scrollTop');
-    // How the crate moves. Its place (`at`, in records) and speed are kept here and drawn once a frame; the page's own
-    // scrolling is not used while it moves, because that goes in whole pixels and one pixel moves the front cover by
-    // several. One `drive` at a time says where to go next: a finger or trackpad (hand), a glide, or the shuffle. Each
+    // How the crate moves. Its place (`at`, in records) and speed are kept here and drawn once a frame.
+    // Fingers: the phone's own scrolling, always. (Following fingers in here was tried and iPhone swipes got lost.) The
+    // phone reports it in whole pixels, and one pixel moves the front cover by several, so the place follows it with a speed
+    // of its own. Never write the scroll position while a finger or its run-on is moving it: that stops it dead.
+    // Everything else: one `drive` at a time says where to go next: the mouse or trackpad (hand), a glide, or the shuffle. Each
     // starts from the place and speed the last one left, so nothing jumps when one takes over from another.
     let at = null, speed = 0, seen = 0, moved = 0;
     let drive = null, hold = null, goal = null; // hold.to: where the hand is; goal: the record a glide ends on
@@ -238,10 +240,10 @@ const Dig = (() => {
       if (d) {
         while ((more = d(now, dt)), drive && drive !== d) d = drive; // a hand that lets go hands over to a glide in the same frame
         if (!more) { drive = goal = null; sync(); }
-      } else { // somebody scrolled it: the keyboard, a screen reader
+      } else { // the browser scrolls it
         const to = target();
         if (at == null || still.matches || Math.abs(to - at) > 3) { at = to; speed = 0; more = false; } else {
-          chase(to, dt, 0.045);
+          chase(to, dt, 0.03 + 0.05 / (1 + ((to - at) / 0.07) ** 2)); // steadier for small steps, quick for a flick
           more = now - moved < 60 || Math.abs(to - at) > 0.002 || Math.abs(speed) > 0.05;
           if (!more) { at = to; speed = 0; }
         }
@@ -413,15 +415,18 @@ const Dig = (() => {
     // Rotating (the Duo) fires resize before the bottom bar has moved: measure again once it has settled.
     // Only when the screen really changed size: iOS fires these while its toolbars slide during scrolling,
     // and re-sizing the crate then redraws every record (that was the lag).
-    let settle = null, lastSize = '', resized = -1e4;
+    let settle = null, lastSize = '', resized = -1e4, wide = window.innerWidth;
     const screenKey = () => `${window.innerWidth}x${Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight)}`;
     const refit = () => {
       const key = screenKey();
       if (key === lastSize) return;
       lastSize = key;
       // The browser moves the scroll position when the width changes: the crate stays at its record, and puts it back.
-      const place = () => { sizeTail(); if (!drive) { at = Math.max(0, current); speed = 0; sync(); } wake(); };
-      resized = performance.now(); place();
+      const place = () => { sizeTail(); if (turned && !drive) { at = Math.max(0, current); speed = 0; sync(); } wake(); };
+      // (Not when only the height changes: that is the phone's address bar sliding, perhaps in the middle of a swipe.)
+      const turned = window.innerWidth !== wide; wide = window.innerWidth;
+      if (turned) resized = performance.now();
+      place();
       clearTimeout(settle);
       settle = setTimeout(place, 350);
     };
@@ -434,8 +439,8 @@ const Dig = (() => {
       own = NaN; moved = performance.now(); wake();
     }, { passive: true });
 
-    // ---------- a finger, the mouse, the wheel ----------
-    const REACH = 60; // pixels of finger for one record
+    // ---------- the mouse, the wheel ----------
+    const REACH = 60; // pixels of dragging for one record
     const hand = (now, dt) => {
       if (hold.wheel && now - lastWheel > 90) { letGo(); return true; } // the trackpad has gone quiet
       if (still.matches) { at = hold.to; speed = 0; } else chase(hold.to, dt, 0.028 + 0.055 / (1 + ((hold.to - at) / 0.07) ** 2)); // steadier for small steps (a slow finger moves by one pixel or none), quick for a flick
@@ -485,32 +490,15 @@ const Dig = (() => {
       }
       letGo(d.moved ? hold.to - d.began : 0);
     };
-    // Fingers. A thumb draws an arc, so a swipe counts as sideways up to about 60 degrees.
-    // From then on it is kept from the page (preventDefault): otherwise the page takes over halfway and the swipe is lost.
-    let finger = null;
-    const tallPage = () => document.documentElement.scrollHeight > window.innerHeight + 4;
-    const mine = (e) => [...e.changedTouches].find((t) => t.identifier === finger);
-    scroller.addEventListener('touchstart', (e) => {
-      if (scene && scene.open) return;
-      if (e.touches.length > 1) { finger = null; lift(); return; } // two fingers: zoom
-      const t = e.changedTouches[0]; finger = t.identifier; press(t.clientX, t.clientY, 5);
+    // A finger takes over from a glide, the shuffle or the trackpad: they stop, and the browser scrolls from there.
+    scroller.addEventListener('touchstart', () => {
+      if (Math.abs(speed) > 0.8) noTap = performance.now() + 400; // a finger that stops a moving crate isn't a tap on a record
+      if (drive) { drive = hold = goal = null; speed = 0; sync(); }
     }, { passive: true });
-    scroller.addEventListener('touchmove', (e) => {
-      const t = finger != null && drag && mine(e); if (!t) return;
-      if (!drag.moved) {
-        const dx = Math.abs(t.clientX - drag.x), dy = Math.abs(t.clientY - drag.y);
-        if (!e.cancelable) { finger = null; lift(); return; } // the page is scrolling already
-        if (Math.max(dx, dy) < drag.slack || (dx < dy * 0.6 && tallPage())) return; // still a tap, or up and down so far
-        grab(t.clientX, e.timeStamp);
-      } else pullTo(t.clientX, e.timeStamp);
-      if (e.cancelable) e.preventDefault();
-    }, { passive: false });
-    const off = (e) => { if (finger != null && mine(e)) { finger = null; lift(e.timeStamp); } };
-    scroller.addEventListener('touchend', off); scroller.addEventListener('touchcancel', off);
     // The mouse (and a pen that isn't a finger).
     let mouse = null;
     scroller.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0 || finger != null || (scene && scene.open)) return;
+      if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0 || (scene && scene.open)) return;
       mouse = e.pointerId; press(e.clientX, e.clientY, 5);
     });
     scroller.addEventListener('pointermove', (e) => {
