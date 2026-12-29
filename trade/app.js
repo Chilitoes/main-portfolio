@@ -224,6 +224,12 @@
     });
   }
 
+  // For the panes under the chart: the bars before the indicator starts stay in as empty ones. The panes line up
+  // with the main chart by bar number, so leaving them out moves the whole line to the left.
+  function paneData(bars, values) {
+    return bars.map((b, i) => (Number.isFinite(values[i]) ? { time: b.time, value: values[i] } : { time: b.time }));
+  }
+
   function alignToMain(chart) {
     const r = mainChart.timeScale().getVisibleLogicalRange();
     if (r) chart.timeScale().setVisibleLogicalRange(r);
@@ -442,12 +448,12 @@
     const bars = state.bars;
     if (rsiChart) {
       const closes = bars.map((b) => b.close);
-      rsiSeries.setData(seriesData(bars, Indicators.rsiArr(closes, 14)));
+      rsiSeries.setData(paneData(bars, Indicators.rsiArr(closes, 14)));
     }
     if (stochChart) {
       const s = Indicators.stochFullArr(bars); // 14, 3, 3
-      stochK.setData(seriesData(bars, s.k));
-      stochD.setData(seriesData(bars, s.d));
+      stochK.setData(paneData(bars, s.k));
+      stochD.setData(paneData(bars, s.d));
     }
   }
 
@@ -786,10 +792,10 @@
     }
     const cls = bar.close >= bar.open ? 'up' : 'down';
     el.ohlc.innerHTML =
-      `<span><b class="ohlc-sym">${state.symbol}</b> · ${state.tf} · ${fmtTime(bar.time)}</span>&nbsp;&nbsp;` +
+      `<span><b class="ohlc-sym">${state.symbol}</b><span class="ohlc-when"> · ${state.tf} · </span><span class="ohlc-date">${fmtTime(bar.time)}</span></span>&nbsp;&nbsp;` +
       `O <b class="${cls}">${fmtPrice(bar.open)}</b> H <b class="${cls}">${fmtPrice(bar.high)}</b> ` +
       `L <b class="${cls}">${fmtPrice(bar.low)}</b> C <b class="${cls}">${fmtPrice(bar.close)}</b>&nbsp;&nbsp;` +
-      `Vol <b>${fmtVol(bar.volume, state.symbol)}</b>`;
+      `<span class="ohlc-vol">Vol <b>${fmtVol(bar.volume, state.symbol)}</b></span>`;
   }
 
   function onCrosshair(param) {
@@ -931,7 +937,7 @@
       e.stopImmediatePropagation(); // only the list closes: the drawing tool in use stays
       set(0, false); set(1, false);
     }, true);
-    $('#listBtn').addEventListener('click', () => { set(0, false); set(1, false); setWatchlistOpen(true); });
+    $('#listBtn').addEventListener('click', () => { set(0, false); set(1, false); setWatchlistOpen(isNarrow() || el.main.classList.contains('wl-collapsed')); });
   }
 
   let serverChecked = false; // until the server answers (or fails to), "demo" would be a guess
@@ -1003,11 +1009,14 @@
   }
 
   // ---------- watchlist show / hide ----------
-  const isNarrow = () => window.matchMedia('(max-width: 767px)').matches;
+  // Under 768px the watchlist is a sheet over the chart, except on a tall opened foldable: there it sits below the chart.
+  const NARROW = '(max-width: 599px), (max-width: 767px) and (max-height: 759px)';
+  const isNarrow = () => window.matchMedia(NARROW).matches;
   function setWatchlistOpen(open, persist = true) {
     el.main.classList.toggle('wl-collapsed', !open);
     el.wlToggle.classList.toggle('active', open);
     el.wlToggle.setAttribute('aria-pressed', String(open));
+    $('#listBtn').classList.toggle('on', open);
     if (persist && !isNarrow()) saveJSON(PREF.watchlistOpen, open);
   }
 
@@ -1384,7 +1393,7 @@
       }
     });
     // Follow breakpoint changes (iPad rotation, window resize across 768px).
-    const wlMq = window.matchMedia('(max-width: 767px)');
+    const wlMq = window.matchMedia(NARROW);
     const onWlMq = () => setWatchlistOpen(wlMq.matches ? false : loadJSON(PREF.watchlistOpen, true) !== false, false);
     if (wlMq.addEventListener) wlMq.addEventListener('change', onWlMq);
     setWatchlistOpen(isNarrow() ? false : loadJSON(PREF.watchlistOpen, true) !== false, false);

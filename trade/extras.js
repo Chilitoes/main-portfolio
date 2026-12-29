@@ -1,5 +1,5 @@
 /*
- * What's new: the bell in the top bar. It opens by itself on a first visit and after each new update;
+ * What's new: the megaphone in the top bar, or under More. It opens by itself on a first visit and after each new update;
  * the dot shows until the newest update has been seen.
  * Add an entry to the top of RELEASES when shipping something worth telling people about.
  *
@@ -8,6 +8,18 @@
  */
 const Updates = (() => {
   const RELEASES = [
+    {
+      id: '2026-12-29',
+      date: '29 Dec 2026',
+      title: 'Made for the iPhone Duo',
+      items: [
+        'Price alerts have their own Alert button, always on screen. Fill in a price with one tap, from −5% to +5%.',
+        'On the Duo, the main buttons sit under the clock, and the chart gets more room.',
+        'Opened upright, the watchlist stays in view below the chart.',
+        'Every drawing tool shows its name.',
+        'Fixed: the RSI and Stochastic lines were drawn too far left. They now line up with the candles.',
+      ],
+    },
     {
       id: '2026-12-10',
       date: '10 Dec 2026',
@@ -45,7 +57,7 @@ const Updates = (() => {
       date: '3 Dec 2026',
       title: 'Alerts, notes and sharing',
       items: [
-        'Price alerts (⏰): get a phone notification when a ticker reaches your price.',
+        'Price alerts: get a phone notification when a ticker reaches your price.',
         'Notes per ticker (✎), shown in your watchlist.',
         'Share a watchlist with a link.',
         'Pre-market and after-hours prices, 15 minutes delayed.',

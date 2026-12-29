@@ -39,6 +39,7 @@ const Alerts = (() => {
     els.pushBtn.classList.add('hidden');
     els.testBtn.classList.add('hidden');
     els.howBtn.classList.add('hidden');
+    els.push.classList.remove('todo');
     if (!Account.pushKey()) {
       els.pushNote.textContent = 'Notifications are not available on the server right now.';
       return;
@@ -49,6 +50,7 @@ const Alerts = (() => {
         ? 'On iPhone, notifications need ChartDesk on your Home Screen. Add it, open it from there, and turn them on.'
         : "This browser can't show notifications. Alerts still show here when they go off.";
       els.howBtn.classList.toggle('hidden', !needsInstall);
+      els.push.classList.toggle('todo', needsInstall);
       return;
     }
     if (Notification.permission === 'denied') {
@@ -62,8 +64,9 @@ const Alerts = (() => {
       // Links this device to whoever is signed in now.
       Account.api('POST', '/me/push', sub.toJSON()).catch(() => {});
     } else {
-      els.pushNote.textContent = 'Turn on notifications to hear about alerts when the app is closed.';
+      els.pushNote.textContent = 'Notifications are off on this device. Turn them on, or alerts only show inside the app.';
       els.pushBtn.classList.remove('hidden');
+      els.push.classList.add('todo');
     }
   }
 
@@ -140,6 +143,11 @@ const Alerts = (() => {
     els.empty.classList.toggle('hidden', alerts.length > 0);
     const active = alerts.filter((a) => !a.triggeredAt && a.symbol === sym).length;
     els.btn.classList.toggle('has-alert', active > 0);
+    if (els.count) { // missing on a page kept from before 29 December
+      els.count.textContent = active;
+      els.count.classList.toggle('hidden', !active);
+    }
+    els.btn.setAttribute('aria-label', active ? `Price alerts: ${active} waiting for ${shortName(sym)}` : 'Price alert');
   }
 
   async function loadList() {
@@ -158,7 +166,7 @@ const Alerts = (() => {
     const target = parseFloat(els.price.value);
     els.now.textContent = now ? `${shortName(sym)} is at ${fmt(now)}` : shortName(sym);
     if (!target || !now) {
-      els.hint.textContent = 'Enter the price to be notified at.';
+      els.hint.textContent = 'Type a price, or tap how far from now.';
     } else if (target === now) {
       els.hint.textContent = 'That is the current price. Pick a price above or below it.';
     } else {
@@ -223,6 +231,9 @@ const Alerts = (() => {
     const $ = (s) => document.querySelector(s);
     Object.assign(els, {
       btn: $('#alertBtn'),
+      count: $('#alertCount'),
+      quick: $('#alertQuick'),
+      push: $('#alertPush'),
       modal: $('#alertModal'),
       signedOut: $('#alertSignedOut'),
       signInBtn: $('#alertSignIn'),
@@ -249,6 +260,13 @@ const Alerts = (() => {
       add();
     });
     els.price.addEventListener('input', updateHint);
+    if (els.quick) els.quick.addEventListener('click', (e) => {
+      const b = e.target.closest('button'), now = hooks.currentPrice();
+      if (!b || !now) return;
+      const p = now * (1 + b.dataset.pct / 100);
+      els.price.value = p >= 1 ? p.toFixed(2) : String(Number(p.toPrecision(4)));
+      updateHint();
+    });
     els.pushBtn.addEventListener('click', enablePush);
     els.testBtn.addEventListener('click', sendTest);
     els.howBtn.addEventListener('click', () => {
