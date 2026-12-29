@@ -31,9 +31,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ChartDesk">
   <meta name="theme-color" content="#0b0f17">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
+  <script src="rail.js?v=1"></script>
   <div class="app">
     <header class="topbar">
       <div class="brand">ChartDesk</div>
@@ -51,16 +52,17 @@
         <span id="priceChange" class="price-change"></span>
         <span id="sessionTag" class="session-tag"></span>
       </div>
+      <div class="phone-bar">
+        <button type="button" id="alertBtn" class="alert-btn" title="Get a notification when this ticker reaches a price"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="t">Alert</span><span id="alertCount" class="count hidden"></span></button>
+        <button type="button" id="barsBtn" aria-expanded="false" aria-controls="toolbar" title="Timeframe and indicators" aria-label="Timeframe 1D and indicators"><span id="barsTf">1D</span> <span aria-hidden="true">▾</span></button>
+        <button type="button" id="drawBtn" aria-expanded="false" aria-controls="drawbar" title="Drawing tools and notes" aria-label="Drawing tools and notes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="t">Draw</span></button>
+        <button type="button" id="listBtn" title="Watchlist" aria-label="Watchlist"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="t">List</span></button>
+        <button type="button" id="moreBtn" aria-expanded="false" aria-controls="topMenu" title="More" aria-label="More"><span aria-hidden="true">•••</span><span class="t">More</span></button>
+      </div>
       <div class="spacer"></div>
       <span id="sourceBadge" class="badge">Connecting…</span>
-      <div class="phone-bar">
-        <button type="button" id="barsBtn" aria-expanded="false" aria-controls="toolbar" title="Timeframe and indicators" aria-label="Timeframe 1D and indicators"><span id="barsTf">1D</span> <span aria-hidden="true">▾</span></button>
-        <button type="button" id="drawBtn" aria-expanded="false" aria-controls="drawbar" title="Drawing tools, alerts and notes" aria-label="Drawing tools, alerts and notes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-        <button type="button" id="listBtn" title="Watchlist" aria-label="Watchlist"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
-        <button type="button" id="moreBtn" aria-expanded="false" aria-controls="topMenu" title="More" aria-label="More">•••</button>
-      </div>
       <div class="top-menu" id="topMenu">
-        <button id="updatesBtn" class="updates-btn" title="What's new" aria-label="What's new"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="updatesDot" class="dot hidden"></span></button>
+        <button id="updatesBtn" class="updates-btn" title="What's new" aria-label="What's new"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h3l9 5V5l-9 5z"/><path d="M18.5 9.5a4 4 0 0 1 0 5"/><path d="M7 14.5 8.5 20H11l-1-4"/></svg><span id="updatesDot" class="dot hidden"></span></button>
         <button id="themeBtn" title="Switch between light and dark mode">Light</button>
         <button id="settingsBtn" title="Data settings">Data settings</button>
         <button id="accountBtn" class="account-btn" title="Sign in to save your watchlists">Sign in</button>
@@ -99,17 +101,16 @@
 
     <div class="main">
       <nav class="drawbar" id="drawbar">
-        <button data-tool="cursor" class="active" title="Cursor (Esc)">↖</button>
-        <button data-tool="trend" title="Trend line">╱</button>
-        <button data-tool="hline" title="Horizontal line">―</button>
-        <button data-tool="rect" title="Rectangle (drag)">▭</button>
+        <button data-tool="cursor" class="active" title="Move the chart (Esc)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><span class="lb">Move</span></button>
+        <button data-tool="trend" title="Trend line"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/></svg><span class="lb">Line</span></button>
+        <button data-tool="hline" title="Horizontal line at a price"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20"/><circle cx="12" cy="12" r="1.8" fill="var(--panel)"/></svg><span class="lb">Level</span></button>
+        <button data-tool="rect" title="Rectangle (drag)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="1"/></svg><span class="lb">Box</span></button>
         <div class="sep-h"></div>
-        <button id="undoBtn" title="Undo last drawing (Ctrl/Cmd+Z)">↶</button>
-        <button id="clearBtn" title="Remove all drawings on this symbol">Clr</button>
-        <button id="lockBtn" class="lock-btn" aria-pressed="false" title="Lock drawings" aria-label="Lock drawings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle-open" d="M8 11V7a4 4 0 0 1 7.75-1.4"/><path class="shackle-shut" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+        <button id="undoBtn" title="Undo last drawing (Ctrl/Cmd+Z)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span class="lb">Undo</span></button>
+        <button id="clearBtn" title="Remove all drawings on this symbol"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/></svg><span class="lb">Clear</span></button>
+        <button id="lockBtn" class="lock-btn" aria-pressed="false" title="Lock drawings" aria-label="Lock drawings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle-open" d="M8 11V7a4 4 0 0 1 7.75-1.4"/><path class="shackle-shut" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="lb">Lock</span></button>
         <div class="sep-h"></div>
-        <button id="alertBtn" class="alert-btn" title="Price alerts" aria-label="Price alerts"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg></button>
-        <button id="noteBtn" class="note-btn" title="Add a note for this ticker" aria-label="Note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        <button id="noteBtn" class="note-btn" title="Add a note for this ticker" aria-label="Note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v11l-6 6H5z"/><path d="M19 14.5h-6v6"/><path d="M8.5 8h7M8.5 11.5h4"/></svg><span class="lb">Note</span></button>
       </nav>
 
       <section class="chart-area" id="chartArea">
@@ -180,10 +181,10 @@
         <div class="wl-head">
           <div class="wl-row">
             <select id="wlSelect" title="Switch watchlist"></select>
-            <button type="button" id="wlNew" title="Create a new watchlist">New</button>
             <div class="wl-more-wrap">
               <button type="button" id="wlMoreBtn" class="wl-more-btn" aria-haspopup="true" aria-expanded="false" aria-controls="wlMoreMenu" aria-label="More watchlist options" title="Import, share, rename or delete">•••</button>
               <div id="wlMoreMenu" class="wl-more-menu hidden" role="menu">
+                <button type="button" id="wlNew" role="menuitem" title="Create a new watchlist">New list</button>
                 <button type="button" id="wlImport" role="menuitem" title="Import a TradingView or pasted symbol list">Import…</button>
                 <button type="button" id="wlShare" role="menuitem" title="Send a link that copies this watchlist">Share link</button>
                 <button type="button" id="wlRename" role="menuitem" title="Rename this watchlist">Rename</button>
@@ -317,18 +318,21 @@
       <div id="alertBody" class="stack hidden">
         <strong id="alertNow"></strong>
         <form id="alertForm" class="alert-form" autocomplete="off">
-          <input id="alertPrice" type="text" inputmode="decimal" placeholder="Alert price" maxlength="20">
+          <input id="alertPrice" type="text" inputmode="decimal" placeholder="Price" aria-label="Tell me when it reaches this price" maxlength="20">
           <button type="submit" class="primary">Add alert</button>
         </form>
+        <div class="alert-quick" id="alertQuick" role="group" aria-label="Fill in a price">
+          <button type="button" data-pct="-5">−5%</button><button type="button" data-pct="-2">−2%</button><button type="button" data-pct="2">+2%</button><button type="button" data-pct="5">+5%</button>
+        </div>
         <p id="alertHint"></p>
+        <div class="push-row" id="alertPush">
+          <p id="alertPushNote"></p>
+          <button id="alertPushBtn" type="button" class="primary hidden">Turn on notifications</button>
+          <button id="alertTestBtn" type="button" class="hidden">Send a test</button>
+          <button id="alertHowBtn" type="button" class="primary hidden">Show me how</button>
+        </div>
         <ul id="alertList" class="alert-list"></ul>
         <p id="alertEmpty">No alerts yet.</p>
-        <div class="push-row">
-          <p id="alertPushNote"></p>
-          <button id="alertPushBtn" type="button" class="hidden">Turn on notifications</button>
-          <button id="alertTestBtn" type="button" class="hidden">Send a test</button>
-          <button id="alertHowBtn" type="button" class="hidden">Show me how</button>
-        </div>
       </div>
       <p id="alertError" class="error-text hidden" role="alert"></p>
       <div class="row"><button type="button" data-close="alert">Close</button></div>
@@ -417,11 +421,11 @@
   <script src="indicators.js?v=1"></script>
   <script src="drawings.js?v=6"></script>
   <script src="watchlists.js?v=7"></script>
-  <script src="extras.js?v=11"></script>
+  <script src="extras.js?v=12"></script>
   <script src="events.js?v=1"></script>
   <script src="notes.js?v=3"></script>
-  <script src="alerts.js?v=6"></script>
+  <script src="alerts.js?v=7"></script>
   <script src="account.js?v=8"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
