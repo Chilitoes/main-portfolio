@@ -452,7 +452,7 @@ input:focus { border-color: var(--accent); }
 
 /* notes and alerts */
 .stack { display: flex; flex-direction: column; gap: 10px; }
-.note-btn.has-note, .alert-btn.has-alert { color: var(--accent); border-color: var(--accent); }
+.note-btn.has-note { color: var(--accent); border-color: var(--accent); }
 .wl-note { margin-left: 4px; font-size: 11px; color: var(--muted); }
 .modal-card textarea:focus { border-color: var(--accent); }
 .alert-form { display: flex; gap: 8px; }
@@ -937,11 +937,10 @@ input:focus { border-color: var(--accent); }
 /* ---------- easy to find: price alerts by the price, names under the tools ---------- */
 .alert-btn {
   position: relative; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 38px; padding: 0 12px;
-  border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--link); white-space: nowrap;
+  border: 1px solid var(--border); border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap;
 }
 .alert-btn .ico { width: 18px; height: 18px; stroke-width: 1.8; }
-.alert-btn.has-alert { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.alert-btn .count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+.alert-btn .count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--text); color: var(--panel); font-size: 12px; line-height: 18px; text-align: center; }
 :root { --link: #8fb0ff; }
 :root[data-theme="light"] { --link: #1d4ed8; }
 
@@ -981,7 +980,6 @@ input:focus { border-color: var(--accent); }
 @media (max-width: 720px) {
   .phone-bar .t { display: none; }
   .phone-bar .alert-btn .count { position: absolute; top: -5px; right: -5px; }
-  .phone-bar button.alert-btn { border-color: var(--accent); }
   .drawbar { width: auto; overflow-x: auto; }
   .drawbar button { width: auto; min-width: 40px; flex: 1 1 0; height: 50px; }
 }
@@ -1003,8 +1001,7 @@ input:focus { border-color: var(--accent); }
 .rail .phone-bar .ico { width: 24px; height: 24px; }
 .rail .phone-bar .t { display: block; line-height: 1.1; }
 .rail .phone-bar #barsBtn { display: none; }
-.rail .phone-bar button.alert-btn { background: var(--accent); color: #fff; }
-.rail .phone-bar .alert-btn .count { position: absolute; top: -4px; right: -2px; background: var(--panel); color: var(--link); box-shadow: 0 0 0 1.5px var(--accent); }
+.rail .phone-bar .alert-btn .count { position: absolute; top: 2px; right: 8px; }
 .rail .phone-bar #listBtn { order: 1; } .rail .phone-bar #drawBtn { order: 2; } .rail .phone-bar #moreBtn { order: 3; }
 .rail .phone-bar #listBtn.on, .rail .phone-bar #drawBtn[aria-expanded="true"], .rail .phone-bar #moreBtn[aria-expanded="true"] { background: var(--hover); color: var(--link); }
 .rail .topbar:has(#updatesDot:not(.hidden)) #moreBtn::after { content: ''; position: absolute; top: 8px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--down); }
