@@ -103,7 +103,7 @@ function Nav({ route, go }) {
           ))}
           <span className="nav-sep" aria-hidden="true" />
           {simple && <a href="/" className="nav-link nav-link-ext" data-cursor="hover" title="The 3D version of this home page">3D version <span className="ext-arrow" aria-hidden="true">↗</span></a>}
-          <a href="/personal/" className="nav-link nav-link-ext" data-cursor="hover" title="Digital portfolio">
+          <a href="/portfolio/" className="nav-link nav-link-ext" data-cursor="hover" title="Digital portfolio">
             Digital Portfolio <span className="ext-arrow" aria-hidden="true">↗</span>
           </a>
           <a href="/apps/" className="nav-link nav-link-ext" data-cursor="hover" title="Apps I've built">
@@ -136,7 +136,7 @@ function Footer({ go }) {
         <a href="#/archive" data-cursor="hover" onClick={(e) => { e.preventDefault(); go("archive"); }}>Archive</a>
         <a href="#/about" data-cursor="hover" onClick={(e) => { e.preventDefault(); go("about"); }}>About</a>
         <a href="#/contact" data-cursor="hover" onClick={(e) => { e.preventDefault(); go("contact"); }}>Contact</a>
-        <a href="/personal/" data-cursor="hover" className="nav-link-ext" title="Digital portfolio">Digital Portfolio <span aria-hidden="true">↗</span></a>
+        <a href="/portfolio/" data-cursor="hover" className="nav-link-ext" title="Digital portfolio">Digital Portfolio <span aria-hidden="true">↗</span></a>
         <a href="/apps/" data-cursor="hover" className="nav-link-ext" title="Apps I've built">Apps <span aria-hidden="true">↗</span></a>
       </nav>
       <div className="footer-copy dim">© 2026 Alston Shi. All rights reserved.</div>

@@ -20,7 +20,7 @@ const sharp = require('sharp');
 const ROOT = path.resolve(__dirname, '..');
 const SCAN_DIRS = [
   path.join(ROOT, 'images'),
-  path.join(ROOT, 'personal', 'images'),
+  path.join(ROOT, 'portfolio', 'images'),
 ];
 const WIDTHS = [480, 960, 1920];
 const FORMATS = [

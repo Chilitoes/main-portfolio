@@ -28,4 +28,4 @@ for w,h,name in ((288,192,'photos'),(160,107,'photos-s')):
     A=Image.new('RGB',(6*w,4*h))
     for k,f in enumerate(P):
         im=Image.open(f).convert('RGB'); W,H=im.size; cw,ch=min(W,int(H*1.5)),min(H,int(W/1.5)); A.paste(im.crop(((W-cw)//2,(H-ch)//2,(W+cw)//2,(H+ch)//2)).resize((w,h),Image.LANCZOS),((k%6)*w,(k//6)*h))
-    A.save(f'personal/lab/{name}.webp',quality=80,method=6)
+    A.save(f'portfolio/lab/{name}.webp',quality=80,method=6)

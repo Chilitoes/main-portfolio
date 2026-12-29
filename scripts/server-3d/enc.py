@@ -1,4 +1,4 @@
-# Pictures for the page: python enc.py <bake folder> <personal/lab>. K, E as in lab.js.
+# Pictures for the page: python enc.py <bake folder> <portfolio/lab>. K, E as in lab.js.
 import numpy as np, cv2, sys, os, shutil
 from PIL import Image
 cv2.setNumThreads(2); I,O=sys.argv[1:3]; os.makedirs(O,exist_ok=True); K,E=2.0,24.0

@@ -36,13 +36,18 @@ RewriteRule ^about\.html$ /simple/#/about [R=301,L,NE]
 RewriteRule ^contact\.html$ /simple/#/contact [R=301,L,NE]
 RewriteRule ^portfolio\.html$ /simple/#/archive [R=301,L,NE]
 RewriteRule ^prototype-viewfinder\.html$ / [R=301,L]
-RewriteRule ^personal/prototype-terminal\.html$ /personal/ [R=301,L]
+# /personal/ became /portfolio/ on 29 December 2026. The old files stay on the host (the upload never deletes), so
+# these rules also keep the old resume there out of reach.
+RewriteRule ^personal/?$ /portfolio/ [R=301,L]
+RewriteRule ^personal/prototype-terminal\.html$ /portfolio/ [R=301,L]
+RewriteRule ^personal/Resume[^/]*\.pdf$ /portfolio/Alston_Shi_Resume.pdf [R=301,L]
+RewriteRule ^personal/(.+)$ /portfolio/$1 [R=301,L]
 RewriteRule ^redesign(/.*)?$ / [R=301,L]
 # The drafts are finished: Japan 47 and Crate in 3D are the apps themselves now. The upload never deletes, so the
 # old draft files can still be on the host; these rules keep them out of reach. Not permanent, so /draft can be used again.
 # Open again for the new look of Kerbside only (25 December).
 RewriteRule ^draft/(draft\.js|kerbside(/.*)?)$ - [L]
-RewriteRule ^draft/portfolio(/.*)?$ /personal/ [R=302,L]
+RewriteRule ^draft/portfolio(/.*)?$ /portfolio/ [R=302,L]
 RewriteRule ^draft/(japan|japan47)(/.*)?$ /japan/ [R=302,L]
 RewriteRule ^draft/(crate|records)(/.*)?$ /vinyl/ [R=302,L]
 RewriteRule ^draft/kerbside(/.*)?$ /bus/ [R=302,L]

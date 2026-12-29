@@ -1,6 +1,6 @@
 # alstonshi.com
 
-Source for [alstonshi.com](https://alstonshi.com) (photography portfolio) and `/personal` (digital portfolio), hosted on Dreamhost.
+Source for [alstonshi.com](https://alstonshi.com) (photography portfolio) and `/portfolio` (digital portfolio), hosted on Dreamhost.
 
 ## Auto-deploy
 

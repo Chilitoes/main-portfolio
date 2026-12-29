@@ -51,7 +51,7 @@ const path = require('path');
 const sharp = require('sharp');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCAN_DIRS = [path.join(ROOT, 'images')]; // personal/images has no archive UI, skip
+const SCAN_DIRS = [path.join(ROOT, 'images')]; // portfolio/images has no archive UI, skip
 const SOURCE_EXT = /\.(jpe?g|png)$/i;
 const VARIANT_PATTERN = /-(\d+)\.(webp|avif|jpe?g|png)$/i;
 const OUT_FILE = path.join(ROOT, 'color-data.js');
